@@ -1,3 +1,4 @@
+import {validEmail,validPassword,readCookie,sessionCookies,clearCookies,validateChange} from './auth-core.mjs';
 import {createServer} from 'node:http';
 import {effectiveRole,canUse} from './policy.mjs';
 const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:pub,SUPABASE_SECRET_KEY:secret,APP_ORIGIN:origin}=process.env;
@@ -7,20 +8,20 @@ async function upstream(path,{method='GET',body,token,db=false}={}){
  if(!configured)throw err(503,'SUPABASE_NOT_CONFIGURED');
  const key=db?secret:pub;
  const response=await fetch(url.replace(/\/$/,'')+path,{method,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:db&&!key.startsWith('sb_secret_')?{Authorization:'Bearer '+key}:{}),...(db?{Prefer:'return=representation'}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
- if(!response.ok){const detail=await response.json().catch(()=>({}));throw err(detail.code==='40001'||detail.code==='23505'?409:response.status===401?401:response.status===403?403:502,'UPSTREAM_REJECTED');}
+ if(!response.ok){const detail=await response.json().catch(()=>({}));throw err(detail.code==='40001'||detail.code==='23505'?409:response.status===400?400:response.status===429?429:response.status===401?401:response.status===403?403:502,'UPSTREAM_REJECTED');}
  return response.status===204?null:response.json();
 }
 const db=(path,opts={})=>upstream('/rest/v1/'+path,{...opts,db:true});
 const eq=v=>encodeURIComponent(v);
 const one=async path=>(await db(path))[0]||null;
-function token(req){return (req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('__Host-lunar='))?.slice(13)||null;}
+function token(req){return readCookie(req,'__Host-lunar');}
 async function identity(req){
  const t=token(req);if(!t)return {role:'guest',admin:false,user:null};
  const user=await upstream('/auth/v1/user',{token:t});
  if(!user?.id||user.is_anonymous)throw err(401,'INVALID_SESSION');
  const [profile,admin]=await Promise.all([one('profiles?id=eq.'+eq(user.id)),one('admin_users?user_id=eq.'+eq(user.id))]);
  const role=effectiveRole(user,profile);
- return {role,admin:role!=='suspended'&&admin?.active===true,user:{id:user.id,email:user.email}};
+ return {role,admin:role!=='suspended'&&admin?.active===true,authority:role!=='suspended'&&admin?.active?admin.authority:null,user:{id:user.id,email:user.email}};
 }
 function requireAdmin(ctx){if(!ctx.admin)throw err(ctx.user?403:401,'ADMIN_REQUIRED');}
 async function json(req){let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>32768)throw err(413,'BODY_TOO_LARGE');}try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw err(400,'INVALID_JSON');}}
@@ -39,9 +40,27 @@ createServer(async(req,res)=>{
  if(typeof b.email!=='string'||b.email.length>254||typeof b.password!=='string'||b.password.length>200||!b.password)throw err(400,'INVALID_CREDENTIALS');
  const session=await upstream('/auth/v1/token?grant_type=password',{method:'POST',body:{email:b.email,password:b.password}});
  if(!session.access_token||session.user?.is_anonymous)throw err(401,'INVALID_SESSION');
- res.setHeader('Set-Cookie',cookie(session.access_token,Math.min(3600,Number(session.expires_in)||3600)));return send(200,{ok:true});
+ res.setHeader('Set-Cookie',sessionCookies(session));return send(200,{ok:true});
  }
- if(path==='/api/auth/logout'&&method==='POST'){const t=token(req);res.setHeader('Set-Cookie',cookie('',0));if(t)await upstream('/auth/v1/logout?scope=local',{method:'POST',token:t}).catch(()=>{});return send(200,{ok:true});}
+ if(path==='/api/auth/logout'&&method==='POST'){const t=token(req);res.setHeader('Set-Cookie',clearCookies());if(t)await upstream('/auth/v1/logout?scope=local',{method:'POST',token:t}).catch(()=>{});return send(200,{ok:true});}
+ if(path==='/api/auth/register'&&method==='POST'){
+ rate(req);const b=await json(req);if(!validEmail(b.email)||!validPassword(b.password))throw err(400,'INVALID_REGISTRATION');
+ await upstream('/auth/v1/signup',{method:'POST',body:{email:b.email,password:b.password}});return send(200,{ok:true});
+ }
+ if(path==='/api/auth/refresh'&&method==='POST'){
+ rate(req);const refresh=readCookie(req,'__Host-lunar-refresh');if(!refresh)throw err(401,'NO_SESSION');
+ const session=await upstream('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:refresh}});
+ res.setHeader('Set-Cookie',sessionCookies(session));return send(200,{ok:true});
+ }
+ if(path==='/api/auth/recover'&&method==='POST'){
+ rate(req);const b=await json(req);if(!validEmail(b.email))throw err(400,'INVALID_EMAIL');
+ try{await upstream('/auth/v1/recover?redirect_to='+eq(origin+'/reset-password'),{method:'POST',body:{email:b.email}});}catch(e){if(e.status!==400)throw e;}return send(200,{ok:true});
+ }
+ if(path==='/api/auth/reset'&&method==='POST'){
+ rate(req);const b=await json(req);if(!validPassword(b.password)||typeof b.access_token!=='string'||b.access_token.length>8192)throw err(400,'INVALID_RESET');
+ await upstream('/auth/v1/user',{method:'PUT',token:b.access_token,body:{password:b.password}});
+ await upstream('/auth/v1/logout?scope=global',{method:'POST',token:b.access_token});res.setHeader('Set-Cookie',clearCookies());return send(200,{ok:true});
+ }
  const ctx=await identity(req);
  if(path==='/api/session'&&method==='GET')return send(200,ctx);
  if(path==='/api/catalog'&&method==='GET'){
@@ -51,6 +70,16 @@ createServer(async(req,res)=>{
  if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');const tool=await one('tools?id=eq.'+eq(id));if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one('categories?id=eq.'+eq(tool.category_id));if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');return send(200,{allowed:true,tool});}
  if(path.startsWith('/api/admin/')){
  requireAdmin(ctx);
+ if(path==='/api/admin/users'&&method==='GET'){
+ const page=Number(new URL(req.url,'http://localhost').searchParams.get('page')||1);if(!Number.isInteger(page)||page<1||page>10000)throw err(400,'INVALID_PAGE');
+ const profiles=await db('profiles?order=created_at.desc,id.asc&limit=50&offset='+((page-1)*50));
+ const admins=await db('admin_users?active=eq.true&user_id=in.('+profiles.map(p=>p.id).join(',')+')').catch(e=>{if(!profiles.length)return [];throw e;});
+ return send(200,{users:profiles.map(p=>({...p,authority:admins.find(a=>a.user_id===p.id)?.authority||null,role:effectiveRole({id:p.id},p)})),page});
+ }
+ if(path==='/api/admin/users'&&method==='POST'){
+ const b=await json(req);if(!validateChange(b))throw err(400,'INVALID_USER_CHANGE');
+ await db('rpc/manage_user',{method:'POST',body:{p_actor:ctx.user.id,p_target:b.id,p_suspended:b.suspended,p_vvip_until:b.vvip_until,p_authority:b.authority}});return send(200,{ok:true});
+ }
  if(path==='/api/admin/catalog'&&method==='GET'){const [categories,tools]=await Promise.all([db('categories?order=sort_order.asc,id.asc'),db('tools?order=sort_order.asc,id.asc')]);return send(200,{categories,tools});}
  if(path==='/api/admin/tools'&&method==='POST'){
  const b=await json(req);
