@@ -20,9 +20,9 @@ const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:pub,SUPABASE_SECRET_KEY:secret,
 const configured=Boolean(url&&pub&&secret&&origin);
 const err=(status:number,message:string)=>Object.assign(new Error(message),{status});
 async function upstream<T=unknown>(path:string,{method='GET',body,token,db=false}:Options={}):Promise<T>{
- if(!configured)throw err(503,'SUPABASE_NOT_CONFIGURED');
+ if(!configured||!url||!pub||!secret||!origin)throw err(503,'SUPABASE_NOT_CONFIGURED');
  const key=(db?secret:pub)!;
- const response=await fetch(url!.replace(/\/$/,'')+path,{method,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:db&&!key.startsWith('sb_secret_')?{Authorization:'Bearer '+key}:{}),...(db?{Prefer:'return=representation'}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+ const response=await fetch(url.replace(/\/$/,'')+path,{method,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:db&&!key.startsWith('sb_secret_')?{Authorization:'Bearer '+key}:{}),...(db?{Prefer:'return=representation'}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
  if(!response.ok){const detail=await response.json().catch(()=>({}));throw err(detail.code==='40001'||detail.code==='23505'?409:response.status===400?400:response.status===429?429:response.status===401?401:response.status===403?403:502,'UPSTREAM_REJECTED');}
  return (response.status===204?null:await response.json()) as T;
 }
@@ -38,7 +38,7 @@ async function identity(req:IncomingMessage):Promise<Context>{
  const role=effectiveRole(user,profile);
  return {role,admin:role!=='suspended'&&admin?.active===true,authority:role!=='suspended'&&admin?.active?admin.authority:null,user:{id:user.id,email:user.email}};
 }
-function requireAdmin(ctx:Context){if(!ctx.admin)throw err(ctx.user?403:401,'ADMIN_REQUIRED');}
+function requireAdmin(ctx:Context):asserts ctx is Context&{admin:true;user:User}{if(!ctx.admin||!ctx.user)throw err(ctx.user?403:401,'ADMIN_REQUIRED');}
 async function json(req:IncomingMessage,limit=32768):Promise<Body>{let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>limit)throw err(413,'BODY_TOO_LARGE');}try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw err(400,'INVALID_JSON');}}
 const idOk=(v:unknown)=>typeof v==='string'&&/^[a-z][a-z0-9_-]{0,63}$/.test(v);
 const limiter=createRateLimiter({trustProxy:process.env.TRUST_PROXY==='true'});
@@ -109,17 +109,17 @@ createServer(async(req,res)=>{
  }
  if(path==='/api/admin/users'&&method==='POST'){
  const b=await json(req);if(!validateChange(b))throw err(400,'INVALID_USER_CHANGE');
- await db('rpc/manage_user',{method:'POST',body:{p_actor:ctx.user!.id,p_target:b.id,p_suspended:b.suspended,p_vvip_until:b.vvip_until,p_authority:b.authority}});return send(200,{ok:true});
+ await db('rpc/manage_user',{method:'POST',body:{p_actor:ctx.user.id,p_target:b.id,p_suspended:b.suspended,p_vvip_until:b.vvip_until,p_authority:b.authority}});return send(200,{ok:true});
  }
  if(path==='/api/admin/catalog'&&method==='GET'){const [categories,tools]=await Promise.all([db<Category[]>('categories?order=sort_order.asc,id.asc'),db<Tool[]>('tools?order=sort_order.asc,id.asc')]);return send(200,{categories,tools});}
  if(path==='/api/admin/categories'&&method==='POST'){
  const b=await json(req);if(!validCategory(b))throw err(400,'INVALID_CATEGORY');
- return send(200,await db('rpc/save_category',{method:'POST',body:{p_actor:ctx.user!.id,p_id:b.id,p_name:(b.name as string).trim(),p_active:b.active,p_order:b.sort_order,p_version:b.version}}));
+ return send(200,await db('rpc/save_category',{method:'POST',body:{p_actor:ctx.user.id,p_id:b.id,p_name:b.name.trim(),p_active:b.active,p_order:b.sort_order,p_version:b.version}}));
  }
  if(path==='/api/admin/tools'&&method==='POST'){
  const b=await json(req);
  if(!validTool(b))throw err(400,'INVALID_TOOL');
- const result=await db('rpc/save_tool_v2',{method:'POST',body:{p_actor:ctx.user!.id,p_id:b.id,p_name:(b.name as string).trim(),p_category:b.category_id,p_policy:b.access_policy,p_active:b.active,p_order:b.sort_order,p_version:b.version,p_maintenance:b.maintenance,p_message:(b.maintenance_message as string).trim()}});return send(200,result);
+ const result=await db('rpc/save_tool_v2',{method:'POST',body:{p_actor:ctx.user.id,p_id:b.id,p_name:b.name.trim(),p_category:b.category_id,p_policy:b.access_policy,p_active:b.active,p_order:b.sort_order,p_version:b.version,p_maintenance:b.maintenance,p_message:b.maintenance_message.trim()}});return send(200,result);
  }
  if(path==='/api/admin/audit'&&method==='GET')return send(200,await db('audit_log?order=id.desc&limit=100'));
  }
