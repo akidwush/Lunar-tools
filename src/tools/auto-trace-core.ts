@@ -230,16 +230,22 @@
       if(prepared&&prepared.canvas){prepared.canvas.width=1;prepared.canvas.height=1;}
     }
   }
+  // Nexora treats ANY thrown object with name="AbortError" as cancellation,
+  // not only values inheriting from Error. Keep that behavior across WebViews.
+  function isAbortError(error:unknown):boolean{
+    return error!==null&&(typeof error==="object"||typeof error==="function")&&
+      "name" in error&&error.name==="AbortError";
+  }
   async function preprocessColor(file: File,onRetry?: (error: unknown)=>void,signal?: AbortSignal){
     try{return await preprocessColorAttempt(file,COLOR_MAX_SIDE,COLOR_MAX_PIXELS,signal);}
     catch(firstError){
-      if(firstError instanceof Error&&firstError.name==="AbortError")throw firstError;
+      if(isAbortError(firstError))throw firstError;
       if(signal&&signal.aborted)throw new DOMException("Aborted","AbortError");
       if(onRetry)onRetry(firstError);
     }
     try{return await preprocessColorAttempt(file,COLOR_RETRY_MAX_SIDE,COLOR_RETRY_MAX_PIXELS,signal);}
     catch(secondError){
-      if(secondError instanceof Error&&secondError.name==="AbortError")throw secondError;
+      if(isAbortError(secondError))throw secondError;
       var error=new Error("Gagal menyiapkan gambar, termasuk pada resolusi ringan. Coba tutup perekam layar atau aplikasi lain, lalu ulangi.");
       throw Object.assign(error,{traceCode:"PREPROCESS_FAILED"});
     }
