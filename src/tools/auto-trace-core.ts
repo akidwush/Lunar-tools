@@ -62,7 +62,7 @@
         if(name==="base"){el.removeAttribute(attribute.name);return;}
         if(name==="href"){if(!/^#[A-Za-z_][\w:.-]*$/.test(value))el.removeAttribute(attribute.name);return;}
         if(name.indexOf("xmlns")===0)return;
-        if(!safeSvgValue(value: string))el.removeAttribute(attribute.name);
+        if(!safeSvgValue(value))el.removeAttribute(attribute.name);
       });
     });
     var svg=doc.documentElement;
@@ -113,7 +113,7 @@
       var parent=group.parentNode;
       while(group.firstChild){
         var child=group.firstChild;
-        if(child.nodeType===1)mergeInherited(group: Element,child: Element);
+        if(child.nodeType===1)mergeInherited(group,child as Element);
         parent.insertBefore(child,group);
       }
       parent.removeChild(group);flattened++;
@@ -179,7 +179,7 @@
       if(signal&&signal.aborted)throw new DOMException("Aborted","AbortError");
       var width=bitmap.width||('naturalWidth' in bitmap?bitmap.naturalWidth:0),height=bitmap.height||('naturalHeight' in bitmap?bitmap.naturalHeight:0);
       if(!(width>0&&height>0&&Number.isFinite(width*height)))throw new Error("Dimensi gambar tidak valid.");
-      var size=scaledSize(width: number,height: number,maxSide: number,maxPixels: number);
+      var size=scaledSize(width,height,maxSide,maxPixels);
       canvas=document.createElement("canvas");canvas.width=size.width;canvas.height=size.height;
       var context=canvas.getContext("2d",{alpha:true,willReadFrequently:false});
       if(!context||(context.isContextLost&&context.isContextLost()))throw new Error("Memori canvas browser tidak tersedia.");
@@ -195,7 +195,7 @@
     var prepared=null;
     try{
       if(signal&&signal.aborted)throw new DOMException("Aborted","AbortError");
-      prepared=await drawProcessed(file: File,maxSide: number,maxPixels: number,signal?: AbortSignal);
+      prepared=await drawProcessed(file,maxSide,maxPixels,signal);
       if(signal&&signal.aborted)throw new DOMException("Aborted","AbortError");
       var transparent=/image\/(?:png|webp)/i.test(file.type)||/\.(?:png|webp)$/i.test(file.name||"");
       var type=transparent?"image/png":"image/jpeg",quality=.88;
@@ -220,7 +220,7 @@
       if(blob.size>COLOR_MAX_BLOB_BYTES&&transparent)blob=await canvasBlob(prepared.canvas,"image/webp",.88,signal);
       if(blob.size>COLOR_MAX_BLOB_BYTES)throw new Error("Ukuran file masih terlalu besar setelah optimasi.");
       if(signal&&signal.aborted)throw new DOMException("Aborted","AbortError");
-      var base64=await blobBase64(blob: Blob,signal?: AbortSignal);
+      var base64=await blobBase64(blob,signal);
       if(base64.length>2800000)throw new Error("Payload Color Trace terlalu besar.");
       if(signal&&signal.aborted)throw new DOMException("Aborted","AbortError");
       return {base64:base64,blob:blob,width:prepared.width,height:prepared.height,originalWidth:prepared.originalWidth,originalHeight:prepared.originalHeight};
