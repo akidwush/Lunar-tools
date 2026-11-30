@@ -1,5 +1,5 @@
 import {useEffect,useRef} from 'react';
-import {Minus,Plus,Maximize2} from 'lucide-react';
+import {Minus,Plus} from 'lucide-react';
 import './vecto-preview.js';
 
 declare global {
