@@ -14,13 +14,13 @@
 
 ## Final-stage installation (not executed)
 
-1. Create a new Supabase project under the intended Lunar account. Configure authentication, allowed redirect URLs, SMTP, and email confirmation as required.
+1. Create a new Supabase project under the intended Lunar account. Enable email/password signup and disable Confirm email in the Lunar Supabase Auth email provider settings. Public signup must return a session; never use an admin API to confirm an arbitrary existing account. Email ownership is not verified and self-service password recovery is intentionally unavailable.
 2. Execute `database/001_foundation.sql`, `002_users.sql`, `003_catalog.sql` **in order** in that new project. Verify RLS and GRANTs, including no direct anon/authenticated browser table access.
 3. Create the first trusted super admin using a Supabase Auth user and an authorized database-owner insert into `public.admin_users(user_id, authority)` with `authority='super_admin'`. Never promote users using browser profile metadata.
 4. Copy `.env.example` to `.env` **on the VPS only**. Set real `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `APP_ORIGIN` with the exact HTTPS origin. Never commit `.env` or server secret keys. Optionally set `AUTO_TRACE_COLOR_PROVIDER_ENABLED=false` while testing.
 5. Configure the outer trusted HTTPS proxy to forward traffic to `127.0.0.1:8080`. It must **overwrite** `X-Real-IP` with its trusted client address, e.g. `proxy_set_header X-Real-IP $remote_addr;` in outer Nginx. Never pass a client-controlled header unchanged. If using a CDN, configure the actual official trusted CIDRs first. Tighten the inner proxy's allowed upstream gateway CIDRs to match the deployment.
 6. Run `docker compose config --quiet` then `docker compose up -d --build`. Secure `__Host-` session cookies deliberately require HTTPS.
-7. Test `/api/health`, `/atmin112`, register/login/logout/refresh/recovery, user suspension, VVIP expiry, category maintenance, user roles, Auto Trace upload/preview/export, and actual proxy IP isolation.
+7. Test `/api/health`, `/atmin112`, register/login/logout/refresh, user suspension, VVIP expiry, category maintenance, user roles, Auto Trace upload/preview/export, and actual proxy IP isolation.
 8. Verify provider availability, SVG structure and visual fidelity against Nexora fixtures, mobile Chromium at 360/390/412px, desktop at 1440px, and 1000× zoom on a physical Android device **before announcing readiness**.
 
 ## Current source checks
