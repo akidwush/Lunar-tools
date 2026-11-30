@@ -1,3 +1,4 @@
+import {runAutoTrace,MAX_UPLOAD_JSON_BYTES} from './tools/auto-trace/route.mjs';
 import {validCategory,validTool} from './catalog.mjs';
 import {validEmail,validPassword,readCookie,sessionCookies,clearCookies,validateChange} from './auth-core.mjs';
 import {createServer} from 'node:http';
@@ -25,7 +26,7 @@ async function identity(req){
  return {role,admin:role!=='suspended'&&admin?.active===true,authority:role!=='suspended'&&admin?.active?admin.authority:null,user:{id:user.id,email:user.email}};
 }
 function requireAdmin(ctx){if(!ctx.admin)throw err(ctx.user?403:401,'ADMIN_REQUIRED');}
-async function json(req){let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>32768)throw err(413,'BODY_TOO_LARGE');}try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw err(400,'INVALID_JSON');}}
+async function json(req,limit=32768){let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>limit)throw err(413,'BODY_TOO_LARGE');}try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw err(400,'INVALID_JSON');}}
 const idOk=v=>typeof v==='string'&&/^[a-z][a-z0-9_-]{0,63}$/.test(v);
 const attempts=new Map();
 function rate(req){const key=req.socket.remoteAddress||'unknown';const now=Date.now();for(const [k,v] of attempts)if(v.until<=now)attempts.delete(k);const a=attempts.get(key)||{count:0,until:now+60000};if(++a.count>20)throw err(429,'RATE_LIMITED');attempts.set(key,a);}
@@ -67,6 +68,19 @@ createServer(async(req,res)=>{
  if(path==='/api/catalog'&&method==='GET'){
  const [categories,tools]=await Promise.all([db('categories?active=eq.true&order=sort_order.asc,id.asc'),db('tools?active=eq.true&order=sort_order.asc,id.asc')]);
  return send(200,{role:ctx.role,categories,tools:tools.filter(t=>categories.some(c=>c.id===t.category_id)).map(t=>({...t,allowed:canUse(ctx.role,t,categories.find(c=>c.id===t.category_id))}))});
+ }
+ if(path==='/api/tools/auto-trace/execute'&&method==='POST'){
+  const tool=await one('tools?id=eq.auto-trace');
+  const category=tool?await one('categories?id=eq.'+eq(tool.category_id)):null;
+  if(!tool)throw err(404,'TOOL_NOT_FOUND');
+  if(!canUse(ctx.role,tool,category))throw err(403,tool.maintenance?'TOOL_MAINTENANCE':'TOOL_ACCESS_DENIED');
+  rate(req);
+  const body=await json(req,MAX_UPLOAD_JSON_BYTES);
+  const controller=new AbortController();
+  const disconnect=()=>controller.abort();
+  req.once('aborted',disconnect);res.once('close',disconnect);
+  try{const result=await runAutoTrace(body,{signal:controller.signal});return send(result.status,result.body);}
+  finally{req.removeListener('aborted',disconnect);res.removeListener('close',disconnect);}
  }
  if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');const tool=await one('tools?id=eq.'+eq(id));if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one('categories?id=eq.'+eq(tool.category_id));if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');return send(200,{allowed:true,tool});}
  if(path.startsWith('/api/admin/')){
