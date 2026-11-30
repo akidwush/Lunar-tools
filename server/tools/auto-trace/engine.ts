@@ -137,7 +137,7 @@ async function providerRequest(payload:TracePayload, {signal, timeoutMs = COLOR_
     }
     if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
     if (!response.ok || data?.error) {
-      const code = String(data?.(error as {status?:number}|null)?.status || data?.error?.code || "").toUpperCase();
+      const code = String(data?.error?.status || data?.error?.code || "").toUpperCase();
       const denied = [401, 403].includes(response.status) || /UNAUTHENTICATED|PERMISSION_DENIED|FORBIDDEN/.test(code);
       const status = denied ? 503 : response.status === 429 ? 429 : response.status === 400 ? 422 : 502;
       const detail = safeProviderMessage(data?.error?.message || data?.message, "Provider gagal memproses gambar.");
