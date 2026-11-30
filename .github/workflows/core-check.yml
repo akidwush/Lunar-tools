@@ -10,5 +10,6 @@ jobs:
           node-version: '22'
       - run: node --test server/*.test.mjs
       - run: node --check server/index.mjs
+      - run: node --test server/tools/auto-trace/*.test.mjs
       - run: npm install --no-audit --no-fund
       - run: npm run build
