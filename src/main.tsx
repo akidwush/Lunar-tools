@@ -6,6 +6,6 @@ const Auth=lazy(()=>import('./auth/Auth'));
 const Admin=lazy(()=>import('./admin/Admin'));
 import './admin/admin.css';
 const isAdmin=/^\/atmin112\/?$/.test(location.pathname);
-createRoot(document.getElementById('root')!).render(<React.StrictMode>{isAdmin?<Suspense fallback={<p>Memuat...</p>}><Admin/></Suspense>:location.pathname==='/login'||location.pathname==='/reset-password'||location.hash==='#/login'?<Suspense fallback={<p>Memuat...</p>}><Auth/></Suspense>:<App/>}</React.StrictMode>);
+createRoot(document.getElementById('root')!).render(<React.StrictMode>{isAdmin?<Suspense fallback={<p>Memuat...</p>}><Admin/></Suspense>:location.pathname==='/login'||location.hash==='#/login'?<Suspense fallback={<p>Memuat...</p>}><Auth/></Suspense>:<App/>}</React.StrictMode>);
 
 window.addEventListener('hashchange',()=>{if(location.hash==='#/login')location.href='/login'});
