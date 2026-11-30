@@ -15,8 +15,18 @@ import {validCategory,validTool} from './catalog.ts';
 import {validEmail,validPassword,readCookie,sessionCookies,clearCookies,validateChange} from './auth-core.ts';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {effectiveRole,canUse} from './policy.ts';
-const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:pub,SUPABASE_SECRET_KEY:secret,APP_ORIGIN:origin}=process.env;
+const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:pub,SUPABASE_SECRET_KEY:secret}=process.env;
+const origin=process.env.APP_ORIGIN?.replace(/\/$/,'')||
+ (process.env.VERCEL_URL?'https://'+process.env.VERCEL_URL:undefined);
 const configured=Boolean(url&&pub&&secret&&origin);
+const allowedOrigins=new Set([
+ origin,
+ ...(process.env.VERCEL==='1'
+ ? [process.env.VERCEL_URL,process.env.VERCEL_BRANCH_URL,process.env.VERCEL_PROJECT_PRODUCTION_URL]
+   .filter((host):host is string=>typeof host==='string'&&/^[a-z0-9.-]+\.vercel\.app$/i.test(host))
+   .map(host=>'https://'+host)
+ : [])
+].filter((value):value is string=>typeof value==='string'));
 const err=(status:number,message:string)=>Object.assign(new Error(message),{status});
 async function upstream<T=unknown>(path:string,{method='GET',body,token,db=false}:Options={}):Promise<T>{
  if(!configured||!url||!pub||!secret||!origin)throw err(503,'SUPABASE_NOT_CONFIGURED');
@@ -48,7 +58,7 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  try{
  const path=new URL(req.url||'/','http://localhost').pathname;const method=req.method||'';
  if(path==='/api/health'&&method==='GET')return send(configured?200:503,{configured});
- if(!['GET','HEAD'].includes(method)&&(!origin||req.headers.origin!==origin))throw err(403,'ORIGIN_REJECTED');
+ if(!['GET','HEAD'].includes(method)&&(!req.headers.origin||!allowedOrigins.has(req.headers.origin)))throw err(403,'ORIGIN_REJECTED');
  if(path==='/api/auth/login'&&method==='POST'){
  rate(req);const b=await json(req);
  if(typeof b.email!=='string'||b.email.length>254||typeof b.password!=='string'||b.password.length>200||!b.password)throw err(400,'INVALID_CREDENTIALS');
