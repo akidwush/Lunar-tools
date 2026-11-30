@@ -10,10 +10,12 @@ let upstream: Server|undefined;
 let child: ChildProcess|undefined;
 let port=0,upstreamPort=0;
 const id='11111111-2222-4333-8444-555555555555';
+const otherId='66666666-7777-4888-8999-000000000000';
 let tool={id:'auto-trace',name:'Auto Trace',category_id:'converter',access_policy:'member',active:true,maintenance:false};
 let category={id:'converter',name:'Converter',active:true};
 let adminActive=false;
 let profile:{id:string;suspended:boolean;vvip_until:string|null}={id,suspended:false,vvip_until:null};
+const otherProfile={id:otherId,suspended:false,vvip_until:null};
 async function listen(server:Server,requestedPort=0):Promise<number>{
  await new Promise<void>((resolve,reject)=>{server.once('error',reject);server.listen(requestedPort,'127.0.0.1',()=>resolve())});
  const address=server.address();
@@ -29,10 +31,17 @@ before(async()=>{
    if(req.headers.authorization!=='Bearer session-member')return json(res,401,{error:'invalid_session'});
    return json(res,200,{id,email:'test@example.invalid',is_anonymous:false});
   }
-  if(url.pathname==='/rest/v1/profiles')return json(res,200,[profile]);
+  if(url.pathname==='/auth/v1/admin/users'){
+   if(req.headers.apikey!=='sb_secret_test')return json(res,403,{error:'secret_required'});
+   const all=[{id,email:'owner@example.invalid'},{id:otherId,email:'member@example.invalid'}];
+   const page=Number(url.searchParams.get('page')||1),size=Number(url.searchParams.get('per_page')||50);
+   return json(res,200,{users:all.slice((page-1)*size,page*size)});
+  }
+  if(url.pathname==='/rest/v1/profiles')return json(res,200,url.searchParams.get('id')?.startsWith('in.')?[profile,otherProfile]:[profile]);
   if(url.pathname==='/rest/v1/admin_users')return json(res,200,adminActive?[{user_id:id,active:true,authority:'super_admin'}]:[]);
   if(url.pathname==='/rest/v1/tools')return json(res,200,[tool]);
   if(url.pathname==='/rest/v1/rpc/save_tool')return json(res,200,{ok:true});
+  if(url.pathname==='/rest/v1/rpc/manage_user')return json(res,200,{ok:true});
   if(url.pathname==='/rest/v1/categories')return json(res,200,[category]);
   return json(res,404,{error:'unknown'});
  });
@@ -108,4 +117,40 @@ test('registry rejects unknown tools and exposes implemented IDs to admin',async
   assert.equal((await denied.json()).error,'TOOL_NOT_IMPLEMENTED');
   assert.equal((await save('auto-trace')).status,200);
  }finally{tool=original;adminActive=false;}
+});
+
+test('only authenticated admin receives real Auth email and UUID fields, with global search',async()=>{
+ const guest=await call('/api/admin/users?q=member%40example.invalid');
+ assert.equal(guest.status,401);
+ adminActive=true;
+ try{
+  const list=await call('/api/admin/users',{member:true});
+  assert.equal(list.status,200);
+  const data=await list.json();
+  assert.deepEqual(data.users.map((user:{id:string;email:string})=>[user.id,user.email]),[
+   [id,'owner@example.invalid'],[otherId,'member@example.invalid']
+  ]);
+  assert.equal(data.users[1].role,'member');
+  const emailSearch=await call('/api/admin/users?q=MEMBER%40example.invalid',{member:true});
+  assert.equal(emailSearch.status,200);
+  assert.deepEqual((await emailSearch.json()).users.map((user:{id:string})=>user.id),[otherId]);
+  const uuidSearch=await call('/api/admin/users?q='+otherId.slice(0,8),{member:true});
+  assert.deepEqual((await uuidSearch.json()).users.map((user:{id:string})=>user.id),[otherId]);
+  const empty=await call('/api/admin/users?q=does-not-exist',{member:true});
+  assert.deepEqual((await empty.json()).users,[]);
+ }finally{adminActive=false;}
+});
+test('existing user management accepts membership updates but rejects new admin grants',async()=>{
+ adminActive=true;
+ const submit=(authority:string|null)=>fetch('http://127.0.0.1:'+port+'/api/admin/users',{
+  method:'POST',headers:{cookie:'__Host-lunar=session-member','content-type':'application/json',origin:'http://127.0.0.1:'+port},
+  body:JSON.stringify({id:otherId,suspended:false,vvip_until:null,authority})
+ });
+ try{
+  const promotion=await submit('admin');
+  assert.equal(promotion.status,403);
+  assert.equal((await promotion.json()).error,'ADMIN_AUTHORITY_LOCKED');
+  const update=await submit(null);
+  assert.equal(update.status,200);
+ }finally{adminActive=false;}
 });
