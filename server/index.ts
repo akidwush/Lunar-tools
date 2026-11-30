@@ -9,8 +9,8 @@ type Options={method?:string;body?:unknown;token?:string;db?:boolean};
 type Body=Record<string,unknown>;
 const statusOf=(e:unknown)=>e instanceof Error&&'status' in e&&typeof e.status==='number'?e.status:undefined;
 import {createRateLimiter} from './rate-limit.ts';
-import {isColorProviderEnabled} from './tools/auto-trace/engine.ts';
-import {runAutoTrace,MAX_UPLOAD_JSON_BYTES} from './tools/auto-trace/route.ts';
+import {implementedTools,isImplementedTool} from './tools/manifest.ts';
+import {toolRegistry} from './tools/registry.ts';
 import {validCategory,validTool} from './catalog.ts';
 import {validEmail,validPassword,readCookie,sessionCookies,clearCookies,validateChange} from './auth-core.ts';
 import type {IncomingMessage} from 'node:http';
@@ -80,25 +80,28 @@ createServer(async(req,res)=>{
  if(path==='/api/session'&&method==='GET')return send(200,ctx);
  if(path==='/api/catalog'&&method==='GET'){
  const [categories,tools]=await Promise.all([db<Category[]>('categories?active=eq.true&order=sort_order.asc,id.asc'),db<Tool[]>('tools?active=eq.true&order=sort_order.asc,id.asc')]);
- return send(200,{role:ctx.role,categories,tools:tools.filter(t=>categories.some(c=>c.id===t.category_id)).map(t=>({...t,allowed:canUse(ctx.role,t,categories.find(c=>c.id===t.category_id))}))});
+ return send(200,{role:ctx.role,categories,tools:tools.filter(t=>isImplementedTool(t.id)&&categories.some(c=>c.id===t.category_id)).map(t=>({...t,allowed:canUse(ctx.role,t,categories.find(c=>c.id===t.category_id))}))});
  }
- if(path==='/api/tools/auto-trace/config'&&method==='GET')return send(200,{colorEnabled:isColorProviderEnabled()});
- if(path==='/api/tools/auto-trace/execute'&&method==='POST'){
-  rate(req,'trace');
-  const tool=await one<Tool>('tools?id=eq.auto-trace');
+ const operation=path.match(/^\/api\/tools\/([a-z][a-z0-9_-]{0,63})\/(config|execute)$/);
+ if(operation&&((operation[2]==='config'&&method==='GET')||(operation[2]==='execute'&&method==='POST'))){
+  const id=operation[1];if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');
+  const implementation=toolRegistry[id];
+  if(operation[2]==='execute')rate(req,implementation.rateScope);
+  const tool=await one<Tool>('tools?id=eq.'+eq(id));
   const category=tool?await one<Category>('categories?id=eq.'+eq(tool.category_id)):null;
   if(!tool)throw err(404,'TOOL_NOT_FOUND');
   if(!canUse(ctx.role,tool,category))throw err(tool.active&&category?.active&&tool.maintenance?503:403,tool.maintenance?'TOOL_MAINTENANCE':'TOOL_ACCESS_DENIED');
-  const body=await json(req,MAX_UPLOAD_JSON_BYTES);
+  if(operation[2]==='config')return send(200,implementation.config());
+  const body=await json(req,implementation.maxBodyBytes);
   const controller=new AbortController();
   const disconnect=()=>controller.abort();
   const closed=()=>{if(!res.writableEnded)disconnect()};
   req.once('aborted',disconnect);res.once('close',closed);
   if(req.aborted||res.destroyed)disconnect();
-  try{const result=await runAutoTrace(body,{signal:controller.signal});return send(result.status,result.body);}
+  try{const result=await implementation.execute(body,{signal:controller.signal});return send(result.status,result.body);}
   finally{req.removeListener('aborted',disconnect);res.removeListener('close',closed);}
  }
- if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');const tool=await one<Tool>('tools?id=eq.'+eq(id));if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one<Category>('categories?id=eq.'+eq(tool.category_id));if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');return send(200,{allowed:true,tool});}
+ if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');const tool=await one<Tool>('tools?id=eq.'+eq(id));if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one<Category>('categories?id=eq.'+eq(tool.category_id));if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');return send(200,{allowed:true,tool});}
  if(path.startsWith('/api/admin/')){
  requireAdmin(ctx);
  if(path==='/api/admin/users'&&method==='GET'){
@@ -111,7 +114,7 @@ createServer(async(req,res)=>{
  const b=await json(req);if(!validateChange(b))throw err(400,'INVALID_USER_CHANGE');
  await db('rpc/manage_user',{method:'POST',body:{p_actor:ctx.user.id,p_target:b.id,p_suspended:b.suspended,p_vvip_until:b.vvip_until,p_authority:b.authority}});return send(200,{ok:true});
  }
- if(path==='/api/admin/catalog'&&method==='GET'){const [categories,tools]=await Promise.all([db<Category[]>('categories?order=sort_order.asc,id.asc'),db<Tool[]>('tools?order=sort_order.asc,id.asc')]);return send(200,{categories,tools});}
+ if(path==='/api/admin/catalog'&&method==='GET'){const [categories,tools]=await Promise.all([db<Category[]>('categories?order=sort_order.asc,id.asc'),db<Tool[]>('tools?order=sort_order.asc,id.asc')]);return send(200,{categories,tools,implementations:implementedTools});}
  if(path==='/api/admin/categories'&&method==='POST'){
  const b=await json(req);if(!validCategory(b))throw err(400,'INVALID_CATEGORY');
  return send(200,await db('rpc/save_category',{method:'POST',body:{p_actor:ctx.user.id,p_id:b.id,p_name:b.name.trim(),p_active:b.active,p_order:b.sort_order,p_version:b.version}}));
@@ -119,7 +122,8 @@ createServer(async(req,res)=>{
  if(path==='/api/admin/tools'&&method==='POST'){
  const b=await json(req);
  if(!validTool(b))throw err(400,'INVALID_TOOL');
- const result=await db('rpc/save_tool_v2',{method:'POST',body:{p_actor:ctx.user.id,p_id:b.id,p_name:b.name.trim(),p_category:b.category_id,p_policy:b.access_policy,p_active:b.active,p_order:b.sort_order,p_version:b.version,p_maintenance:b.maintenance,p_message:b.maintenance_message.trim()}});return send(200,result);
+ if(b.active&&!isImplementedTool(b.id))throw err(400,'TOOL_NOT_IMPLEMENTED');
+ const result=await db('rpc/save_tool',{method:'POST',body:{p_actor:ctx.user.id,p_id:b.id,p_name:b.name.trim(),p_category:b.category_id,p_policy:b.access_policy,p_active:b.active,p_order:b.sort_order,p_version:b.version,p_maintenance:b.maintenance,p_message:b.maintenance_message.trim()}});return send(200,result);
  }
  if(path==='/api/admin/audit'&&method==='GET')return send(200,await db('audit_log?order=id.desc&limit=100'));
  }
