@@ -17,6 +17,8 @@ Source audited: `main` at `833903fedf381fb27e4f87bba29f2a110aa0c4de`. This is a 
 | --- | --- | --- | --- |
 | P0 | `src/tools/vecto-preview.js` | Native SVG zoom viewer rebuilt provider output from `<path>` only, silently dropping groups, transforms, gradients, clip paths, and all other shapes; visual comparison could misrepresent accepted SVG. | Fixed on this audit branch: use Nexora sanitization and import full SVG DOM; add preservation fixture regression. |
 | P0 | `server/index.mjs` | `req.socket.remoteAddress` was shared across visitors behind Nginx; a busy visitor could rate-limit others. Auth and tracing shared the same 20/min budget. | Fixed on this audit branch: separate auth/trace budgets and trust only normalized X-Real-IP from the internal proxy. |
+| P0 | `package.json` | XML parser `@xmldom/xmldom@0.9.8` predates the security fixes published in 0.9.12. | Upgraded to 0.9.12; isolated parsing regression tests pass. Source: https://security.snyk.io/package/npm/%40xmldom%2Fxmldom . |
+| P1 | npm resolution | A temporary npm registry mismatch attempted Rollup 4.69.1 and returned HTTP 404, breaking dependency installation. | Pinned transitive Rollup 4.69.0 through npm overrides; CI install/build now passes. |
 | P1 | VPS trust chain | Accurate visitor IP requires an outer TLS proxy that overwrites X-Real-IP. If missing, all visitors may still appear as Docker gateway IP. | Document proxy contract and test on the actual VPS; do not enable TRUST_PROXY for publicly exposed Node servers. |
 | P1 | `src/tools/AutoTrace.tsx` | A real source file can only be traced once Supabase migration and a live provider connection are available. CI fixtures do not prove a live provider response. | Keep merge/deploy blocked on live isolated environment verification. |
 | P1 | `src/tools/vecto-preview.js` | The 1000× preview is implemented, but no physical Android GPU/resource test or screenshot comparison exists in Lunar CI. | Add Android Chromium 360/390/412px and desktop 1440px fixture checks. |
@@ -33,6 +35,8 @@ Source audited: `main` at `833903fedf381fb27e4f87bba29f2a110aa0c4de`. This is a 
 2. Per-client auth/trace budgets use different namespaces. The trace budget is checked before DB lookups.
 3. Inner Nginx overwrites `X-Real-IP` after optionally resolving an address from a **trusted Docker/host gateway**. Node trusts that header only in Compose, where its port is not published.
 4. Add unit tests for proxy isolation, header validation, window expiry, SVG vector fidelity, and Compose config validation.
+5. Exercise the real Node HTTP routes against an in-process mock Supabase: guest/member authorization, suspension, maintenance, admin denial, and provider-disabled behavior. No live Supabase or provider requests are made.
+6. Patch the XML DOM parser and constrain Rollup resolution so CI can reproduce the installation.
 
 ## Required trusted TLS proxy setup
 
