@@ -36,12 +36,19 @@ async function mockAdmin(page:Page){
   return send({error:'NOT_FOUND'},404);
  });
  await page.goto('http://127.0.0.1:5173/atmin112');
- await expect(page.getByRole('heading',{name:'Management Tools'})).toBeVisible();
- await expect(page.getByRole('heading',{name:'Management Pengguna'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Management Pengguna',level:1})).toBeVisible();
+}
+
+async function navigate(page:Page,name:string){
+ const menu=page.getByRole('button',{name:'Buka menu'});
+ if(await menu.isVisible())await menu.click();
+ await page.getByRole('navigation',{name:'Navigasi admin'}).filter({visible:true}).getByRole('button',{name}).click();
+ await expect(page.getByRole('heading',{name,level:1})).toBeVisible();
 }
 
 test('admin tools retain Auto Trace, edit existing entry and provide no manual-create UI',async({page})=>{
  await mockAdmin(page);
+ await navigate(page,'Management Tools');
  await expect(page.getByRole('button',{name:/Tambah tool/i})).toHaveCount(0);
  await expect(page.getByRole('button',{name:/Auto Trace/})).toBeVisible();
  await page.getByRole('button',{name:/Auto Trace/}).click();
@@ -71,14 +78,30 @@ test('user search supports actual email and UUID fields, owner cannot be edited'
  await expect(page.getByRole('combobox',{name:/otoritas/i})).toHaveCount(0);
 });
 
-for(const width of [360,390,412,1440]){
+for(const width of [360,390,412,768,1024,1440]){
  test('actual React admin layout has no horizontal overflow at '+width+'px',async({page})=>{
   await page.setViewportSize({width,height:900});
   await mockAdmin(page);
   await expect(page.getByText('member@example.invalid')).toBeVisible();
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth);
   expect(overflow).toBe(false);
-  const kind=width<600?'mobile':'desktop';
-  await page.screenshot({path:'artifacts/admin/'+kind+'-'+width+'.png',fullPage:true});
+  const kind=width<=760?'mobile':'desktop';
+  await page.screenshot({path:'artifacts/admin/'+kind+'-'+width+'-users.png',fullPage:true});
+  if(width<=760){
+   await page.getByRole('button',{name:'Buka menu'}).click();
+   await expect(page.getByRole('dialog')).toBeVisible();
+   await page.screenshot({path:'artifacts/admin/'+kind+'-'+width+'-drawer.png'});
+   await page.keyboard.press('Escape');
+   await expect(page.getByRole('dialog')).not.toBeVisible();
+   await expect(page.getByRole('button',{name:'Buka menu'})).toBeFocused();
+  }
+  await page.getByRole('button',{name:/member@example.invalid/}).click();
+  await page.screenshot({path:'artifacts/admin/'+kind+'-'+width+'-editor.png',fullPage:true});
+  await page.getByRole('button',{name:'Batal'}).click();
+  for(const [name,key] of [['Management Tools','tools'],['Management Kategori','categories']]){
+   await navigate(page,name);
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
+   await page.screenshot({path:'artifacts/admin/'+kind+'-'+width+'-'+key+'.png',fullPage:true});
+  }
  });
 }
