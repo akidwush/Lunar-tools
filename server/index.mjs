@@ -114,4 +114,4 @@ createServer(async(req,res)=>{
  }
  throw err(404,'NOT_FOUND');
  }catch(e){return send(e.status||503,{error:e.status?e.message:'SERVICE_UNAVAILABLE'});}
-}).listen(3000,'0.0.0.0');
+}).listen(Number(process.env.PORT||3000),'0.0.0.0');
