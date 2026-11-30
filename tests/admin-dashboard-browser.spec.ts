@@ -41,8 +41,12 @@ async function mockAdmin(page:Page){
 
 async function navigate(page:Page,name:string){
  const menu=page.getByRole('button',{name:'Buka menu'});
- if(await menu.isVisible())await menu.click();
- await page.getByRole('navigation',{name:'Navigasi admin'}).filter({visible:true}).getByRole('button',{name}).click();
+ const mobile=await menu.isVisible();
+ if(mobile)await menu.click();
+ const nav=page.getByRole('navigation',{name:mobile?'Navigasi admin mobile':'Navigasi admin desktop',exact:true});
+ await expect(nav).toBeVisible();
+ await nav.getByRole('button',{name,exact:true}).click();
+ if(!mobile)await expect(nav.getByRole('button',{name,exact:true})).toHaveAttribute('aria-current','page');
  await expect(page.getByRole('heading',{name,level:1})).toBeVisible();
 }
 
@@ -54,7 +58,7 @@ test('admin tools retain Auto Trace, edit existing entry and provide no manual-c
  await page.getByRole('button',{name:/Auto Trace/}).click();
  await expect(page.getByRole('heading',{name:'Edit tool'})).toBeVisible();
  await expect(page.getByRole('textbox',{name:'Nama'})).toHaveValue('Auto Trace');
- await page.getByRole('button',{name:'Batal'}).last().click();
+ await page.getByRole('button',{name:'Batal',exact:true}).click();
  await page.getByRole('searchbox',{name:'Cari tools'}).fill('missing');
  await expect(page.getByText('Tools tidak ditemukan')).toBeVisible();
  await page.getByRole('searchbox',{name:'Cari tools'}).fill('trace');
@@ -67,11 +71,14 @@ test('user search supports actual email and UUID fields, owner cannot be edited'
  await expect(page.getByText(member)).toBeVisible();
  const search=page.getByRole('searchbox',{name:'Cari pengguna'});
  await search.fill('member@example.invalid');
+ await expect(page.locator('.admin-user-list')).toHaveAttribute('aria-busy','false');
  await expect(page.getByText('member@example.invalid')).toBeVisible();
  await expect(page.getByText('owner@example.invalid')).toHaveCount(0);
  await search.fill(member.slice(0,8));
+ await expect(page.locator('.admin-user-list')).toHaveAttribute('aria-busy','false');
  await expect(page.getByText(member)).toBeVisible();
  await search.fill('');
+ await expect(page.locator('.admin-user-list')).toHaveAttribute('aria-busy','false');
  await expect(page.getByRole('button',{name:/owner@example.invalid/})).toBeDisabled();
  await page.getByRole('button',{name:/member@example.invalid/}).click();
  await expect(page.getByText('Membership: Member')).toBeVisible();
