@@ -1,22 +1,29 @@
 import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
+import type {Server,ServerResponse} from 'node:http';
+import type {AddressInfo} from 'node:net';
+import type {ChildProcess} from 'node:child_process';
 import {spawn} from 'node:child_process';
 
-let api,upstream,child,port,upstreamPort;
+let upstream: Server|undefined;
+let child: ChildProcess|undefined;
+let port=0,upstreamPort=0;
 const id='11111111-2222-4333-8444-555555555555';
 let tool={id:'auto-trace',name:'Auto Trace',category_id:'converter',access_policy:'member',active:true,maintenance:false};
 let category={id:'converter',name:'Converter',active:true};
-let profile={id,suspended:false,vvip_until:null};
-async function listen(server,port=0){
- await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve)});
- return server.address().port;
+let profile:{id:string;suspended:boolean;vvip_until:string|null}={id,suspended:false,vvip_until:null};
+async function listen(server:Server,requestedPort=0):Promise<number>{
+ await new Promise<void>((resolve,reject)=>{server.once('error',reject);server.listen(requestedPort,'127.0.0.1',()=>resolve())});
+ const address=server.address();
+ if(!address||typeof address==='string')throw Error('NO_TCP_PORT');
+ return (address as AddressInfo).port;
 }
-async function freePort(){const temporary=createServer();const n=await listen(temporary);await new Promise(resolve=>temporary.close(resolve));return n}
-function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data))}
+async function freePort(){const temporary=createServer();const n=await listen(temporary);await new Promise<void>(resolve=>temporary.close(()=>resolve()));return n}
+function json(res:ServerResponse,status:number,data:unknown){res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data))}
 before(async()=>{
  upstream=createServer((req,res)=>{
-  const url=new URL(req.url,'http://127.0.0.1');
+  const url=new URL(req.url||'/','http://127.0.0.1');
   if(url.pathname==='/auth/v1/user'){
    if(req.headers.authorization!=='Bearer session-member')return json(res,401,{error:'invalid_session'});
    return json(res,200,{id,email:'test@example.invalid',is_anonymous:false});
@@ -31,7 +38,7 @@ before(async()=>{
  port=await freePort();
  const origin='http://127.0.0.1:'+port;
  child=spawn(process.execPath,['server/index.ts'],{cwd:process.cwd(),env:{...process.env,PORT:String(port),SUPABASE_URL:'http://127.0.0.1:'+upstreamPort,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_SECRET_KEY:'sb_secret_test',APP_ORIGIN:origin,AUTO_TRACE_COLOR_PROVIDER_ENABLED:'false',TRUST_PROXY:'false'},stdio:['ignore','pipe','pipe']});
- let errors='';child.stderr.on('data',d=>errors+=String(d));
+ let errors='';child.stderr?.on('data',(d:Buffer)=>{errors+=String(d)});
  let ready=false;
  for(let i=0;i<70;i++){
   if(child.exitCode!==null)break;
@@ -43,11 +50,11 @@ before(async()=>{
 after(async()=>{
  if(child&&child.exitCode===null){
   child.kill('SIGTERM');
-  await Promise.race([new Promise(resolve=>child.once('exit',resolve)),new Promise(resolve=>setTimeout(resolve,1500))]);
+  await Promise.race([new Promise<void>(resolve=>child!.once('exit',()=>resolve())),new Promise<void>(resolve=>setTimeout(resolve,1500))]);
  }
- if(upstream)await new Promise(resolve=>upstream.close(resolve));
+ if(upstream)await new Promise<void>(resolve=>upstream!.close(()=>resolve()));
 });
-const call=(path,{member=false,post=false}={})=>fetch('http://127.0.0.1:'+port+path,{method:post?'POST':'GET',headers:{...(member?{cookie:'__Host-lunar=session-member'}:{}),...(post?{'content-type':'application/json',origin:'http://127.0.0.1:'+port}:{})},body:post?JSON.stringify({action:'color-trace',image:'invalid'}):undefined});
+const call=(path:string,{member=false,post=false}:{member?:boolean;post?:boolean}={})=>fetch('http://127.0.0.1:'+port+path,{method:post?'POST':'GET',headers:{...(member?{cookie:'__Host-lunar=session-member'}:{}),...(post?{'content-type':'application/json',origin:'http://127.0.0.1:'+port}:{})},body:post?JSON.stringify({action:'color-trace',image:'invalid'}):undefined});
 test('guest denied and member allowed by the actual HTTP authorization gate',async()=>{
  tool={...tool,access_policy:'member',active:true,maintenance:false};
  category={...category,active:true};profile={...profile,suspended:false,vvip_until:null};
