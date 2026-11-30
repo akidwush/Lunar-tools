@@ -1,7 +1,7 @@
 export function effectiveRole(user:unknown,profile:{suspended?:boolean;vvip_until?:string|null}|null|undefined,now=Date.now(),admin?:{active?:boolean;authority?:string}|null){
  if(!user)return 'guest';
  if(profile?.suspended)return 'suspended';
- if(admin?.active===true&&['admin','super_admin'].includes(admin.authority||''))return 'vvip';
+ if(admin?.active===true&&admin.authority==='super_admin')return 'vvip';
  return profile?.vvip_until && Date.parse(profile.vvip_until)>now?'vvip':'member';
 }
 export function canUse(role:string,tool:{active?:boolean;maintenance?:boolean;access_policy?:string}|null|undefined,category:{active?:boolean}|null|undefined){

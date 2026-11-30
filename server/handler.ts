@@ -45,7 +45,7 @@ async function identity(req:IncomingMessage):Promise<Context>{
  if(!user?.id||user.is_anonymous)throw err(401,'INVALID_SESSION');
  const [profile,admin]=await Promise.all([one<Profile>('profiles?id=eq.'+eq(user.id)),one<Admin>('admin_users?user_id=eq.'+eq(user.id))]);
  const role=effectiveRole(user,profile,Date.now(),admin);
- return {role,admin:role!=='suspended'&&admin?.active===true&&['admin','super_admin'].includes(admin.authority||''),authority:role!=='suspended'&&admin?.active?admin.authority:null,user:{id:user.id,email:user.email}};
+ return {role,admin:role!=='suspended'&&admin?.active===true&&admin.authority==='super_admin',authority:role!=='suspended'&&admin?.active?admin.authority:null,user:{id:user.id,email:user.email}};
 }
 function requireAdmin(ctx:Context):asserts ctx is Context&{admin:true;user:User}{if(!ctx.admin||!ctx.user)throw err(ctx.user?403:401,'ADMIN_REQUIRED');}
 async function json(req:IncomingMessage,limit=32768):Promise<Body>{let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>limit)throw err(413,'BODY_TOO_LARGE');}try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw err(400,'INVALID_JSON');}}
@@ -113,8 +113,8 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  return send(200,{users:profiles.map(p=>({...p,authority:admins.find(a=>a.user_id===p.id)?.authority||null,role:effectiveRole({id:p.id},p,Date.now(),admins.find(a=>a.user_id===p.id))})),page});
  }
  if(path==='/api/admin/users'&&method==='POST'){
- const b=await json(req);if(!validateChange(b))throw err(400,'INVALID_USER_CHANGE');
- await db('rpc/manage_user',{method:'POST',body:{p_actor:ctx.user.id,p_target:b.id,p_suspended:b.suspended,p_vvip_until:b.vvip_until,p_authority:b.authority}});return send(200,{ok:true});
+ const b=await json(req);if(!validateChange(b)||b.authority!==null)throw err(400,'INVALID_USER_CHANGE');
+ await db('rpc/manage_user',{method:'POST',body:{p_actor:ctx.user.id,p_target:b.id,p_suspended:b.suspended,p_vvip_until:b.vvip_until,p_authority:null}});return send(200,{ok:true});
  }
  if(path==='/api/admin/catalog'&&method==='GET'){const [categories,tools]=await Promise.all([db<Category[]>('categories?order=sort_order.asc,id.asc'),db<Tool[]>('tools?order=sort_order.asc,id.asc')]);return send(200,{categories,tools,implementations:implementedTools});}
  if(path==='/api/admin/categories'&&method==='POST'){
