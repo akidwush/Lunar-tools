@@ -8,9 +8,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm install --no-audit --no-fund
       - run: node --test server/*.test.mjs
       - run: node --check server/index.mjs
-      - run: npm install --no-audit --no-fund
       - run: node --test server/tools/auto-trace/*.test.mjs
       - run: node --test src/tools/svg-viewport.test.mjs
       - run: node --check src/tools/vecto-preview.js
