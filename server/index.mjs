@@ -1,3 +1,4 @@
+import {validCategory,validTool} from './catalog.mjs';
 import {validEmail,validPassword,readCookie,sessionCookies,clearCookies,validateChange} from './auth-core.mjs';
 import {createServer} from 'node:http';
 import {effectiveRole,canUse} from './policy.mjs';
@@ -67,7 +68,7 @@ createServer(async(req,res)=>{
  const [categories,tools]=await Promise.all([db('categories?active=eq.true&order=sort_order.asc,id.asc'),db('tools?active=eq.true&order=sort_order.asc,id.asc')]);
  return send(200,{categories,tools:tools.filter(t=>categories.some(c=>c.id===t.category_id)).map(t=>({...t,allowed:canUse(ctx.role,t,categories.find(c=>c.id===t.category_id))}))});
  }
- if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');const tool=await one('tools?id=eq.'+eq(id));if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one('categories?id=eq.'+eq(tool.category_id));if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');return send(200,{allowed:true,tool});}
+ if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');const tool=await one('tools?id=eq.'+eq(id));if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one('categories?id=eq.'+eq(tool.category_id));if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');return send(200,{allowed:true,tool});}
  if(path.startsWith('/api/admin/')){
  requireAdmin(ctx);
  if(path==='/api/admin/users'&&method==='GET'){
@@ -81,10 +82,14 @@ createServer(async(req,res)=>{
  await db('rpc/manage_user',{method:'POST',body:{p_actor:ctx.user.id,p_target:b.id,p_suspended:b.suspended,p_vvip_until:b.vvip_until,p_authority:b.authority}});return send(200,{ok:true});
  }
  if(path==='/api/admin/catalog'&&method==='GET'){const [categories,tools]=await Promise.all([db('categories?order=sort_order.asc,id.asc'),db('tools?order=sort_order.asc,id.asc')]);return send(200,{categories,tools});}
+ if(path==='/api/admin/categories'&&method==='POST'){
+ const b=await json(req);if(!validCategory(b))throw err(400,'INVALID_CATEGORY');
+ return send(200,await db('rpc/save_category',{method:'POST',body:{p_actor:ctx.user.id,p_id:b.id,p_name:b.name.trim(),p_active:b.active,p_order:b.sort_order,p_version:b.version}}));
+ }
  if(path==='/api/admin/tools'&&method==='POST'){
  const b=await json(req);
- if(!idOk(b.id)||!idOk(b.category_id)||typeof b.name!=='string'||!b.name.trim()||b.name.length>80||!['guest','member','vvip'].includes(b.access_policy)||typeof b.active!=='boolean'||!Number.isInteger(b.sort_order)||Math.abs(b.sort_order)>100000||!Number.isInteger(b.version)||b.version<0)throw err(400,'INVALID_TOOL');
- const result=await db('rpc/save_tool',{method:'POST',body:{p_actor:ctx.user.id,p_id:b.id,p_name:b.name.trim(),p_category:b.category_id,p_policy:b.access_policy,p_active:b.active,p_order:b.sort_order,p_version:b.version}});return send(200,result);
+ if(!validTool(b))throw err(400,'INVALID_TOOL');
+ const result=await db('rpc/save_tool_v2',{method:'POST',body:{p_actor:ctx.user.id,p_id:b.id,p_name:b.name.trim(),p_category:b.category_id,p_policy:b.access_policy,p_active:b.active,p_order:b.sort_order,p_version:b.version,p_maintenance:b.maintenance,p_message:b.maintenance_message.trim()}});return send(200,result);
  }
  if(path==='/api/admin/audit'&&method==='GET')return send(200,await db('audit_log?order=id.desc&limit=100'));
  }
