@@ -12,6 +12,7 @@ let port=0,upstreamPort=0;
 const id='11111111-2222-4333-8444-555555555555';
 let tool={id:'auto-trace',name:'Auto Trace',category_id:'converter',access_policy:'member',active:true,maintenance:false};
 let category={id:'converter',name:'Converter',active:true};
+let adminActive=false;
 let profile:{id:string;suspended:boolean;vvip_until:string|null}={id,suspended:false,vvip_until:null};
 async function listen(server:Server,requestedPort=0):Promise<number>{
  await new Promise<void>((resolve,reject)=>{server.once('error',reject);server.listen(requestedPort,'127.0.0.1',()=>resolve())});
@@ -29,8 +30,9 @@ before(async()=>{
    return json(res,200,{id,email:'test@example.invalid',is_anonymous:false});
   }
   if(url.pathname==='/rest/v1/profiles')return json(res,200,[profile]);
-  if(url.pathname==='/rest/v1/admin_users')return json(res,200,[]);
+  if(url.pathname==='/rest/v1/admin_users')return json(res,200,adminActive?[{user_id:id,active:true,authority:'super_admin'}]:[]);
   if(url.pathname==='/rest/v1/tools')return json(res,200,[tool]);
+  if(url.pathname==='/rest/v1/rpc/save_tool')return json(res,200,{ok:true});
   if(url.pathname==='/rest/v1/categories')return json(res,200,[category]);
   return json(res,404,{error:'unknown'});
  });
@@ -86,4 +88,24 @@ test('execution has separate policy gate and never calls disabled provider',asyn
 test('anonymous cannot read admin API',async()=>{
  const response=await call('/api/admin/catalog');
  assert.equal(response.status,401);
+});
+
+test('registry rejects unknown tools and exposes implemented IDs to admin',async()=>{
+ const original=tool;
+ tool={...tool,id:'missing-engine',active:true};
+ try{
+  const catalog=await call('/api/catalog');
+  assert.equal(catalog.status,200);
+  assert.deepEqual((await catalog.json()).tools,[]);
+  assert.equal((await call('/api/tools/missing-engine')).status,404);
+  adminActive=true;
+  const response=await call('/api/admin/catalog',{member:true});
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).implementations,[{id:'auto-trace',name:'Auto Trace'}]);
+  const save=(id:string)=>fetch('http://127.0.0.1:'+port+'/api/admin/tools',{method:'POST',headers:{cookie:'__Host-lunar=session-member','content-type':'application/json',origin:'http://127.0.0.1:'+port},body:JSON.stringify({id,name:'Tool',category_id:'converter',access_policy:'guest',active:true,maintenance:false,maintenance_message:'',sort_order:10,version:0})});
+  const denied=await save('missing-engine');
+  assert.equal(denied.status,400);
+  assert.equal((await denied.json()).error,'TOOL_NOT_IMPLEMENTED');
+  assert.equal((await save('auto-trace')).status,200);
+ }finally{tool=original;adminActive=false;}
 });

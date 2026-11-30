@@ -23,7 +23,7 @@ begin
 end $$;
 revoke all on function public.save_category(uuid,text,text,boolean,integer,integer) from public,anon,authenticated;
 grant execute on function public.save_category(uuid,text,text,boolean,integer,integer) to service_role;
-create function public.save_tool_v2(p_actor uuid,p_id text,p_name text,p_category text,p_policy text,p_active boolean,p_order integer,p_version integer,p_maintenance boolean,p_message text)
+create function public.save_tool(p_actor uuid,p_id text,p_name text,p_category text,p_policy text,p_active boolean,p_order integer,p_version integer,p_maintenance boolean,p_message text)
 returns public.tools language plpgsql security invoker set search_path='' as $$
 declare old_row public.tools; new_row public.tools;
 begin
@@ -40,7 +40,6 @@ begin
  insert into public.audit_log(actor,action,entity_id,before_data,after_data) values(p_actor,'tool.save',p_id,to_jsonb(old_row),to_jsonb(new_row));
  return new_row;
 end $$;
-revoke all on function public.save_tool_v2(uuid,text,text,text,text,boolean,integer,integer,boolean,text) from public,anon,authenticated;
-grant execute on function public.save_tool_v2(uuid,text,text,text,text,boolean,integer,integer,boolean,text) to service_role;
-revoke execute on function public.save_tool(uuid,text,text,text,text,boolean,integer,integer) from service_role;
+revoke all on function public.save_tool(uuid,text,text,text,text,boolean,integer,integer,boolean,text) from public,anon,authenticated;
+grant execute on function public.save_tool(uuid,text,text,text,text,boolean,integer,integer,boolean,text) to service_role;
 commit;

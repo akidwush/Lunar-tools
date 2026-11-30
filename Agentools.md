@@ -53,7 +53,7 @@ Pertahankan src/public, src/admin, src/auth, server/index.ts, auth-core.ts, poli
 4. UI konsisten dengan Lunar; lazy loading melalui import yang dapat dianalisis bundler jika registry mendukung.
 5. Daftarkan pada routing/registry aktual. Jika belum ada gunakan pola existing atau usulkan refactor terpisah, bukan router kedua.
 6. Tool online: API same-origin, validasi server, policy, rate limit, batas payload, timeout dan cancel.
-7. Siapkan migrasi katalog berurutan bila perlu; jangan jalankan SQL/Supabase live sebelum persetujuan.
+7. Daftarkan tool melalui dashboard admin. Dilarang membuat SQL khusus untuk kartu tool; migrasi hanya untuk perubahan schema yang disetujui.
 8. Tambahkan unit, integration dan browser test sesuai risiko serta dokumentasi.
 
 ## 6. Hak akses
@@ -88,3 +88,6 @@ Branch terpisah, commit terfokus, PR. Jangan merge main, deploy atau migrasi liv
 
 ## 11. Penggunaan
 Baca dan ikuti Agentools.md sebelum mengerjakan tool apa pun. AGENTS.md root wajib merujuk dokumen ini; nama khusus Agentools.md tidak diasumsikan otomatis dibaca Codex.
+
+## Katalog tunggal
+Manifest `server/tools/manifest.ts` menentukan ID implementasi; registry server dan frontend harus lengkap terhadap ToolId. Admin memilih implementasi yang belum terdaftar. Database menyimpan konfigurasi katalog saja. Tidak ada seed SQL per tool. Jangan mengaktifkan ID tanpa implementasi.

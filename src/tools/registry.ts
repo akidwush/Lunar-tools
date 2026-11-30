@@ -1,0 +1,5 @@
+import {lazy} from 'react';
+import type {ToolId} from '../../server/tools/manifest';
+export const toolPages = {
+ 'auto-trace':lazy(async()=>{await import('./auto-trace.css');return import('./AutoTrace')})
+} satisfies Record<ToolId,React.LazyExoticComponent<React.ComponentType>>;
