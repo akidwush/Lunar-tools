@@ -8,11 +8,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Reject JavaScript source regressions
+        run: |
+          if git ls-files | grep -E '\.(js|mjs|cjs|jsx)$'; then
+            echo 'Use TypeScript source files only.'
+            exit 1
+          fi
       - run: npm install --no-audit --no-fund
-      - run: node --test server/*.test.mjs
-      - run: node --check server/index.mjs
-      - run: node --test server/tools/auto-trace/*.test.mjs
-      - run: node --test src/tools/svg-viewport.test.mjs
-      - run: node --check src/tools/vecto-preview.js
+      - run: node --experimental-strip-types --test server/*.test.ts
+      - run: node --experimental-strip-types --test server/tools/auto-trace/*.test.ts
+      - run: node --experimental-strip-types --test src/tools/svg-viewport.test.ts
       - run: docker compose config --quiet
+      - run: npx tsc -p tsconfig.tools-server.json
+      - run: npx tsc -p tsconfig.server-build.json
+      - run: node --check build-server/index.js
+      - run: LUNAR_TEST_ENTRY=build-server/index.js node --experimental-strip-types --test server/index.integration.test.ts
+      - run: docker build --file server/Dockerfile --tag lunar-tools-api:ci .
       - run: npm run build

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {clientAddress,createRateLimiter} from './rate-limit.mjs';
-const req=(client,peer='172.19.0.4')=>({socket:{remoteAddress:peer},headers:{'x-real-ip':client}});
+import {clientAddress,createRateLimiter} from './rate-limit.ts';
+const req=(client:string,peer='172.19.0.4')=>({socket:{remoteAddress:peer},headers:{'x-real-ip':client}});
 test('trust proxy only when enabled and header is a valid single address',()=>{
  assert.equal(clientAddress(req('203.0.113.5')), '172.19.0.4');
  assert.equal(clientAddress(req('203.0.113.5'),{trustProxy:true}),'203.0.113.5');

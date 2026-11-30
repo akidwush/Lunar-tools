@@ -1,5 +1,5 @@
 import CompareCanvas from './CompareCanvas';
-import {sanitizeSvg,ungroupSvgString,preprocessColor} from './auto-trace-core.js';
+import {sanitizeSvg,ungroupSvgString,preprocessColor} from './auto-trace-core';
 import {useEffect,useRef,useState,type ChangeEvent} from 'react';
 import {Download,ImagePlus,Play,Square,RotateCcw,Copy,Code2,SlidersHorizontal} from 'lucide-react';
 import {motion,useReducedMotion} from 'framer-motion';

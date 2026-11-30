@@ -1,6 +1,6 @@
 import {useEffect,useRef} from 'react';
 import {Minus,Plus} from 'lucide-react';
-import './vecto-preview.js';
+import './vecto-preview';
 
 declare global {
  interface Window {vectoPreview?:{mount:(root:HTMLElement,before:string|null,after:string|null,beforeVector:boolean,afterVector:boolean)=>void;dispose:(root:HTMLElement)=>void}}

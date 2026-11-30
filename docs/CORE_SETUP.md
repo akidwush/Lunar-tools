@@ -26,9 +26,10 @@
 
 ```sh
 npm install --no-audit --no-fund
-node --test server/*.test.mjs
-node --test server/tools/auto-trace/*.test.mjs
-node --test src/tools/svg-viewport.test.mjs
+node --experimental-strip-types --test server/*.test.ts
+node --experimental-strip-types --test server/tools/auto-trace/*.test.ts
+node --experimental-strip-types --test src/tools/svg-viewport.test.ts
+npx tsc -p tsconfig.tools-server.json
 npm run build
 docker compose config --quiet
 ```

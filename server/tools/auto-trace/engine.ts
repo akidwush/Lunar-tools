@@ -1,9 +1,19 @@
+export type TracePayload={image:string}&ReturnType<typeof normalizeTraceOptions>;
+export type RequestOptions={signal?:AbortSignal;timeoutMs?:number};
+type ProviderResponse={result?:unknown;error?:unknown;message?:unknown};
+function valueField(value:unknown,key:'result'|'error'|'message'|'status'|'code'|'name'):unknown{
+ if(value===null||(typeof value!=='object'&&typeof value!=='function'))return undefined;
+ return key in value?Reflect.get(value,key):undefined;
+}
+function providerResponse(value:unknown):ProviderResponse{
+ return {result:valueField(value,'result'),error:valueField(value,'error'),message:valueField(value,'message')};
+}
 
 const VECTOR_INK_TRACE_URL = "https://us-central1-vector-ink.cloudfunctions.net/traceImageController";
 // One provider attempt, including the response body; below api/audit.js maxDuration (180s).
 const COLOR_TIMEOUT_MS = 90_000;
 import { DOMParser } from "@xmldom/xmldom";
-import { createHash } from "node:crypto";
+
 const MAX_BASE64_CHARS = 3_250_000;
 const MAX_SVG_CHARS = 3_800_000;
 
@@ -17,14 +27,7 @@ const TRACE_DEFAULTS = Object.freeze({
   pathPrecision: 8
 });
 
-function send(response, status, payload) {
-  response.statusCode = status;
-  response.setHeader("Content-Type", "application/json; charset=utf-8");
-  response.setHeader("Cache-Control", "no-store");
-  response.end(JSON.stringify(payload));
-}
-
-function clampNumber(value, fallback, min, max, integer = true) {
+function clampNumber(value:unknown, fallback:number, min:number, max:number, integer = true) {
   if ((typeof value !== "number" && typeof value !== "string") || String(value).trim() === "") return fallback;
   const number = Number(value);
   if (!Number.isFinite(number)) return fallback;
@@ -32,8 +35,8 @@ function clampNumber(value, fallback, min, max, integer = true) {
   return integer ? Math.round(limited) : limited;
 }
 
-function normalizeTraceOptions(value) {
-  const source = value && typeof value === "object" ? value : {};
+function normalizeTraceOptions(value:unknown) {
+  const source = value && typeof value === "object" ? value as Record<string,unknown> : {};
   return {
     speckleSize: clampNumber(source.speckleSize, TRACE_DEFAULTS.speckleSize, 0, 100),
     colorPrecision: clampNumber(source.colorPrecision, TRACE_DEFAULTS.colorPrecision, 1, 20),
@@ -50,7 +53,7 @@ function isColorProviderEnabled(env = process.env) {
   return !["0", "false", "off", "no"].includes(raw);
 }
 
-function detectImageMime(value) {
+function detectImageMime(value:unknown) {
   try {
     const prefix = Buffer.from(String(value || "").slice(0, 64), "base64");
     if (prefix.length >= 8
@@ -64,7 +67,7 @@ function detectImageMime(value) {
   return "";
 }
 
-function validateBase64Image(value) {
+function validateBase64Image(value:unknown): {ok:true;mime:string}|{ok:false;code:string;message:string} {
   if (typeof value !== "string" || !value.length) return { ok: false, code: "EMPTY_IMAGE", message: "Gambar belum dikirim." };
   if (value.length > MAX_BASE64_CHARS) return { ok: false, code: "PAYLOAD_TOO_LARGE", message: "Gambar terlalu besar. Kecilkan resolusi lalu coba lagi." };
   if (/^data:/i.test(value)) return { ok: false, code: "INVALID_IMAGE", message: "Kirim Base64 tanpa data URL prefix." };
@@ -76,7 +79,7 @@ function validateBase64Image(value) {
   return { ok: true, mime };
 }
 
-function validateProviderSvg(value) {
+function validateProviderSvg(value:unknown): value is string {
   if (typeof value !== "string" || !value.trim() || value.length > MAX_SVG_CHARS) return false;
   // Validate XML without reserializing it: A → B must retain the provider bytes.
   if (/<!DOCTYPE|<!ENTITY|<script\b|<foreignObject\b|javascript:/i.test(value)) return false;
@@ -88,18 +91,18 @@ function validateProviderSvg(value) {
   } catch { return false; }
 }
 
-function safeProviderMessage(value, fallback) {
+function safeProviderMessage(value:unknown, fallback:string) {
   return String(typeof value === "string" ? value : fallback)
     .replace(/https?:\/\/[^\s<>]+/gi, "[URL]")
     .replace(/(?:bearer\s+|(?:token|key|authorization)[=:]\s*)[^\s,;]+/gi, "[redacted]")
     .replace(/[A-Za-z0-9+/=_-]{64,}/g, "[data]")
     .replace(/<[^>]*>|[\x00-\x1f\x7f]/g, " ").slice(0, 200);
 }
-function providerFailure(status, message, code = "PROVIDER_UNAVAILABLE", providerStatus) {
+function providerFailure(status:number, message:string, code = "PROVIDER_UNAVAILABLE", providerStatus?:number) {
   return Object.assign(new Error(message), {status, providerCode: code, providerStatus});
 }
 
-async function readProviderJson(response) {
+async function readProviderJson(response:Response):Promise<unknown> {
   // Bound wire bytes too (JSON escaping can exceed the SVG character count).
   if (!response.body?.getReader) return response.json();
   const reader = response.body.getReader(), chunks = [];
@@ -118,7 +121,7 @@ async function readProviderJson(response) {
   } finally { reader.releaseLock(); }
 }
 
-async function providerRequest(payload, {signal, timeoutMs = COLOR_TIMEOUT_MS} = {}) {
+async function providerRequest(payload:TracePayload, {signal, timeoutMs = COLOR_TIMEOUT_MS}:RequestOptions = {}) {
   const controller = new AbortController();
   let timedOut = false;
   const abort = () => controller.abort();
@@ -132,19 +135,19 @@ async function providerRequest(payload, {signal, timeoutMs = COLOR_TIMEOUT_MS} =
       body: JSON.stringify({data: payload}),
       signal: controller.signal
     });
-    let data;
-    try { data = await readProviderJson(response); }
+    let data:ProviderResponse;
+    try { data = providerResponse(await readProviderJson(response)); }
     catch (error) {
-      if (controller.signal.aborted || error?.status) throw error;
+      if (controller.signal.aborted || valueField(error,'status')) throw error;
       if (!response.ok) data = {};
       else throw providerFailure(502, "Vector Ink mengembalikan respons non-JSON.", "PROVIDER_INVALID_RESPONSE", response.status);
     }
     if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
     if (!response.ok || data?.error) {
-      const code = String(data?.error?.status || data?.error?.code || "").toUpperCase();
+      const code = String(valueField(data.error,'status') || valueField(data.error,'code') || "").toUpperCase();
       const denied = [401, 403].includes(response.status) || /UNAUTHENTICATED|PERMISSION_DENIED|FORBIDDEN/.test(code);
       const status = denied ? 503 : response.status === 429 ? 429 : response.status === 400 ? 422 : 502;
-      const detail = safeProviderMessage(data?.error?.message || data?.message, "Provider gagal memproses gambar.");
+      const detail = safeProviderMessage(valueField(data.error,'message') || data.message, "Provider gagal memproses gambar.");
       throw providerFailure(status, "Vector Ink: " + detail,
         denied ? "PROVIDER_AUTH_REJECTED" : response.status === 429 ? "PROVIDER_RATE_LIMITED" : "PROVIDER_REJECTED", response.status);
     }
@@ -154,9 +157,9 @@ async function providerRequest(payload, {signal, timeoutMs = COLOR_TIMEOUT_MS} =
     return data.result;
   } catch (error) {
     if (signal?.aborted) throw providerFailure(499, "Permintaan dibatalkan. Pemrosesan provider mungkin sudah berjalan.", "REQUEST_CANCELLED");
-    if (timedOut || error?.name === "AbortError") throw providerFailure(504,
+    if (timedOut || valueField(error,'name') === "AbortError") throw providerFailure(504,
       "Vector Ink melewati batas waktu. Provider mungkin masih memproses; ulangi hanya bila Anda ingin mengirim permintaan baru.", "PROVIDER_TIMEOUT");
-    if (error?.status) throw error;
+    if (valueField(error,'status')) throw error;
     throw providerFailure(502, "Koneksi server Lunar ke Vector Ink gagal. Tidak ada engine pengganti yang dijalankan.", "PROVIDER_NETWORK_ERROR");
   } finally {
     clearTimeout(timer); signal?.removeEventListener("abort", abort);

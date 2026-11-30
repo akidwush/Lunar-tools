@@ -1,8 +1,17 @@
+# TypeScript is compiled at image build time; production Node loads plain ESM.
+FROM node:22-alpine AS compile
+WORKDIR /app
+COPY package.json ./
+RUN npm install --no-audit --no-fund --ignore-scripts
+COPY tsconfig.server-build.json ./
+COPY server/ ./server/
+RUN npx tsc -p tsconfig.server-build.json
+
 FROM node:22-alpine
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund --ignore-scripts
-COPY server/ ./server/
+COPY --from=compile /app/build-server/ ./server/
 USER node
 EXPOSE 3000
-CMD ["node","server/index.mjs"]
+CMD ["node","server/index.js"]

@@ -1,5 +1,13 @@
-import {sanitizeSvg} from './auto-trace-core.js';
-import {parseViewportSvg} from './svg-viewport.mjs';
+type Geometry={imageWidth:number;imageHeight:number;zoom:number;x:number;y:number};
+type Raster={kind:'raster';image:HTMLImageElement;width:number;height:number};
+type Vector={kind:'vector';svg:Element;vb:number[];width:number;height:number};
+type Source=Raster|Vector;
+type Point={x:number;y:number;startX:number;startY:number;baseX:number;baseY:number};
+type Gesture={midX:number;midY:number;distance:number;zoom:number;x:number;y:number};
+type State=Geometry&{root:HTMLElement;abort:AbortController;alive:boolean;frame:number;version:number;loadAbort:AbortController|null;signature:string|null;split:number;comparison:boolean;before:Source|null;after:Source|null;pointers:Map<number,Point>;dragDivider:number|null;gesture:Gesture|null;observer:ResizeObserver|null};
+type ViewWindow={x:number;y:number;width:number;height:number;scale:number};
+import {sanitizeSvg} from './auto-trace-core';
+import {parseViewportSvg} from './svg-viewport';
 /* DikaTrace Preview V2: viewport-bounded raster canvas + native SVG viewBox.
  * Never CSS-scale a whole 8MP texture by 1000x: Chrome Android may cache a
  * low-res bitmap, skip compositor tiles and expose blank white areas.
@@ -11,23 +19,23 @@ import {parseViewportSvg} from './svg-viewport.mjs';
   "use strict";
   const MAX_ZOOM = 1000, MIN_ZOOM = 1;
   const SVG_NS = "http://www.w3.org/2000/svg";
-  const instances = new WeakMap();
-  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  const zoomFromSlider = v => Math.exp(clamp(v, 0, 1000) / 1000 * Math.log(MAX_ZOOM));
-  const sliderFromZoom = z => clamp(Math.log(clamp(z, 1, MAX_ZOOM)) /
+  const instances = new WeakMap<HTMLElement,State>();
+  const clamp = (v:number, lo:number, hi:number) => Math.min(hi, Math.max(lo, v));
+  const zoomFromSlider = (v:number) => Math.exp(clamp(v, 0, 1000) / 1000 * Math.log(MAX_ZOOM));
+  const sliderFromZoom = (z:number) => clamp(Math.log(clamp(z, 1, MAX_ZOOM)) /
     Math.log(MAX_ZOOM) * 1000, 0, 1000);
-  function zoomLabel(z) {
+  function zoomLabel(z:number) {
     if (z < 10) return z.toFixed(z >= 5 ? 1 : 2).replace(/0+$/, "").replace(/\.$/, "") + "×";
     if (z < 100) return z.toFixed(1).replace(/\.0$/, "") + "×";
     return Math.round(z) + "×";
   }
   // Geometry is expressed in source-image coordinates, but pan remains in
   // CSS screen pixels so pointer-anchored zoom is deterministic and smooth.
-  function fitScale(state, w, h) {
+  function fitScale(state:Geometry, w:number, h:number) {
     if (!state.imageWidth || !state.imageHeight) return 1;
     return Math.min(w / state.imageWidth, h / state.imageHeight);
   }
-  function panBounds(state, w, h) {
+  function panBounds(state:Geometry, w:number, h:number) {
     const fit = fitScale(state, w, h);
     // Both axes clamp to actual image coverage, NOT viewport*(zoom-1)/2.
     // The old formula allowed panning entirely outside non-square images.
@@ -42,7 +50,7 @@ import {parseViewportSvg} from './svg-viewport.mjs';
     if (state.zoom <= 1) state.x = state.y = 0;
     return state;
   }
-  function zoomAt(state, next, cx, cy, w, h) {
+  function zoomAt(state:Geometry, next:number, cx:number, cy:number, w:number, h:number) {
     const from = state.zoom, to = clamp(next, MIN_ZOOM, MAX_ZOOM);
     const ratio = to / from;
     state.x = cx - w / 2 - (cx - w / 2 - state.x) * ratio;
@@ -50,7 +58,7 @@ import {parseViewportSvg} from './svg-viewport.mjs';
     state.zoom = to;
     return panBounds(state, w, h);
   }
-  function viewWindow(state, w, h) {
+  function viewWindow(state:Geometry, w:number, h:number) {
     const scale = fitScale(state, w, h) * state.zoom;
     return {
       x: (state.imageWidth - w / scale) / 2 - state.x / scale,
@@ -59,22 +67,22 @@ import {parseViewportSvg} from './svg-viewport.mjs';
       scale
     };
   }
-  function rect(state) {
+  function rect(state:State) {
     return state.root.querySelector("[data-preview-viewport]")?.getBoundingClientRect() || null;
   }
-  function labelError(state, message) {
-    const el = state.root.querySelector("[data-preview-loading]");
+  function labelError(state:State, message:string) {
+    const el = state.root.querySelector<HTMLElement>("[data-preview-loading]");
     if (el) {
       el.hidden = false;
       el.textContent = message;
     }
   }
-  function labelReady(state) {
-    const el = state.root.querySelector("[data-preview-loading]");
+  function labelReady(state:State) {
+    const el = state.root.querySelector<HTMLElement>("[data-preview-loading]");
     if (el) el.hidden = true;
   }
-  function isComparison(root) { return root.dataset.comparison === "true"; }
-  async function rasterFromUrl(url, signal) {
+  function isComparison(root:HTMLElement) { return root.dataset.comparison === "true"; }
+  async function rasterFromUrl(url:string, signal:AbortSignal):Promise<Raster> {
     const img = new Image();
     img.decoding = "async";
     const done = new Promise((resolve, reject) => {
@@ -91,7 +99,7 @@ import {parseViewportSvg} from './svg-viewport.mjs';
       throw new Error("Resolusi raster tidak valid.");
     return { kind: "raster", image: img, width: img.naturalWidth, height: img.naturalHeight };
   }
-  async function svgFromUrl(url, signal) {
+  async function svgFromUrl(url:string, signal:AbortSignal):Promise<Vector> {
     const response = await fetch(url, {signal});
     if (!response.ok) throw new Error("SVG hasil Auto Trace tidak dapat dibaca.");
     // Every result is sanitized using the original Nexora allowlist before
@@ -109,21 +117,21 @@ import {parseViewportSvg} from './svg-viewport.mjs';
     return {kind:"vector",svg:native,vb,width,height};
   }
 
-  function clearSurface(surface) {
+  function clearSurface(surface:Element|null) {
     if (!surface) return;
     const target = surface.querySelector("[data-preview-vector]");
     if (target) target.replaceChildren();
-    const canvas = surface.querySelector("[data-preview-raster]");
+    const canvas = surface.querySelector<HTMLCanvasElement>("[data-preview-raster]");
     if (canvas) {
       canvas.width = 1; canvas.height = 1;
       canvas.hidden = true;
     }
   }
-  function attachSurface(state, selector, source) {
+  function attachSurface(state:State, selector:string, source:Source|null) {
     const surface = state.root.querySelector(selector);
     if (!surface) return;
     if (!source) { clearSurface(surface); return; }
-    const canvas = surface.querySelector("[data-preview-raster]");
+    const canvas = surface.querySelector<HTMLCanvasElement>("[data-preview-raster]");
     const vector = surface.querySelector("[data-preview-vector]");
     if (source.kind === "vector") {
       if (canvas) canvas.hidden = true;
@@ -134,7 +142,7 @@ import {parseViewportSvg} from './svg-viewport.mjs';
       if (canvas) canvas.hidden = false;
     }
   }
-  function drawRaster(canvas, image, state, w, h, windowRect) {
+  function drawRaster(canvas:HTMLCanvasElement|null, image:HTMLImageElement, state:State, w:number, h:number, windowRect:ViewWindow) {
     if (!canvas) return;
     const dpr = clamp(Math.min(window.devicePixelRatio || 1, 2,
       2048 / Math.max(1,w), 1536 / Math.max(1,h)), 0.25, 2);
@@ -158,7 +166,7 @@ import {parseViewportSvg} from './svg-viewport.mjs';
     context.drawImage(image,0,0);
     context.setTransform(1,0,0,1,0,0);
   }
-  function drawVector(svg, vb, state, windowRect) {
+  function drawVector(svg:Element, vb:number[], state:State, windowRect:ViewWindow) {
     const baseW = state.imageWidth, baseH = state.imageHeight;
     const sx = vb[2] / baseW, sy = vb[3] / baseH;
     const values = [
@@ -169,18 +177,18 @@ import {parseViewportSvg} from './svg-viewport.mjs';
     const next = values.map(x => Number(x.toFixed(8))).join(" ");
     if (svg.getAttribute("viewBox") !== next) svg.setAttribute("viewBox", next);
   }
-  function drawSurface(state, selector, source, w, h, win) {
+  function drawSurface(state:State, selector:string, source:Source|null, w:number, h:number, win:ViewWindow) {
     if (!source) return;
     const surface = state.root.querySelector(selector);
     if (!surface) return;
     if (source.kind === "vector") {
       drawVector(source.svg, source.vb, state, win);
     } else {
-      drawRaster(surface.querySelector("[data-preview-raster]"),
+      drawRaster(surface.querySelector<HTMLCanvasElement>("[data-preview-raster]"),
         source.image, state, w, h, win);
     }
   }
-  function render(state) {
+  function render(state:State) {
     const root = state.root, r = rect(state);
     if (!r) return;
     const w = r.width, h = r.height;
@@ -195,12 +203,12 @@ import {parseViewportSvg} from './svg-viewport.mjs';
     root.style.setProperty("--preview-split", state.split.toFixed(2)+"%");
     const label = root.querySelector("[data-preview-reset]");
     if (label) label.textContent = zoomLabel(state.zoom)+" · Pas";
-    const range = root.querySelector("[data-preview-zoom-range]");
+    const range = root.querySelector<HTMLInputElement>("[data-preview-zoom-range]");
     if (range) {
       range.value = String(Math.round(sliderFromZoom(state.zoom)));
       range.setAttribute("aria-valuetext",zoomLabel(state.zoom));
     }
-    const splitRange=root.querySelector("[data-preview-split-range]");
+    const splitRange=root.querySelector<HTMLInputElement>("[data-preview-split-range]");
     if(splitRange) splitRange.value=String(Math.round(state.split));
     const splitLabel=root.querySelector("[data-preview-split-label]");
     if(splitLabel) splitLabel.textContent=Math.round(state.split)+"%";
@@ -211,19 +219,19 @@ import {parseViewportSvg} from './svg-viewport.mjs';
         Math.round(100-state.split)+" persen After");
     }
     const ready=!!state.before&&!!root.querySelector("[data-preview-viewport]");
-    const out=root.querySelector("[data-preview-zoom-out]");
+    const out=root.querySelector<HTMLButtonElement>("[data-preview-zoom-out]");
     if(out) out.disabled=!ready||state.zoom<=MIN_ZOOM;
-    const plus=root.querySelector("[data-preview-zoom-in]");
+    const plus=root.querySelector<HTMLButtonElement>("[data-preview-zoom-in]");
     if(plus) plus.disabled=!ready||state.zoom>=MAX_ZOOM;
   }
-  function schedule(state) {
+  function schedule(state:State) {
     if(state.frame)return;
     state.frame=requestAnimationFrame(()=>{
       state.frame=0;
       if(state.alive)render(state);
     });
   }
-  async function load(state, beforeUrl, afterUrl, beforeVector, afterVector) {
+  async function load(state:State, beforeUrl:string|null, afterUrl:string|null, beforeVector:boolean, afterVector:boolean) {
     const signature=JSON.stringify([beforeUrl,afterUrl,beforeVector,afterVector,isComparison(state.root)]);
     state.comparison=isComparison(state.root);
     if (signature===state.signature) {
@@ -265,18 +273,18 @@ import {parseViewportSvg} from './svg-viewport.mjs';
       labelReady(state);
     }catch(error){
       if(!state.alive||version!==state.version)return;
-      labelError(state,"Gagal menampilkan pratinjau: "+(error?.message||String(error)));
+      labelError(state,"Gagal menampilkan pratinjau: "+(error instanceof Error?error.message:String(error)));
     }
   }
-  function mount(root,beforeUrl,afterUrl,beforeVector,afterVector) {
+  function mount(root:HTMLElement,beforeUrl:string|null,afterUrl:string|null,beforeVector:boolean,afterVector:boolean) {
     if(!root)return;
-    let state=instances.get(root);
-    if(state){
-      load(state,beforeUrl,afterUrl,beforeVector,afterVector);
+    const existing=instances.get(root);
+    if(existing){
+      load(existing,beforeUrl,afterUrl,beforeVector,afterVector);
       return;
     }
     const abort=new AbortController();
-    state={
+    const state:State={
       root,abort,alive:true,frame:0,version:0,loadAbort:null,signature:null,
       zoom:1,x:0,y:0,split:50,comparison:isComparison(root),
       imageWidth:0,imageHeight:0,before:null,after:null,
@@ -284,15 +292,15 @@ import {parseViewportSvg} from './svg-viewport.mjs';
     };
     instances.set(root,state);
     function reset(){state.zoom=1;state.x=state.y=0;schedule(state);}
-    function changeZoom(next,cx,cy){
+    function changeZoom(next:number,cx:number,cy:number){
       const r=rect(state);if(!r||!state.before)return;
       zoomAt(state,next,cx-r.left,cy-r.top,r.width,r.height);schedule(state);
     }
-    function zoomCenter(next){
+    function zoomCenter(next:number){
       const r=rect(state);if(!r)return;
       changeZoom(next,r.left+r.width/2,r.top+r.height/2);
     }
-    function setSplit(clientX){
+    function setSplit(clientX:number){
       const r=rect(state);if(!r)return;
       state.split=clamp(100*(clientX-r.left)/Math.max(1,r.width),0,100);
       schedule(state);
@@ -305,11 +313,11 @@ import {parseViewportSvg} from './svg-viewport.mjs';
         distance:Math.max(2,Math.hypot(a.x-b.x,a.y-b.y)),
         zoom:state.zoom,x:state.x,y:state.y};
     }
-    function onPointerDown(e){
-      const view=e.target.closest?.("[data-preview-viewport]");
+    function onPointerDown(e:PointerEvent){
+      const view=(e.target as Element|null)?.closest("[data-preview-viewport]");
       if(!view||!root.contains(view)||!state.before)return;
       if(e.pointerType==="mouse"&&e.button!==0)return;
-      const handle=e.target.closest?.("[data-preview-handle]");
+      const handle=(e.target as Element|null)?.closest("[data-preview-handle]");
       if(handle&&state.comparison&&state.dragDivider===null){
         state.dragDivider=e.pointerId;setSplit(e.clientX);
       } else if(state.dragDivider===null){
@@ -317,10 +325,10 @@ import {parseViewportSvg} from './svg-viewport.mjs';
           startX:e.clientX,startY:e.clientY,baseX:state.x,baseY:state.y});
         state.gesture=currentGesture();
       }
-      try{view.setPointerCapture(e.pointerId);}catch(_){}
+      try{(view as HTMLElement).setPointerCapture(e.pointerId);}catch(_){}
       e.preventDefault();
     }
-    function onPointerMove(e){
+    function onPointerMove(e:PointerEvent){
       if(state.dragDivider===e.pointerId){
         setSplit(e.clientX);e.preventDefault();return;
       }
@@ -329,7 +337,7 @@ import {parseViewportSvg} from './svg-viewport.mjs';
       const r=rect(state);if(!r)return;
       if(state.pointers.size>=2){
         if(!state.gesture)state.gesture=currentGesture();
-        const g=state.gesture,[a,b]=[...state.pointers.values()];
+        const g=state.gesture!,[a,b]=[...state.pointers.values()];
         const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
         const distance=Math.max(2,Math.hypot(a.x-b.x,a.y-b.y));
         const ratio=clamp(g.zoom*distance/g.distance,MIN_ZOOM,MAX_ZOOM)/g.zoom;
@@ -345,7 +353,7 @@ import {parseViewportSvg} from './svg-viewport.mjs';
       panBounds(state,r.width,r.height);
       schedule(state);e.preventDefault();
     }
-    function onPointerUp(e){
+    function onPointerUp(e:PointerEvent){
       if(state.dragDivider===e.pointerId)state.dragDivider=null;
       if(state.pointers.delete(e.pointerId)){
         state.gesture=currentGesture();
@@ -355,17 +363,17 @@ import {parseViewportSvg} from './svg-viewport.mjs';
         }
       }
     }
-    function onWheel(e){
-      if(!e.target.closest?.("[data-preview-viewport]"))return;
+    function onWheel(e:WheelEvent){
+      if(!(e.target as Element|null)?.closest("[data-preview-viewport]"))return;
       e.preventDefault();
       changeZoom(state.zoom*Math.exp(-clamp(e.deltaY,-120,120)*.008),e.clientX,e.clientY);
     }
-    function onDoubleClick(e){
-      if(!e.target.closest?.("[data-preview-viewport]"))return;
+    function onDoubleClick(e:MouseEvent){
+      if(!(e.target as Element|null)?.closest("[data-preview-viewport]"))return;
       e.preventDefault();changeZoom(state.zoom<3?4:1,e.clientX,e.clientY);
     }
-    function onKeyDown(e){
-      if(e.target.matches?.("[data-preview-handle]")&&state.comparison){
+    function onKeyDown(e:KeyboardEvent){
+      if((e.target as Element|null)?.matches("[data-preview-handle]")&&state.comparison){
         const step=e.shiftKey?10:1;
         if(e.key==="ArrowLeft"||e.key==="ArrowDown")state.split=clamp(state.split-step,0,100);
         else if(e.key==="ArrowRight"||e.key==="ArrowUp")state.split=clamp(state.split+step,0,100);
@@ -374,7 +382,7 @@ import {parseViewportSvg} from './svg-viewport.mjs';
         else return;
         schedule(state);e.preventDefault();return;
       }
-      if(!e.target.matches?.("[data-preview-viewport]"))return;
+      if(!(e.target as Element|null)?.matches("[data-preview-viewport]"))return;
       if(e.key==="+"||e.key==="=")zoomCenter(state.zoom*1.6);
       else if(e.key==="-"||e.key==="_")zoomCenter(state.zoom/1.6);
       else if(e.key==="0")reset();
@@ -387,19 +395,19 @@ import {parseViewportSvg} from './svg-viewport.mjs';
       } else return;
       e.preventDefault();
     }
-    function onClick(e){
-      const button=e.target.closest?.("button");
+    function onClick(e:MouseEvent){
+      const button=(e.target as Element|null)?.closest("button");
       if(!button||!root.contains(button))return;
       if(button.hasAttribute("data-preview-reset"))reset();
       else if(button.hasAttribute("data-preview-zoom-in"))zoomCenter(state.zoom*1.6);
       else if(button.hasAttribute("data-preview-zoom-out"))zoomCenter(state.zoom/1.6);
       else if(button.hasAttribute("data-preview-max"))zoomCenter(MAX_ZOOM);
     }
-    function onInput(e){
-      if(e.target.matches?.("[data-preview-zoom-range]"))
-        zoomCenter(zoomFromSlider(Number(e.target.value)));
-      else if(e.target.matches?.("[data-preview-split-range]")){
-        state.split=clamp(Number(e.target.value),0,100);schedule(state);
+    function onInput(e:Event){
+      if((e.target as Element|null)?.matches("[data-preview-zoom-range]"))
+        zoomCenter(zoomFromSlider(Number((e.target as HTMLInputElement).value)));
+      else if((e.target as Element|null)?.matches("[data-preview-split-range]")){
+        state.split=clamp(Number((e.target as HTMLInputElement).value),0,100);schedule(state);
       }
     }
     const signal=abort.signal;
@@ -423,7 +431,7 @@ import {parseViewportSvg} from './svg-viewport.mjs';
     }
     load(state,beforeUrl,afterUrl,beforeVector,afterVector);
   }
-  function dispose(root){
+  function dispose(root:HTMLElement){
     const state=instances.get(root);
     if(!state)return;
     state.alive=false;
@@ -437,8 +445,8 @@ import {parseViewportSvg} from './svg-viewport.mjs';
     clearSurface(root.querySelector("[data-preview-after]"));
     instances.delete(root);
   }
-  window.vectoPreview={
+  Object.assign(window,{vectoPreview:{
     mount,dispose,
     math:{clamp,zoomAt,panBounds,zoomFromSlider,sliderFromZoom,zoomLabel,viewWindow}
-  };
+  }});
 })();

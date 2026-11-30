@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DOMParser,XMLSerializer} from '@xmldom/xmldom';
-import {parseViewportSvg} from './svg-viewport.mjs';
+import {parseViewportSvg} from './svg-viewport.ts';
 test('preview preserves original SVG groups, transforms, shapes, filters and gradients',()=>{
  const source='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><defs><linearGradient id="g"><stop offset="0" stop-color="red"/></linearGradient><clipPath id="c"><circle cx="15" cy="10" r="9"/></clipPath></defs><g transform="translate(2 3)" clip-path="url(#c)"><rect x="1" y="2" width="9" height="8" fill="url(#g)"/><path d="M0 0L5 5"/></g></svg>';
  const {root,vb}=parseViewportSvg(source,new DOMParser());
