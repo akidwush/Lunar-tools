@@ -1,7 +1,97 @@
-import {useEffect,useState} from 'react';import {api} from '../auth/client';
-type User={id:string;role:string;authority:'admin'|'super_admin'|null;suspended:boolean;vvip_until:string|null};
-export default function Users(){const [users,setUsers]=useState<User[]>([]),[page,setPage]=useState(1),[actor,setActor]=useState<{authority:string;user:{id:string}}|null>(null),[edit,setEdit]=useState<User|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
-async function load(){const [s,u]=await Promise.all([api('session'),api('admin/users?page='+page)]);setActor(s);setUsers(u.users);}
-useEffect(()=>{load().catch(e=>setError(e.message))},[page]);
-async function save(){if(!edit)return;setBusy(true);setError('');try{await api('admin/users',{id:edit.id,suspended:edit.suspended,vvip_until:edit.vvip_until,authority:edit.authority});setEdit(null);await load()}catch(e){setError(e instanceof Error?e.message:'Gagal')}finally{setBusy(false)}}
-return <section className="vision-glass admin-panel"><h2>Manajemen pengguna</h2>{error&&<p role="alert">{error}</p>}{edit?<><p>{edit.id}</p><label><input type="checkbox" checked={edit.suspended} onChange={e=>setEdit({...edit,suspended:e.target.checked})}/> Suspend</label><label>VIP sampai (UTC)<input type="datetime-local" value={edit.vvip_until?new Date(edit.vvip_until).toISOString().slice(0,16):''} onChange={e=>setEdit({...edit,vvip_until:e.target.value?new Date(e.target.value+'Z').toISOString():null})}/></label>{actor?.authority==='super_admin'&&<label>Otoritas<select value={edit.authority||''} onChange={e=>setEdit({...edit,authority:e.target.value==='admin'?'admin':null})}><option value="">Member / VIP</option><option value="admin">Admin</option></select></label>}<button disabled={busy} onClick={()=>void save()}>Simpan</button><button onClick={()=>setEdit(null)}>Batal</button></>:<>{users.map(u=><button key={u.id} className="admin-tool" disabled={u.id===actor?.user.id||u.authority==='super_admin'||!!u.authority&&actor?.authority!=='super_admin'} onClick={()=>setEdit(u)}><span>{u.id}</span><strong>{u.authority||u.role}</strong></button>)}<div className="admin-actions"><button disabled={page===1} onClick={()=>setPage(p=>p-1)}>Sebelumnya</button><span>{page}</span><button disabled={users.length<50} onClick={()=>setPage(p=>p+1)}>Berikutnya</button></div></>}</section>}
+import {useEffect,useState,type FormEvent} from 'react';
+import {Search} from 'lucide-react';
+import {api} from '../auth/client';
+
+type User={
+ id:string;email:string|null;role:string;authority:'admin'|'super_admin'|null;
+ suspended:boolean;vvip_until:string|null;
+};
+type Actor={authority:string|null;user:{id:string}};
+type UsersResponse={users:User[];has_more:boolean};
+
+function membership(user:User):'Member'|'VIP'{
+ return user.authority||user.vvip_until&&Date.parse(user.vvip_until)>Date.now()?'VIP':'Member';
+}
+
+export default function Users(){
+ const [users,setUsers]=useState<User[]>([]);
+ const [page,setPage]=useState(1);
+ const [query,setQuery]=useState('');
+ const [actor,setActor]=useState<Actor|null>(null);
+ const [edit,setEdit]=useState<User|null>(null);
+ const [hasMore,setHasMore]=useState(false);
+ const [loading,setLoading]=useState(true);
+ const [error,setError]=useState('');
+ const [busy,setBusy]=useState(false);
+ const [revision,setRevision]=useState(0);
+
+ useEffect(()=>{
+  let cancelled=false;
+  setLoading(true);
+  setError('');
+  const timer=setTimeout(()=>{
+   Promise.all([api('session'),api('admin/users?page='+page+'&q='+encodeURIComponent(query.trim()))])
+    .then(([session,response]:[Actor,UsersResponse])=>{
+     if(cancelled)return;
+     setActor(session);setUsers(response.users);setHasMore(response.has_more);
+    })
+    .catch((reason:unknown)=>{
+     if(cancelled)return;
+     setUsers([]);setHasMore(false);
+     setError(reason instanceof Error?reason.message:'Gagal memuat pengguna');
+    })
+    .finally(()=>{if(!cancelled)setLoading(false)});
+  },query?250:0);
+  return()=>{cancelled=true;clearTimeout(timer)};
+ },[page,query,revision]);
+
+ async function save(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(!edit||edit.authority)return;
+  setBusy(true);setError('');
+  try{
+   await api('admin/users',{id:edit.id,suspended:edit.suspended,vvip_until:edit.vvip_until,authority:null});
+   setEdit(null);setRevision(value=>value+1);
+  }catch(reason){
+   setError(reason instanceof Error?reason.message:'Gagal menyimpan pengguna');
+  }finally{setBusy(false)}
+ }
+
+ return <section className="vision-glass admin-panel" aria-labelledby="admin-users-title">
+  <div className="admin-section-heading"><h2 id="admin-users-title">Management Pengguna</h2></div>
+  {error&&<p className="admin-error" role="alert">{error}</p>}
+  {edit?<form className="admin-editor" onSubmit={event=>void save(event)}>
+   <div className="admin-person">
+    <strong className="admin-person-email">{edit.email||'Email tidak tersedia'}</strong>
+    <span className="admin-person-id">{edit.id}</span>
+   </div>
+   <p className="admin-membership">Membership: {membership(edit)}</p>
+   <label className="admin-toggle"><input type="checkbox" checked={edit.suspended} onChange={event=>setEdit({...edit,suspended:event.target.checked})}/>Suspend pengguna</label>
+   <label>VIP sampai (UTC)<input type="datetime-local" value={edit.vvip_until?new Date(edit.vvip_until).toISOString().slice(0,16):''} onChange={event=>setEdit({...edit,vvip_until:event.target.value?new Date(event.target.value+'Z').toISOString():null})}/></label>
+   <div className="admin-form-actions">
+    <button type="submit" disabled={busy}>{busy?'Menyimpan...':'Simpan perubahan'}</button>
+    <button type="button" className="admin-button-secondary" onClick={()=>setEdit(null)} disabled={busy}>Batal</button>
+   </div>
+  </form>:<>
+   <label className="admin-search">
+    <Search size={18} aria-hidden="true"/>
+    <span className="admin-visually-hidden">Cari pengguna</span>
+    <input type="search" placeholder="Cari email atau ID Supabase" value={query} onChange={event=>{setLoading(true);setQuery(event.target.value);setPage(1)}}/>
+   </label>
+   <div className="admin-user-list" aria-busy={loading}>
+    {loading?<p className="admin-empty">Memuat pengguna...</p>:users.length===0?<p className="admin-empty">{query?'Pengguna tidak ditemukan':'Belum ada pengguna'}</p>:users.map(user=>{
+     const protectedAccount=user.id===actor?.user.id||Boolean(user.authority);
+     return <button className="admin-tool admin-user-row" key={user.id} disabled={protectedAccount} onClick={()=>setEdit(user)} title={protectedAccount?'Akun admin dilindungi':undefined}>
+      <span className="admin-person"><strong className="admin-person-email">{user.email||'Email tidak tersedia'}</strong><span className="admin-person-id">{user.id}</span></span>
+      <span className="admin-user-meta"><span className="admin-membership">{membership(user)}</span><span className={user.suspended?'admin-status admin-status-warning':'admin-status'}>{user.suspended?'Suspend':'Aktif'}</span></span>
+     </button>;
+    })}
+   </div>
+   <div className="admin-pagination">
+    <button type="button" className="admin-button-secondary" disabled={page===1||loading} onClick={()=>setPage(value=>value-1)}>Sebelumnya</button>
+    <span aria-label={'Halaman '+page}>{page}</span>
+    <button type="button" className="admin-button-secondary" disabled={!hasMore||loading} onClick={()=>setPage(value=>value+1)}>Berikutnya</button>
+   </div>
+  </>}
+ </section>;
+}

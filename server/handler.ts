@@ -50,6 +50,16 @@ async function identity(req:IncomingMessage):Promise<Context>{
 function requireAdmin(ctx:Context):asserts ctx is Context&{admin:true;user:User}{if(!ctx.admin||!ctx.user)throw err(ctx.user?403:401,'ADMIN_REQUIRED');}
 async function json(req:IncomingMessage,limit=32768):Promise<Body>{let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>limit)throw err(413,'BODY_TOO_LARGE');}try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw err(400,'INVALID_JSON');}}
 const idOk=(v:unknown)=>typeof v==='string'&&/^[a-z][a-z0-9_-]{0,63}$/.test(v);
+async function authUserPage(page:number,perPage:number):Promise<User[]>{
+ const payload=await upstream<unknown>('/auth/v1/admin/users?page='+page+'&per_page='+perPage,{db:true});
+ if(!payload||typeof payload!=='object'||!('users' in payload)||!Array.isArray(payload.users))throw err(502,'AUTH_USERS_INVALID');
+ const users:User[]=[];
+ for(const item of payload.users){
+  if(!item||typeof item!=='object'||!('id' in item)||typeof item.id!=='string'||!('email' in item)||item.email!==null&&typeof item.email!=='string')throw err(502,'AUTH_USERS_INVALID');
+  users.push({id:item.id,email:typeof item.email==='string'?item.email:undefined});
+ }
+ return users;
+}
 const limiter=createRateLimiter({trustProxy:process.env.TRUST_PROXY==='true'});
 const rate=(req:IncomingMessage,scope='auth')=>limiter.check(req,scope);
 const cookie=(value:string,age:number)=>'__Host-lunar='+value+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+age;
@@ -107,13 +117,50 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  if(path.startsWith('/api/admin/')){
  requireAdmin(ctx);
  if(path==='/api/admin/users'&&method==='GET'){
- const page=Number(new URL(req.url||'/','http://localhost').searchParams.get('page')||1);if(!Number.isInteger(page)||page<1||page>10000)throw err(400,'INVALID_PAGE');
- const profiles=await db<Profile[]>('profiles?order=created_at.desc,id.asc&limit=50&offset='+((page-1)*50));
- const admins=await db<Admin[]>('admin_users?active=eq.true&user_id=in.('+profiles.map(p=>p.id).join(',')+')').catch(e=>{if(!profiles.length)return [];throw e;});
- return send(200,{users:profiles.map(p=>({...p,authority:admins.find(a=>a.user_id===p.id)?.authority||null,role:effectiveRole({id:p.id},p,Date.now(),admins.find(a=>a.user_id===p.id))})),page});
+ const params=new URL(req.url||'/','http://localhost').searchParams;
+ const page=Number(params.get('page')||1);
+ const query=(params.get('q')||'').trim().toLowerCase();
+ if(!Number.isInteger(page)||page<1||page>10000||query.length>120)throw err(400,'INVALID_SEARCH');
+ const limit=50;
+ let authUsers:User[]=[];
+ let hasMore=false;
+ if(query){
+  if(page>100)throw err(400,'INVALID_PAGE');
+  const matches:User[]=[];
+  const needed=page*limit+1;
+  let complete=false;
+  for(let authPage=1;authPage<=100;authPage++){
+   const batch=await authUserPage(authPage,1000);
+   for(const user of batch)if(user.id.toLowerCase().includes(query)||user.email?.toLowerCase().includes(query))matches.push(user);
+   if(batch.length<1000){complete=true;break;}
+   if(matches.length>=needed){complete=true;break;}
+  }
+  if(!complete)throw err(503,'AUTH_SEARCH_LIMIT');
+  authUsers=matches.slice((page-1)*limit,page*limit);
+  hasMore=matches.length>page*limit;
+ }else{
+  authUsers=await authUserPage(page,limit);
+  hasMore=authUsers.length===limit;
+ }
+ if(!authUsers.length)return send(200,{users:[],page,has_more:false});
+ const ids=authUsers.map(user=>user.id);
+ const [profiles,admins]=await Promise.all([
+  db<Profile[]>('profiles?id=in.('+ids.join(',')+')'),
+  db<Admin[]>('admin_users?active=eq.true&user_id=in.('+ids.join(',')+')')
+ ]);
+ const profileById=new Map(profiles.map(profile=>[profile.id,profile]));
+ const adminById=new Map(admins.map(admin=>[admin.user_id,admin]));
+ const users=authUsers.map(user=>{
+  const profile=profileById.get(user.id);
+  if(!profile)throw err(503,'PROFILE_MISSING');
+  const admin=adminById.get(user.id);
+  return {...profile,id:user.id,email:user.email||null,authority:admin?.authority||null,role:effectiveRole(user,profile,Date.now(),admin)};
+ });
+ return send(200,{users,page,has_more:hasMore});
  }
  if(path==='/api/admin/users'&&method==='POST'){
  const b=await json(req);if(!validateChange(b))throw err(400,'INVALID_USER_CHANGE');
+ if(b.authority!==null)throw err(403,'ADMIN_AUTHORITY_LOCKED');
  await db('rpc/manage_user',{method:'POST',body:{p_actor:ctx.user.id,p_target:b.id,p_suspended:b.suspended,p_vvip_until:b.vvip_until,p_authority:b.authority}});return send(200,{ok:true});
  }
  if(path==='/api/admin/catalog'&&method==='GET'){const [categories,tools]=await Promise.all([db<Category[]>('categories?order=sort_order.asc,id.asc'),db<Tool[]>('tools?order=sort_order.asc,id.asc')]);return send(200,{categories,tools,implementations:implementedTools});}

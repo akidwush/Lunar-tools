@@ -13,7 +13,7 @@ A successful request yields provider SVG; output is validated on the server and 
 **Important parity limitation:** the Luna frontend ports the preprocessing thresholds and provider options from Nexora; the advanced SVG sanitizer and transform-aware Ungroup are *not* exact copies of Nexora's implementation. Unsupported/complex SVGs may be rejected; do not claim pixel-perfect or complete feature parity until browser fixtures and side-by-side provider-output tests run. No production live provider checks have been performed in this repository.
 
 ## Catalog
-Install migrations 001–003 on a new Lunar project only. Sign in to Lunar Control, choose Tambah tool, select auto-trace, set Converter and desired access, then activate and save. No per-tool SQL. Existing catalog rows are not overwritten by deploy.
+Install migrations 001–003 on a new Lunar project only. Auto Trace is managed as an existing catalog entry in Lunar Control (category, access, active status, maintenance and order). The dashboard no longer supports creating tool entries manually; it does not delete or overwrite existing Auto Trace records. No per-tool SQL. Existing catalog rows are not overwritten by deploy.
 
 ## Deployment
 Docker Compose API has the XML parser dependency in `server/Dockerfile`. `AUTO_TRACE_COLOR_PROVIDER_ENABLED=false` disables provider execution. Production requires outbound HTTPS from VPS to the fixed provider. No Vercel requirement.

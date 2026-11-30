@@ -16,7 +16,7 @@ The Vercel function config **must include** `server/**` in `functions["api/[...p
 3. Never enable `TRUST_PROXY=true` in Vercel. The backend allows CSRF origins only if they exactly match `APP_ORIGIN` or Vercel platform-provided deployment/branch/project URLs ending in `.vercel.app`; no arbitrary Host-header fallback.
 4. Open the **preview deployment URL**, not `lunar-tools-coral.vercel.app` while changes remain in an unmerged branch. Preview deployments may require Vercel Authentication.
 5. Verify `/api/health` returns HTTP 200 with `{"configured":true}`; this only confirms environment and a running API. Verify `/api/catalog` separately; it fails if Lunar database migrations are not installed.
-6. After the database is installed on the **new isolated Lunar Supabase project** (not Nexora), sign in to `/atmin112` as bootstrap super admin and register `auto-trace` through the dashboard under `converter`. There is no per-tool SQL seed.
+6. After the database is installed on the **new isolated Lunar Supabase project** (not Nexora), sign in to `/atmin112` as the authorized project owner and manage the existing `auto-trace` catalog entry. Manual creation of new tools is not offered in the dashboard; do not create records or run migrations as part of the admin UI revision.
 7. Check registration, login, roles, categories, maintenance, tool access, preview SVG and download. The Vercel response limit may prevent large SVG responses; do not silently compress, truncate, or downgrade output.
 
 ## VPS production setup
