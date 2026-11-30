@@ -1,3 +1,4 @@
+import {createRateLimiter} from './rate-limit.mjs';
 import {isColorProviderEnabled} from './tools/auto-trace/engine.mjs';
 import {runAutoTrace,MAX_UPLOAD_JSON_BYTES} from './tools/auto-trace/route.mjs';
 import {validCategory,validTool} from './catalog.mjs';
@@ -29,8 +30,8 @@ async function identity(req){
 function requireAdmin(ctx){if(!ctx.admin)throw err(ctx.user?403:401,'ADMIN_REQUIRED');}
 async function json(req,limit=32768){let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>limit)throw err(413,'BODY_TOO_LARGE');}try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw err(400,'INVALID_JSON');}}
 const idOk=v=>typeof v==='string'&&/^[a-z][a-z0-9_-]{0,63}$/.test(v);
-const attempts=new Map();
-function rate(req){const key=req.socket.remoteAddress||'unknown';const now=Date.now();for(const [k,v] of attempts)if(v.until<=now)attempts.delete(k);const a=attempts.get(key)||{count:0,until:now+60000};if(++a.count>20)throw err(429,'RATE_LIMITED');attempts.set(key,a);}
+const limiter=createRateLimiter({trustProxy:process.env.TRUST_PROXY==='true'});
+const rate=(req,scope='auth')=>limiter.check(req,scope);
 const cookie=(value,age)=>'__Host-lunar='+value+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+age;
 createServer(async(req,res)=>{
  const send=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
@@ -76,7 +77,7 @@ createServer(async(req,res)=>{
   const category=tool?await one('categories?id=eq.'+eq(tool.category_id)):null;
   if(!tool)throw err(404,'TOOL_NOT_FOUND');
   if(!canUse(ctx.role,tool,category))throw err(tool.active&&category?.active&&tool.maintenance?503:403,tool.maintenance?'TOOL_MAINTENANCE':'TOOL_ACCESS_DENIED');
-  rate(req);
+  rate(req,'trace');
   const body=await json(req,MAX_UPLOAD_JSON_BYTES);
   const controller=new AbortController();
   const disconnect=()=>controller.abort();
