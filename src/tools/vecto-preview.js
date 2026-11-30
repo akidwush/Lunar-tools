@@ -1,8 +1,10 @@
+import {sanitizeSvg} from './auto-trace-core.js';
+import {parseViewportSvg} from './svg-viewport.mjs';
 /* DikaTrace Preview V2: viewport-bounded raster canvas + native SVG viewBox.
  * Never CSS-scale a whole 8MP texture by 1000x: Chrome Android may cache a
  * low-res bitmap, skip compositor tiles and expose blank white areas.
  * Source raster is decoded once; only a FIXED screen-sized canvas is painted.
- * Vector output stays as native <svg><path> with a cropped viewBox, so changes
+ * Vector output stays as a full sanitized native SVG with a cropped viewBox, so changes
  * of zoom/pan rasterize actual vector paths at the current viewport scale.
  */
 (function () {
@@ -90,43 +92,21 @@
     return { kind: "raster", image: img, width: img.naturalWidth, height: img.naturalHeight };
   }
   async function svgFromUrl(url, signal) {
-    const response = await fetch(url, { signal });
-    if (!response.ok) throw new Error("SVG hasil tracing tidak dapat dibaca.");
-    // The engine emits a doctype with SVG 1.1 DTD. Strip it to avoid any
-    // parser's external-entity behavior. Only safe <path> elements are kept.
-    const source = (await response.text())
-      .replace(/<\?xml[^>]*\?>/gi, "")
-      .replace(/<!DOCTYPE[^>]*>/gi, "");
-    const doc = new DOMParser().parseFromString(source, "image/svg+xml");
-    const src = doc.documentElement;
-    if (!src || src.localName !== "svg" || doc.querySelector("parsererror"))
-      throw new Error("SVG tidak valid.");
-    const vb = (src.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
-    if (vb.length !== 4 || !vb.every(Number.isFinite) || vb[2] <= 0 || vb[3] <= 0)
-      throw new Error("SVG tidak memiliki viewBox yang valid.");
-    // Retain ONLY geometry/style attributes needed by SvgWriter-generated
-    // SVG; never inject scripts, external images, style sheets or event attrs.
-    const native = document.createElementNS(SVG_NS, "svg");
-    native.setAttribute("xmlns", SVG_NS);
+    const response = await fetch(url, {signal});
+    if (!response.ok) throw new Error("SVG hasil Auto Trace tidak dapat dibaca.");
+    // Every result is sanitized using the original Nexora allowlist before
+    // insertion into DOM. Never discard defs, gradients, transforms or shapes.
+    const safe = sanitizeSvg(await response.text());
+    if (signal.aborted) throw new DOMException("Preview diganti.", "AbortError");
+    const {root,vb,width,height} = parseViewportSvg(safe,new DOMParser());
+    // Native viewport re-renders vector geometry at the actual zoom level.
+    // Preserve the full sanitized document tree: path-only previews lose colors
+    // and all transformed/non-path geometry from the tracing provider.
+    const native = document.importNode(root, true);
     native.setAttribute("preserveAspectRatio", "none");
     native.setAttribute("width", "100%");
     native.setAttribute("height", "100%");
-    let count = 0;
-    for (const original of src.querySelectorAll("path")) {
-      const d = original.getAttribute("d");
-      if (!d) continue;
-      const path = document.createElementNS(SVG_NS, "path");
-      path.setAttribute("d", d);
-      for (const name of ["fill", "fill-rule", "opacity", "stroke", "stroke-width"]) {
-        const value = original.getAttribute(name);
-        // No URL-based paints, foreign objects or other external resources.
-        if (value && !/url\s*\(/i.test(value)) path.setAttribute(name, value);
-      }
-      native.appendChild(path);
-      count++;
-    }
-    if (!count) throw new Error("SVG tidak berisi path vektor.");
-    return { kind: "vector", svg: native, vb, width: vb[2], height: vb[3] };
+    return {kind:"vector",svg:native,vb,width,height};
   }
 
   function clearSurface(surface) {
