@@ -27,9 +27,9 @@ export default function Users(){
 
  useEffect(()=>{
   let cancelled=false;
+  setLoading(true);
+  setError('');
   const timer=setTimeout(()=>{
-   setLoading(true);
-   setError('');
    Promise.all([api('session'),api('admin/users?page='+page+'&q='+encodeURIComponent(query.trim()))])
     .then(([session,response]:[Actor,UsersResponse])=>{
      if(cancelled)return;
@@ -76,7 +76,7 @@ export default function Users(){
    <label className="admin-search">
     <Search size={18} aria-hidden="true"/>
     <span className="admin-visually-hidden">Cari pengguna</span>
-    <input type="search" placeholder="Cari email atau ID Supabase" value={query} onChange={event=>{setQuery(event.target.value);setPage(1)}}/>
+    <input type="search" placeholder="Cari email atau ID Supabase" value={query} onChange={event=>{setLoading(true);setQuery(event.target.value);setPage(1)}}/>
    </label>
    <div className="admin-user-list" aria-busy={loading}>
     {loading?<p className="admin-empty">Memuat pengguna...</p>:users.length===0?<p className="admin-empty">{query?'Pengguna tidak ditemukan':'Belum ada pengguna'}</p>:users.map(user=>{
