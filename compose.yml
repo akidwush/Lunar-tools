@@ -1,0 +1,6 @@
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${LUNAR_BIND:-127.0.0.1}:${LUNAR_PORT:-8080}:80"
