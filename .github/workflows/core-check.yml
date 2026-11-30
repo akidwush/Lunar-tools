@@ -9,10 +9,9 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - run: node --test server/*.test.mjs
+      - run: node --experimental-strip-types --test server/*.test.mjs
       - run: node --check server/index.mjs
-      - run: node --test server/tools/auto-trace/*.test.mjs
-      - run: node --test src/tools/svg-viewport.test.mjs
-      - run: node --check src/tools/vecto-preview.js
+      - run: node --experimental-strip-types --test server/tools/auto-trace/*.test.ts
+      - run: node --experimental-strip-types --test src/tools/svg-viewport.test.ts
       - run: docker compose config --quiet
       - run: npm run build
