@@ -6,15 +6,15 @@
 
 - Web: React/Vite, mobile-first black-purple glass UI, categories loaded from the Lunar API and tool pages accessed from the dashboard.
 - API: Node 22 service (default port 3000), secure session cookies, server-side catalog/role checks, admin controls at `/atmin112`, authenticated tools, and Auto Trace.
-- Database migration files: `001_foundation.sql`, `002_users.sql`, `003_catalog.sql`, `004_auto_trace.sql`.
-- Initial catalog seed: categories in 001; the **Auto Trace** card under **Converter** is added by 004. Tool card display names remain controlled through the catalog/admin.
+- Database migration files: `001_foundation.sql`, `002_users.sql`, `003_catalog.sql`.
+- Initial catalog seed: categories in 001; register Auto Trace through Lunar Control after creating the first admin. Tool card display names remain controlled through the catalog/admin.
 - Auto Trace engine: fixed provider endpoint behind the server. No local fallback or automatic provider re-submission.
 - Docker Compose: Nginx web + internal Node API; loopback-only web port. The API is **not** directly published.
 
 ## Final-stage installation (not executed)
 
 1. Create a new Supabase project under the intended Lunar account. Configure authentication, allowed redirect URLs, SMTP, and email confirmation as required.
-2. Execute `database/001_foundation.sql`, `002_users.sql`, `003_catalog.sql`, `004_auto_trace.sql` **in order** in that new project. Verify RLS and GRANTs, including no direct anon/authenticated browser table access.
+2. Execute `database/001_foundation.sql`, `002_users.sql`, `003_catalog.sql` **in order** in that new project. Verify RLS and GRANTs, including no direct anon/authenticated browser table access.
 3. Create the first trusted super admin using a Supabase Auth user and an authorized database-owner insert into `public.admin_users(user_id, authority)` with `authority='super_admin'`. Never promote users using browser profile metadata.
 4. Copy `.env.example` to `.env` **on the VPS only**. Set real `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `APP_ORIGIN` with the exact HTTPS origin. Never commit `.env` or server secret keys. Optionally set `AUTO_TRACE_COLOR_PROVIDER_ENABLED=false` while testing.
 5. Configure the outer trusted HTTPS proxy to forward traffic to `127.0.0.1:8080`. It must **overwrite** `X-Real-IP` with its trusted client address, e.g. `proxy_set_header X-Real-IP $remote_addr;` in outer Nginx. Never pass a client-controlled header unchanged. If using a CDN, configure the actual official trusted CIDRs first. Tighten the inner proxy's allowed upstream gateway CIDRs to match the deployment.
