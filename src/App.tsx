@@ -1,7 +1,7 @@
 import {useCatalog} from './public/useCatalog';
 import ToolPage from './public/ToolPage';
 import {api} from './auth/client';
-import type {Catalog,Role} from './public/catalog';
+import type {Catalog} from './public/catalog';
 import {useState,useEffect,useMemo} from 'react';
 import {motion,AnimatePresence,MotionConfig,type Transition} from 'framer-motion';
 import {Moon,ArrowLeft,MoreVertical,Search,X,ChevronDown,Download,RefreshCw,Compass,Wrench,Layers,User,Info,Heart,History} from 'lucide-react';
@@ -9,7 +9,7 @@ import {Moon,ArrowLeft,MoreVertical,Search,X,ChevronDown,Download,RefreshCw,Comp
 export type CategoryType='All'|'Tools'|'Converter'|'Download'|'Eksternal';
 export interface ToolItem {id:string;name:string;category:string;categoryId:string;iconKey:string;orbColor:string;accentGlow:string;badge?:string}
 
-type Page='login'|'about'|'support'|'history'|'menu'|'header'|`tools/${string}`;
+type Page='login'|'about'|'support'|'history'|'menu'|`tools/${string}`;
 type Navigate=(page:Page)=>void;
 const IOS_SPRING:Transition={type:'spring',stiffness:420,damping:30,mass:.8};
 const IOS_SNAPPY_SPRING:Transition={type:'spring',stiffness:500,damping:32,mass:.7};
@@ -17,17 +17,17 @@ const CATEGORIES:CategoryType[]=['All','Tools','Converter','Download','Eksternal
 
 const glyphs={All:Layers,Tools:Wrench,Converter:RefreshCw,Download,Eksternal:Compass};
 const menuItems=[['login','Masuk',User],['about','About Developer',Info],['support','Support Developer',Heart],['history','History Download User',History]] as const;
-function Hero({videoUrl,canCustomize,navigate}:{videoUrl:string|null;canCustomize:boolean;navigate:Navigate}){
-return <section className="hero vision-glass" aria-label="Video header">{videoUrl?<video src={videoUrl} controls playsInline loop preload="metadata"/>:<span className="hero-placeholder">Video belum tersedia</span>}{canCustomize&&<button className="hero-edit vision-glass" onClick={()=>navigate('header')}>Ganti video</button>}</section>;
+function Hero({videoUrl}:{videoUrl:string|null}){
+return <section className="hero vision-glass" aria-label="Video header">{videoUrl?<video src={videoUrl} controls playsInline loop preload="metadata"/>:<span className="hero-placeholder">Video belum tersedia</span>}</section>;
 }
-function Dashboard({role,videoUrl,navigate,catalog,error,retry}:{role:Role;videoUrl:string|null;navigate:Navigate;catalog:Catalog|null;error:string;retry:()=>void}){
+function Dashboard({videoUrl,navigate,catalog,error,retry}:{videoUrl:string|null;navigate:Navigate;catalog:Catalog|null;error:string;retry:()=>void}){
 const [selectedCategory,setSelectedCategory]=useState<string>('all');
 const [searchQuery,setSearchQuery]=useState('');
 const [isSearchFocused,setIsSearchFocused]=useState(false);
 const [expanded,setExpanded]=useState(false);
 const categories=useMemo(()=>[{id:'all',name:'All'},...(catalog?.categories||[])],[catalog]);
 const selected=categories.find(c=>c.id===selectedCategory)||categories[0];
-const tools=useMemo<ToolItem[]>(()=> (catalog?.tools||[]).map(t=>({id:t.id,name:t.name,categoryId:t.category_id,category:catalog?.categories.find(c=>c.id===t.category_id)?.name||'',iconKey:'wrench',orbColor:'#A855F7',accentGlow:'#7C3AED66',badge:t.maintenance?'Maintenance':t.allowed?undefined:t.access_policy==='vvip'?'VVIP':'Login'})),[catalog]);
+const tools=useMemo<ToolItem[]>(()=> (catalog?.tools||[]).map(t=>({id:t.id,name:t.name,categoryId:t.category_id,category:catalog?.categories.find(c=>c.id===t.category_id)?.name||'',iconKey:'wrench',orbColor:'#A855F7',accentGlow:'#7C3AED66',badge:t.maintenance?'Maintenance':t.allowed?undefined:t.access_policy==='vvip'?'VIP':'Login'})),[catalog]);
 const filtered=useMemo(()=>tools.filter(t=>(selected.id==='all'||t.categoryId===selected.id)&&[t.name,t.category].some(s=>s.toLowerCase().includes(searchQuery.trim().toLowerCase()))),[selected.id,searchQuery,tools]);
 const more=selected.id==='all'&&!searchQuery.trim()&&filtered.length>6;
 const displayed=more&&!expanded?filtered.slice(0,6):filtered;
@@ -40,7 +40,7 @@ return <div className="min-h-[100dvh] w-full bg-[#020204] text-white flex justif
 <header className="relative flex items-center justify-between pt-0.5">
 <div className="flex items-center gap-3"><motion.div whileHover={{rotate:-10,scale:1.06}} whileTap={{scale:.92}} transition={IOS_SPRING} className="relative w-10 h-10 rounded-[14px] vision-squircle glass-sheen flex items-center justify-center shadow-[0_0_24px_rgba(168,85,247,0.45)]"><div className="absolute inset-1.5 rounded-[10px] bg-purple-500/35 blur-sm"/><Moon className="relative z-10 w-5 h-5 text-white drop-shadow-[0_0_8px_rgba(192,132,252,0.9)]" strokeWidth={2.1}/></motion.div><h1 className="text-[16px] font-semibold tracking-tight text-white drop-shadow-[0_0_14px_rgba(168,85,247,0.45)]">Lunartools<span className="text-purple-400">.my.id</span></h1></div>
 <motion.button type="button" aria-label="Menu" whileTap={{scale:.88}} transition={IOS_SNAPPY_SPRING} onClick={()=>navigate('menu')} className="w-10 h-10 rounded-full vision-glass flex items-center justify-center"><MoreVertical className="w-5 h-5"/></motion.button></header>
-<Hero videoUrl={videoUrl} canCustomize={role==='vvip'} navigate={navigate}/>
+<Hero videoUrl={videoUrl}/>
 <section aria-label="Kategori"><div className="relative flex items-center justify-between p-1.5 rounded-[20px] vision-glass overflow-x-auto no-scrollbar">{categories.map(category=><button key={category.id} type="button" aria-pressed={selected.id===category.id} onClick={()=>setSelectedCategory(category.id)} className={'relative z-10 flex-1 px-2 py-2 rounded-[14px] text-[clamp(10px,3vw,12px)] font-semibold tracking-tight whitespace-nowrap transition-colors duration-200 '+(selected.id===category.id?'text-white':'text-zinc-400 hover:text-zinc-200')}>{selected.id===category.id&&<motion.div layoutId="activeCategoryGlassPill" transition={IOS_SPRING} className="absolute inset-0 rounded-[14px] bg-gradient-to-r from-[#8B5CF6]/85 via-[#A855F7]/90 to-[#7C3AED]/85 border border-white/30 shadow-[inset_0_1px_1px_rgba(255,255,255,0.5),0_0_22px_rgba(168,85,247,0.65)] -z-10"/>}{category.name}</button>)}</div></section>
 <section className="space-y-3"><div className="flex items-center justify-between px-0.5"><AnimatePresence mode="wait"><motion.div key={selected.name} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-6}} transition={{duration:.22,ease:'easeOut'}} className="flex items-center gap-2.5"><div className="w-8 h-8 rounded-[11px] vision-squircle flex items-center justify-center shadow-[0_0_16px_rgba(168,85,247,0.35)]"><Glyph className="w-4 h-4 text-purple-200" strokeWidth={2.1}/></div><div className="flex items-baseline gap-2"><h2 className="text-[16.5px] font-semibold tracking-tight">{selected.name}</h2><span className="text-[11px] font-medium text-purple-300/75">Kategori</span></div></motion.div></AnimatePresence><span className="px-2.5 py-1 rounded-full vision-glass text-[11px] font-medium text-purple-200">{filtered.length} tools</span></div>
 <motion.div animate={{scale:isSearchFocused?1.012:1}} transition={IOS_SNAPPY_SPRING} className={'relative rounded-[18px] vision-glass transition-shadow duration-300 '+(isSearchFocused?'border-purple-400/60 shadow-[0_0_28px_rgba(168,85,247,0.4)]':'')}><div className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-purple-300/80"><Search className="w-4 h-4" strokeWidth={2.2}/></div><input aria-label="Cari tools" value={searchQuery} onFocus={()=>setIsSearchFocused(true)} onBlur={()=>setIsSearchFocused(false)} onChange={e=>setSearchQuery(e.target.value)} placeholder={'Cari tools di '+selected.name+'...'} className="w-full h-11 pl-10 pr-10 bg-transparent rounded-[18px] text-[13px] text-white placeholder:text-zinc-400/80 outline-none"/><AnimatePresence>{searchQuery&&<motion.button aria-label="Bersihkan pencarian" initial={{opacity:0,scale:.7}} animate={{opacity:1,scale:1}} exit={{opacity:0,scale:.7}} whileTap={{scale:.85}} onClick={()=>setSearchQuery('')} className="absolute inset-y-0 right-2.5 my-auto w-6 h-6 rounded-full bg-white/15 flex items-center justify-center"><X size={14}/></motion.button>}</AnimatePresence></motion.div></section>
@@ -49,12 +49,10 @@ return <div className="min-h-[100dvh] w-full bg-[#020204] text-white flex justif
 export default function App({videoUrl=null}:{videoUrl?:string|null}){
 const {data:catalog,error,retry}=useCatalog();const role=catalog?.role||'guest';
 const [path,setPath]=useState(()=>window.location.hash.slice(1).replace(/^\//,''));
-const [local,setLocal]=useState<string|null>(null);
 useEffect(()=>{const sync=()=>{setPath(window.location.hash.slice(1).replace(/^\//,''));window.scrollTo(0,0)};window.addEventListener('hashchange',sync);return()=>window.removeEventListener('hashchange',sync)},[]);
-useEffect(()=>()=>{if(local)URL.revokeObjectURL(local)},[local]);
 const navigate:Navigate=page=>{if(page==='login'){window.location.href='/login';return;}window.location.hash='/'+page};
 const home=()=>{window.location.hash='/'};
 const currentTool=path.startsWith('tools/')?catalog?.tools.find(t=>t.id===path.slice(6)):undefined;
-const title=currentTool?.name|| (path.startsWith('tools/')?'Tool':undefined)||menuItems.find(x=>x[0]===path)?.[1]||(path==='menu'?'Menu':path==='header'?'Ganti video':'Halaman tidak tersedia');
-return <MotionConfig reducedMotion="user">{!path?<Dashboard catalog={catalog} error={error} retry={retry} role={role} videoUrl={(role==='vvip'?local:null)||videoUrl} navigate={navigate}/>:<main className="route-shell"><motion.section key={path} initial={{opacity:0,x:18}} animate={{opacity:1,x:0}} transition={IOS_SPRING}><header className="route-header"><motion.button aria-label="Kembali ke dashboard" whileTap={{scale:.9}} onClick={home} className="route-back vision-glass"><ArrowLeft size={21}/></motion.button><h1>{title}</h1></header>{path==='menu'?<nav className="route-menu">{menuItems.filter(([id])=>id!=='login'||role==='guest').map(([id,label,Icon])=><motion.button key={id} whileTap={{scale:.97}} className="vision-glass route-item" onClick={()=>navigate(id)}><Icon size={20}/>{label}</motion.button>)}{role!=='guest'&&<button className="vision-glass route-item" onClick={async()=>{try{await api('auth/logout',{});location.href='/'}catch{retry()}}}>Keluar</button>}</nav>:path.startsWith('tools/')?<ToolPage key={path} id={path.slice(6)} tool={currentTool}/>:path==='header'&&role==='vvip'?<section className="route-card vision-glass"><input type="file" accept="video/*" onChange={e=>{const f=e.target.files?.[0];if(f?.type.startsWith('video/'))setLocal(URL.createObjectURL(f))}}/>{local&&<video src={local} controls playsInline preload="metadata" className="w-full rounded-xl mt-4"/>}<button className="route-item vision-glass mt-4" onClick={home}>Kembali</button></section>:<section className="route-card vision-glass"><p>{path==='history'?'Belum ada riwayat download.':path==='header'?'Khusus VVIP.':'Belum dikonfigurasi.'}</p></section>}</motion.section></main>}</MotionConfig>;
+const title=currentTool?.name|| (path.startsWith('tools/')?'Tool':undefined)||menuItems.find(x=>x[0]===path)?.[1]||(path==='menu'?'Menu':'Halaman tidak tersedia');
+return <MotionConfig reducedMotion="user">{!path?<Dashboard catalog={catalog} error={error} retry={retry} videoUrl={videoUrl} navigate={navigate}/>:<main className="route-shell"><motion.section key={path} initial={{opacity:0,x:18}} animate={{opacity:1,x:0}} transition={IOS_SPRING}><header className="route-header"><motion.button aria-label="Kembali ke dashboard" whileTap={{scale:.9}} onClick={home} className="route-back vision-glass"><ArrowLeft size={21}/></motion.button><h1>{title}</h1></header>{path==='menu'?<nav className="route-menu">{menuItems.filter(([id])=>id!=='login'||role==='guest').map(([id,label,Icon])=><motion.button key={id} whileTap={{scale:.97}} className="vision-glass route-item" onClick={()=>navigate(id)}><Icon size={20}/>{label}</motion.button>)}{role!=='guest'&&<button className="vision-glass route-item" onClick={async()=>{try{await api('auth/logout',{});location.href='/'}catch{retry()}}}>Keluar</button>}</nav>:path.startsWith('tools/')?<ToolPage key={path} id={path.slice(6)} tool={currentTool}/>:<section className="route-card vision-glass"><p>{path==='history'?'Belum ada riwayat download.':'Belum dikonfigurasi.'}</p></section>}</motion.section></main>}</MotionConfig>;
 }
