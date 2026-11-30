@@ -7,7 +7,7 @@
 - Web: React/Vite, mobile-first black-purple glass UI, categories loaded from the Lunar API and tool pages accessed from the dashboard.
 - API: Node 22 service (default port 3000), secure session cookies, server-side catalog/role checks, admin controls at `/atmin112`, authenticated tools, and Auto Trace.
 - Database migration files: `001_foundation.sql`, `002_users.sql`, `003_catalog.sql`.
-- Initial catalog seed: categories in 001; register Auto Trace through Lunar Control after creating the first admin. Tool card display names remain controlled through the catalog/admin.
+- Initial catalog seed: categories in 001; manage the existing Auto Trace entry through Lunar Control. Manual tool creation is not available through the revised admin dashboard. Tool card display names remain controlled through the catalog/admin.
 - Auto Trace engine: fixed provider endpoint behind the server. No local fallback or automatic provider re-submission.
 - Docker Compose: Nginx web + internal Node API; loopback-only web port. The API is **not** directly published.
 - Temporary Vercel preview uses the same shared Node handler via `api/[...path].ts`, with `server/**` included in Vercel Function. See `docs/VERCEL_TESTING.md`.
