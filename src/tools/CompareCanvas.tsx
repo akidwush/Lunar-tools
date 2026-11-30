@@ -9,14 +9,14 @@ type View='original'|'split'|'vector';
 export default function CompareCanvas({raster,vector,view}:{raster:string;vector:string;view:View}){
  const root=useRef<HTMLDivElement>(null);
  const compare=view==='split'&&!!raster&&!!vector;
- const before=view==='vector'&&vector?vector:raster;
+ const before=view==='vector'?vector:raster;
  const after=compare?vector:null;
  const beforeVector=view==='vector'&&!!vector;
  useEffect(()=>{
   const element=root.current;
   if(!element||!window.vectoPreview)return;
   window.vectoPreview.mount(element,before||null,after||null,beforeVector,!!after);
- },[before,after,beforeVector]);
+ },[before,after,beforeVector,compare]);
  useEffect(()=>{
   const element=root.current;
   return ()=>{if(element)window.vectoPreview?.dispose(element)}
