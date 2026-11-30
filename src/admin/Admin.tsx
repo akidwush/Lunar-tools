@@ -1,5 +1,5 @@
-import {useEffect,useMemo,useState,type FormEvent} from 'react';
-import {ChevronDown,Search} from 'lucide-react';
+import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
+import {ChevronDown,Search,Menu,X,Users as UsersIcon,Wrench,Layers} from 'lucide-react';
 import Categories,{type Category} from './Categories';
 import {api} from '../auth/client';
 import Users from './Users';
@@ -12,6 +12,24 @@ type Status='loading'|'login'|'denied'|'ready';
 const accessLabel:Record<Tool['access_policy'],string>={guest:'Publik',member:'Member',vvip:'VIP'};
 
 export default function Admin(){
+ const [panel,setPanel]=useState<'users'|'tools'|'categories'>('users');
+ const [drawer,setDrawer]=useState(false);
+ const dialog=useRef<HTMLDialogElement>(null);
+ const menu=useRef<HTMLButtonElement>(null);
+ const sections=[{id:'users',label:'Management Pengguna',Icon:UsersIcon},{id:'tools',label:'Management Tools',Icon:Wrench},{id:'categories',label:'Management Kategori',Icon:Layers}] as const;
+ const title=sections.find(section=>section.id===panel)?.label;
+ useEffect(()=>{
+  const media=window.matchMedia('(min-width: 761px)');
+  const close=()=>{if(media.matches)setDrawer(false)};
+  media.addEventListener('change',close);
+  return()=>media.removeEventListener('change',close);
+ },[]);
+ useEffect(()=>{
+  const node=dialog.current;
+  if(!node)return;
+  if(drawer&&!node.open){node.showModal();const previous=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{node.close();document.body.style.overflow=previous;menu.current?.focus()}}
+ },[drawer]);
+ const navigation=()=> <nav aria-label="Navigasi admin">{sections.map(({id,label,Icon})=><button key={id} type="button" aria-current={panel===id?'page':undefined} onClick={()=>{setPanel(id);setDrawer(false)}}><Icon size={18} aria-hidden="true"/>{label}</button>)}</nav>;
  const [status,setStatus]=useState<Status>('loading');
  const [error,setError]=useState('');
  const [busy,setBusy]=useState(false);
@@ -59,10 +77,10 @@ export default function Admin(){
   void action(async()=>{await api('auth/logout',{});setTools([]);setEdit(null);setStatus('login')});
  }
 
- return <main className="admin-core">
+ return <div className={"admin-core"+(status==='ready'?" admin-workspace":"")}>\n  {status==='ready'&&<><aside className="admin-sidebar"><strong>Lunar Control</strong>{navigation()}</aside><dialog ref={dialog} className="admin-drawer" aria-label="Navigasi admin mobile" onCancel={()=>setDrawer(false)} onClick={event=>{if(event.target===event.currentTarget)setDrawer(false)}}><div className="admin-drawer-head"><strong>Lunar Control</strong><button type="button" aria-label="Tutup menu" onClick={()=>setDrawer(false)}><X size={20}/></button></div>{navigation()}</dialog></>}\n  <div className="admin-main">
   <header className="admin-header">
-   <div><small>Lunar Control</small><h1>Dashboard Admin</h1></div>
-   <a className="admin-website-link" href="/">Website</a>
+   {status==='ready'&&<button ref={menu} className="admin-menu" type="button" aria-label="Buka menu" aria-expanded={drawer} onClick={()=>setDrawer(true)}><Menu size={22}/></button>}<h1>{status==='ready'?title:'Dashboard Admin'}</h1>
+   <div className="admin-header-actions"><a className="admin-website-link" href="/">Website</a>{status==='ready'&&<button className="admin-button-secondary" disabled={busy} onClick={logout}>Keluar</button>}</div>
   </header>
   {error&&<p role="alert" className="admin-error">{error}</p>}
   {status==='loading'?<p>Memuat sesi...</p>:
@@ -74,8 +92,9 @@ export default function Admin(){
    </form>:
    status==='denied'?<section className="vision-glass admin-panel"><p>Akun bukan admin aktif.</p><button disabled={busy} onClick={logout}>Keluar</button></section>:
    <>
-    <Users/>
-    <Categories categories={cats} onSaved={load}/>
+    <div hidden={panel!=='users'}><Users/></div>
+    <div hidden={panel!=='categories'}><Categories categories={cats} onSaved={load}/></div>
+    <div hidden={panel!=='tools'} className="admin-tools-workspace">
     <section className="vision-glass admin-panel" aria-labelledby="admin-tools-title">
      <div className="admin-section-heading">
       <h2 id="admin-tools-title">Management Tools</h2>
@@ -104,7 +123,7 @@ export default function Admin(){
          <span className="admin-person-id">{tool.id}</span>
         </span>
         <span className="admin-tool-meta">
-         <span className="admin-tool-access">{accessLabel[tool.access_policy]}</span>
+         <span className="admin-tool-access">{cats.find(category=>category.id===tool.category_id)?.name||tool.category_id} · {accessLabel[tool.access_policy]}</span>
          <span className={'admin-status'+(!tool.active||tool.maintenance?' admin-status-warning':'')}>
           {!tool.active?'Nonaktif':tool.maintenance?'Maintenance':'Aktif'}
          </span>
@@ -133,7 +152,7 @@ export default function Admin(){
       <button type="button" className="admin-button-secondary" disabled={busy} onClick={()=>setEdit(null)}>Batal</button>
      </div>
     </form>}
-    <div className="admin-footer"><button className="admin-button-secondary" disabled={busy} onClick={logout}>Keluar</button></div>
+    </div>
    </>}
- </main>;
+ </div></div>;
 }
