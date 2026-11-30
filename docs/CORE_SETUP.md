@@ -1,13 +1,44 @@
-# Lunar Core setup
-This branch targets a NEW Supabase project only. Do not run SQL against Nexora.
-1. Create a new Supabase project under the intended account.
-2. Run database/001_foundation.sql then database/002_users.sql in its SQL editor. Verify RLS and grants; no browser direct table access is intended.
-3. Create the first admin user in Supabase Auth, then as database owner insert its UUID into public.admin_users(user_id,authority) with authority = 'super_admin'. Never promote users from user metadata.
-4. Copy .env.example to .env on VPS and fill project URL, publishable key and secret key. Never commit secrets.
-5. docker compose up -d --build. Put HTTPS reverse proxy in front of localhost:8080 and set APP_ORIGIN to exact HTTPS origin. Secure cookies intentionally require HTTPS.
-6. Open /atmin112 and sign in. Access cookies expire within one hour; refresh cookies expire after seven days. Configure email confirmation, SMTP and allowed redirect URL /reset-password. Recovery uses the implicit email link flow.
-7. Run node --test server/policy.test.mjs. Verify guest/member/vvip and expired/suspended accounts against the new database before production.
-Catalog has no tools seeded. Categories are seeded; category CRUD is next. The public dashboard remains unchanged and is not yet wired to the API. Every future engine must enforce canUse server-side before execution; catalog access checks alone do not protect an engine.
+# Lunar Tools — setup / deployment checklist
 
-## Catalog V1
-After 001 and 002, run database/003_catalog.sql before deploying this branch. Categories may be created, renamed, reordered and disabled (not hard-deleted). Tools support maintenance independently of visibility. Maintenance denies access for every tier. Public UI integration is deferred. Run node --test server/*.test.mjs.
+> **Do not run these migrations until the separately approved final Supabase setup stage.** The project uses a **new, isolated Lunar Supabase project**, never the existing Nexora database.
+
+## Components already present in source
+
+- Web: React/Vite, mobile-first black-purple glass UI, categories loaded from the Lunar API and tool pages accessed from the dashboard.
+- API: Node 22 service (default port 3000), secure session cookies, server-side catalog/role checks, admin controls at `/atmin112`, authenticated tools, and Auto Trace.
+- Database migration files: `001_foundation.sql`, `002_users.sql`, `003_catalog.sql`, `004_auto_trace.sql`.
+- Initial catalog seed: categories in 001; the **Auto Trace** card under **Converter** is added by 004. Tool card display names remain controlled through the catalog/admin.
+- Auto Trace engine: fixed provider endpoint behind the server. No local fallback or automatic provider re-submission.
+- Docker Compose: Nginx web + internal Node API; loopback-only web port. The API is **not** directly published.
+
+## Final-stage installation (not executed)
+
+1. Create a new Supabase project under the intended Lunar account. Configure authentication, allowed redirect URLs, SMTP, and email confirmation as required.
+2. Execute `database/001_foundation.sql`, `002_users.sql`, `003_catalog.sql`, `004_auto_trace.sql` **in order** in that new project. Verify RLS and GRANTs, including no direct anon/authenticated browser table access.
+3. Create the first trusted super admin using a Supabase Auth user and an authorized database-owner insert into `public.admin_users(user_id, authority)` with `authority='super_admin'`. Never promote users using browser profile metadata.
+4. Copy `.env.example` to `.env` **on the VPS only**. Set real `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `APP_ORIGIN` with the exact HTTPS origin. Never commit `.env` or server secret keys. Optionally set `AUTO_TRACE_COLOR_PROVIDER_ENABLED=false` while testing.
+5. Configure the outer trusted HTTPS proxy to forward traffic to `127.0.0.1:8080`. It must **overwrite** `X-Real-IP` with its trusted client address, e.g. `proxy_set_header X-Real-IP $remote_addr;` in outer Nginx. Never pass a client-controlled header unchanged. If using a CDN, configure the actual official trusted CIDRs first. Tighten the inner proxy's allowed upstream gateway CIDRs to match the deployment.
+6. Run `docker compose config --quiet` then `docker compose up -d --build`. Secure `__Host-` session cookies deliberately require HTTPS.
+7. Test `/api/health`, `/atmin112`, register/login/logout/refresh/recovery, user suspension, VVIP expiry, category maintenance, user roles, Auto Trace upload/preview/export, and actual proxy IP isolation.
+8. Verify provider availability, SVG structure and visual fidelity against Nexora fixtures, mobile Chromium at 360/390/412px, desktop at 1440px, and 1000× zoom on a physical Android device **before announcing readiness**.
+
+## Current source checks
+
+```sh
+npm install --no-audit --no-fund
+node --test server/*.test.mjs
+node --test server/tools/auto-trace/*.test.mjs
+node --test src/tools/svg-viewport.test.mjs
+npm run build
+docker compose config --quiet
+```
+
+These checks do **not** verify a live Supabase database or outbound provider. Before final deployment, run the isolated E2E checks above.
+
+## Access and provider policy
+
+Guest/Member/VVIP access and maintenance are enforced on the Node API before real tracing execution. Suspending a user revokes access when the backend checks their profile. Admin tool/category changes use versioned RPCs and audit entries. A disabled provider returns an error; no substitute engine is used.
+
+## Rate limiting
+
+`TRUST_PROXY=true` is set **only** for the internal Docker API. It uses the normalized `X-Real-IP` header delivered by the internal Nginx container. Auth routes and Auto Trace routes have independent budgets. If running Node publicly outside this Compose topology, disable `TRUST_PROXY`. The in-memory limiters are not shared between multiple API replicas; use a centralized store before horizontal scaling.
