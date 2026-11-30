@@ -8,3 +8,6 @@ This branch targets a NEW Supabase project only. Do not run SQL against Nexora.
 6. Open /atmin112 and sign in. Access cookies expire within one hour; refresh cookies expire after seven days. Configure email confirmation, SMTP and allowed redirect URL /reset-password. Recovery uses the implicit email link flow.
 7. Run node --test server/policy.test.mjs. Verify guest/member/vvip and expired/suspended accounts against the new database before production.
 Catalog has no tools seeded. Categories are seeded; category CRUD is next. The public dashboard remains unchanged and is not yet wired to the API. Every future engine must enforce canUse server-side before execution; catalog access checks alone do not protect an engine.
+
+## Catalog V1
+After 001 and 002, run database/003_catalog.sql before deploying this branch. Categories may be created, renamed, reordered and disabled (not hard-deleted). Tools support maintenance independently of visibility. Maintenance denies access for every tier. Public UI integration is deferred. Run node --test server/*.test.mjs.
