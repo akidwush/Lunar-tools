@@ -16,7 +16,7 @@
     ]
   },
   "include": [
-    "server/tools/**/*.ts"
+    "server/**/*.ts"
   ],
   "exclude": [
     "**/*.test.ts"
