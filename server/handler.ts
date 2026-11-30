@@ -40,12 +40,12 @@ const eq=(v:string)=>encodeURIComponent(v);
 const one=async <T>(path:string):Promise<T|null>=>(await db<T[]>(path))[0]||null;
 function token(req:IncomingMessage){return readCookie(req,'__Host-lunar');}
 async function identity(req:IncomingMessage):Promise<Context>{
- const t=token(req);if(!t)return {role:'guest',admin:false,user:null};
+ const t=token(req);if(!t){if(readCookie(req,'__Host-lunar-refresh'))throw err(401,'SESSION_REFRESH_REQUIRED');return {role:'guest',admin:false,user:null};}
  const user=await upstream<User>('/auth/v1/user',{token:t});
  if(!user?.id||user.is_anonymous)throw err(401,'INVALID_SESSION');
  const [profile,admin]=await Promise.all([one<Profile>('profiles?id=eq.'+eq(user.id)),one<Admin>('admin_users?user_id=eq.'+eq(user.id))]);
- const role=effectiveRole(user,profile);
- return {role,admin:role!=='suspended'&&admin?.active===true,authority:role!=='suspended'&&admin?.active?admin.authority:null,user:{id:user.id,email:user.email}};
+ const role=effectiveRole(user,profile,Date.now(),admin);
+ return {role,admin:role!=='suspended'&&admin?.active===true&&['admin','super_admin'].includes(admin.authority||''),authority:role!=='suspended'&&admin?.active?admin.authority:null,user:{id:user.id,email:user.email}};
 }
 function requireAdmin(ctx:Context):asserts ctx is Context&{admin:true;user:User}{if(!ctx.admin||!ctx.user)throw err(ctx.user?403:401,'ADMIN_REQUIRED');}
 async function json(req:IncomingMessage,limit=32768):Promise<Body>{let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>limit)throw err(413,'BODY_TOO_LARGE');}try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw err(400,'INVALID_JSON');}}
@@ -69,21 +69,14 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  if(path==='/api/auth/logout'&&method==='POST'){const t=token(req);res.setHeader('Set-Cookie',clearCookies());if(t)await upstream('/auth/v1/logout?scope=local',{method:'POST',token:t}).catch(()=>{});return send(200,{ok:true});}
  if(path==='/api/auth/register'&&method==='POST'){
  rate(req);const b=await json(req);if(!validEmail(b.email)||!validPassword(b.password))throw err(400,'INVALID_REGISTRATION');
- await upstream('/auth/v1/signup',{method:'POST',body:{email:b.email,password:b.password}});return send(200,{ok:true});
+ const session=await upstream<Session>('/auth/v1/signup',{method:'POST',body:{email:b.email,password:b.password}});
+ if(!session.access_token||!session.refresh_token)throw err(409,'SIGNUP_SESSION_UNAVAILABLE');
+ res.setHeader('Set-Cookie',sessionCookies(session));return send(200,{ok:true});
  }
  if(path==='/api/auth/refresh'&&method==='POST'){
  rate(req);const refresh=readCookie(req,'__Host-lunar-refresh');if(!refresh)throw err(401,'NO_SESSION');
  const session=await upstream<Session>('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:refresh}});
  res.setHeader('Set-Cookie',sessionCookies(session));return send(200,{ok:true});
- }
- if(path==='/api/auth/recover'&&method==='POST'){
- rate(req);const b=await json(req);if(!validEmail(b.email))throw err(400,'INVALID_EMAIL');
- try{await upstream('/auth/v1/recover?redirect_to='+eq(origin+'/reset-password'),{method:'POST',body:{email:b.email}});}catch(e){if(statusOf(e)!==400)throw e;}return send(200,{ok:true});
- }
- if(path==='/api/auth/reset'&&method==='POST'){
- rate(req);const b=await json(req);if(!validPassword(b.password)||typeof b.access_token!=='string'||b.access_token.length>8192)throw err(400,'INVALID_RESET');
- await upstream('/auth/v1/user',{method:'PUT',token:b.access_token,body:{password:b.password}});
- await upstream('/auth/v1/logout?scope=global',{method:'POST',token:b.access_token});res.setHeader('Set-Cookie',clearCookies());return send(200,{ok:true});
  }
  const ctx=await identity(req);
  if(path==='/api/session'&&method==='GET')return send(200,ctx);
@@ -117,7 +110,7 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  const page=Number(new URL(req.url||'/','http://localhost').searchParams.get('page')||1);if(!Number.isInteger(page)||page<1||page>10000)throw err(400,'INVALID_PAGE');
  const profiles=await db<Profile[]>('profiles?order=created_at.desc,id.asc&limit=50&offset='+((page-1)*50));
  const admins=await db<Admin[]>('admin_users?active=eq.true&user_id=in.('+profiles.map(p=>p.id).join(',')+')').catch(e=>{if(!profiles.length)return [];throw e;});
- return send(200,{users:profiles.map(p=>({...p,authority:admins.find(a=>a.user_id===p.id)?.authority||null,role:effectiveRole({id:p.id},p)})),page});
+ return send(200,{users:profiles.map(p=>({...p,authority:admins.find(a=>a.user_id===p.id)?.authority||null,role:effectiveRole({id:p.id},p,Date.now(),admins.find(a=>a.user_id===p.id))})),page});
  }
  if(path==='/api/admin/users'&&method==='POST'){
  const b=await json(req);if(!validateChange(b))throw err(400,'INVALID_USER_CHANGE');
