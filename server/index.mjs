@@ -66,7 +66,7 @@ createServer(async(req,res)=>{
  if(path==='/api/session'&&method==='GET')return send(200,ctx);
  if(path==='/api/catalog'&&method==='GET'){
  const [categories,tools]=await Promise.all([db('categories?active=eq.true&order=sort_order.asc,id.asc'),db('tools?active=eq.true&order=sort_order.asc,id.asc')]);
- return send(200,{categories,tools:tools.filter(t=>categories.some(c=>c.id===t.category_id)).map(t=>({...t,allowed:canUse(ctx.role,t,categories.find(c=>c.id===t.category_id))}))});
+ return send(200,{role:ctx.role,categories,tools:tools.filter(t=>categories.some(c=>c.id===t.category_id)).map(t=>({...t,allowed:canUse(ctx.role,t,categories.find(c=>c.id===t.category_id))}))});
  }
  if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');const tool=await one('tools?id=eq.'+eq(id));if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one('categories?id=eq.'+eq(tool.category_id));if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');return send(200,{allowed:true,tool});}
  if(path.startsWith('/api/admin/')){
