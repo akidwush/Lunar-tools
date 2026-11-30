@@ -13,12 +13,10 @@
     "skipLibCheck": true,
     "types": [
       "node"
-    ]
+    ],
+    "useUnknownInCatchVariables": true
   },
   "include": [
     "server/**/*.ts"
-  ],
-  "exclude": [
-    "**/*.test.ts"
   ]
 }
