@@ -69,21 +69,14 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  if(path==='/api/auth/logout'&&method==='POST'){const t=token(req);res.setHeader('Set-Cookie',clearCookies());if(t)await upstream('/auth/v1/logout?scope=local',{method:'POST',token:t}).catch(()=>{});return send(200,{ok:true});}
  if(path==='/api/auth/register'&&method==='POST'){
  rate(req);const b=await json(req);if(!validEmail(b.email)||!validPassword(b.password))throw err(400,'INVALID_REGISTRATION');
- await upstream('/auth/v1/signup',{method:'POST',body:{email:b.email,password:b.password}});return send(200,{ok:true});
+ const session=await upstream<Session>('/auth/v1/signup',{method:'POST',body:{email:b.email,password:b.password}});
+ if(!session.access_token||!session.refresh_token)throw err(409,'SIGNUP_SESSION_UNAVAILABLE');
+ res.setHeader('Set-Cookie',sessionCookies(session));return send(200,{ok:true});
  }
  if(path==='/api/auth/refresh'&&method==='POST'){
  rate(req);const refresh=readCookie(req,'__Host-lunar-refresh');if(!refresh)throw err(401,'NO_SESSION');
  const session=await upstream<Session>('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:refresh}});
  res.setHeader('Set-Cookie',sessionCookies(session));return send(200,{ok:true});
- }
- if(path==='/api/auth/recover'&&method==='POST'){
- rate(req);const b=await json(req);if(!validEmail(b.email))throw err(400,'INVALID_EMAIL');
- try{await upstream('/auth/v1/recover?redirect_to='+eq(origin+'/reset-password'),{method:'POST',body:{email:b.email}});}catch(e){if(statusOf(e)!==400)throw e;}return send(200,{ok:true});
- }
- if(path==='/api/auth/reset'&&method==='POST'){
- rate(req);const b=await json(req);if(!validPassword(b.password)||typeof b.access_token!=='string'||b.access_token.length>8192)throw err(400,'INVALID_RESET');
- await upstream('/auth/v1/user',{method:'PUT',token:b.access_token,body:{password:b.password}});
- await upstream('/auth/v1/logout?scope=global',{method:'POST',token:b.access_token});res.setHeader('Set-Cookie',clearCookies());return send(200,{ok:true});
  }
  const ctx=await identity(req);
  if(path==='/api/session'&&method==='GET')return send(200,ctx);
