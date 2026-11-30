@@ -1,6 +1,13 @@
 export type TracePayload={image:string}&ReturnType<typeof normalizeTraceOptions>;
 export type RequestOptions={signal?:AbortSignal;timeoutMs?:number};
-type ProviderResponse={result?:unknown;error?:{status?:string;code?:string;message?:string};message?:string};
+type ProviderResponse={result?:unknown;error?:unknown;message?:unknown};
+function valueField(value:unknown,key:'result'|'error'|'message'|'status'|'code'|'name'):unknown{
+ if(value===null||(typeof value!=='object'&&typeof value!=='function'))return undefined;
+ return key in value?value[key]:undefined;
+}
+function providerResponse(value:unknown):ProviderResponse{
+ return {result:valueField(value,'result'),error:valueField(value,'error'),message:valueField(value,'message')};
+}
 
 const VECTOR_INK_TRACE_URL = "https://us-central1-vector-ink.cloudfunctions.net/traceImageController";
 // One provider attempt, including the response body; below api/audit.js maxDuration (180s).
@@ -95,7 +102,7 @@ function providerFailure(status:number, message:string, code = "PROVIDER_UNAVAIL
   return Object.assign(new Error(message), {status, providerCode: code, providerStatus});
 }
 
-async function readProviderJson(response:Response) {
+async function readProviderJson(response:Response):Promise<unknown> {
   // Bound wire bytes too (JSON escaping can exceed the SVG character count).
   if (!response.body?.getReader) return response.json();
   const reader = response.body.getReader(), chunks = [];
@@ -129,18 +136,18 @@ async function providerRequest(payload:TracePayload, {signal, timeoutMs = COLOR_
       signal: controller.signal
     });
     let data:ProviderResponse;
-    try { data = await readProviderJson(response); }
+    try { data = providerResponse(await readProviderJson(response)); }
     catch (error) {
-      if (controller.signal.aborted || (error as {status?:number}|null)?.status) throw error;
+      if (controller.signal.aborted || valueField(error,'status')) throw error;
       if (!response.ok) data = {};
       else throw providerFailure(502, "Vector Ink mengembalikan respons non-JSON.", "PROVIDER_INVALID_RESPONSE", response.status);
     }
     if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
     if (!response.ok || data?.error) {
-      const code = String(data?.error?.status || data?.error?.code || "").toUpperCase();
+      const code = String(valueField(data.error,'status') || valueField(data.error,'code') || "").toUpperCase();
       const denied = [401, 403].includes(response.status) || /UNAUTHENTICATED|PERMISSION_DENIED|FORBIDDEN/.test(code);
       const status = denied ? 503 : response.status === 429 ? 429 : response.status === 400 ? 422 : 502;
-      const detail = safeProviderMessage(data?.error?.message || data?.message, "Provider gagal memproses gambar.");
+      const detail = safeProviderMessage(valueField(data.error,'message') || data.message, "Provider gagal memproses gambar.");
       throw providerFailure(status, "Vector Ink: " + detail,
         denied ? "PROVIDER_AUTH_REJECTED" : response.status === 429 ? "PROVIDER_RATE_LIMITED" : "PROVIDER_REJECTED", response.status);
     }
@@ -150,9 +157,9 @@ async function providerRequest(payload:TracePayload, {signal, timeoutMs = COLOR_
     return data.result;
   } catch (error) {
     if (signal?.aborted) throw providerFailure(499, "Permintaan dibatalkan. Pemrosesan provider mungkin sudah berjalan.", "REQUEST_CANCELLED");
-    if (timedOut || (error as {name?:string}|null)?.name === "AbortError") throw providerFailure(504,
+    if (timedOut || valueField(error,'name') === "AbortError") throw providerFailure(504,
       "Vector Ink melewati batas waktu. Provider mungkin masih memproses; ulangi hanya bila Anda ingin mengirim permintaan baru.", "PROVIDER_TIMEOUT");
-    if ((error as {status?:number}|null)?.status) throw error;
+    if (valueField(error,'status')) throw error;
     throw providerFailure(502, "Koneksi server Lunar ke Vector Ink gagal. Tidak ada engine pengganti yang dijalankan.", "PROVIDER_NETWORK_ERROR");
   } finally {
     clearTimeout(timer); signal?.removeEventListener("abort", abort);
