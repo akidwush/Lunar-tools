@@ -29,7 +29,7 @@ export default function Admin(){
   if(!node)return;
   if(drawer&&!node.open){node.showModal();const previous=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{node.close();document.body.style.overflow=previous;menu.current?.focus()}}
  },[drawer]);
- const navigation=()=> <nav aria-label="Navigasi admin">{sections.map(({id,label,Icon})=><button key={id} type="button" aria-current={panel===id?'page':undefined} onClick={()=>{setPanel(id);setDrawer(false)}}><Icon size={18} aria-hidden="true"/>{label}</button>)}</nav>;
+ const navigation=(mobile=false)=> <nav aria-label={mobile?"Navigasi admin mobile":"Navigasi admin desktop"}>{sections.map(({id,label,Icon})=><button key={id} type="button" aria-current={panel===id?'page':undefined} onClick={()=>{setPanel(id);setDrawer(false)}}><Icon size={18} aria-hidden="true"/>{label}</button>)}</nav>;
  const [status,setStatus]=useState<Status>('loading');
  const [error,setError]=useState('');
  const [busy,setBusy]=useState(false);
@@ -77,9 +77,11 @@ export default function Admin(){
   void action(async()=>{await api('auth/logout',{});setTools([]);setEdit(null);setStatus('login')});
  }
 
- return <div className={"admin-core"+(status==='ready'?" admin-workspace":"")}>\n  {status==='ready'&&<><aside className="admin-sidebar"><strong>Lunar Control</strong>{navigation()}</aside><dialog ref={dialog} className="admin-drawer" aria-label="Navigasi admin mobile" onCancel={()=>setDrawer(false)} onClick={event=>{if(event.target===event.currentTarget)setDrawer(false)}}><div className="admin-drawer-head"><strong>Lunar Control</strong><button type="button" aria-label="Tutup menu" onClick={()=>setDrawer(false)}><X size={20}/></button></div>{navigation()}</dialog></>}\n  <div className="admin-main">
+ return <div className={"admin-core"+(status==='ready'?" admin-workspace":"")}>
+  {status==='ready'&&<><aside className="admin-sidebar"><strong>Lunar Control</strong>{navigation()}</aside><dialog id="admin-mobile-drawer" ref={dialog} className="admin-drawer" aria-label="Navigasi admin mobile" onCancel={event=>{event.preventDefault();setDrawer(false)}} onClick={event=>{if(event.target===event.currentTarget)setDrawer(false)}}><div className="admin-drawer-head"><strong>Lunar Control</strong><button type="button" aria-label="Tutup menu" onClick={()=>setDrawer(false)}><X size={20}/></button></div>{navigation(true)}</dialog></>}
+  <main className="admin-main">
   <header className="admin-header">
-   {status==='ready'&&<button ref={menu} className="admin-menu" type="button" aria-label="Buka menu" aria-expanded={drawer} onClick={()=>setDrawer(true)}><Menu size={22}/></button>}<h1>{status==='ready'?title:'Dashboard Admin'}</h1>
+   {status==='ready'&&<button ref={menu} className="admin-menu" type="button" aria-label="Buka menu" aria-expanded={drawer} aria-controls="admin-mobile-drawer" onClick={()=>setDrawer(true)}><Menu size={22}/></button>}<h1>{status==='ready'?title:'Dashboard Admin'}</h1>
    <div className="admin-header-actions"><a className="admin-website-link" href="/">Website</a>{status==='ready'&&<button className="admin-button-secondary" disabled={busy} onClick={logout}>Keluar</button>}</div>
   </header>
   {error&&<p role="alert" className="admin-error">{error}</p>}
@@ -154,5 +156,5 @@ export default function Admin(){
     </form>}
     </div>
    </>}
- </div></div>;
+ </main></div>;
 }
