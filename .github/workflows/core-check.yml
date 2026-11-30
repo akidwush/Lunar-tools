@@ -20,4 +20,8 @@ jobs:
       - run: node --experimental-strip-types --test src/tools/svg-viewport.test.ts
       - run: docker compose config --quiet
       - run: npx tsc -p tsconfig.tools-server.json
+      - run: npx tsc -p tsconfig.server-build.json
+      - run: node --check build-server/index.js
+      - run: LUNAR_TEST_ENTRY=build-server/index.js node --experimental-strip-types --test server/index.integration.test.ts
+      - run: docker build --file server/Dockerfile --tag lunar-tools-api:ci .
       - run: npm run build
