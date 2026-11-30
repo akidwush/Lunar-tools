@@ -10,20 +10,12 @@ jobs:
           node-version: '22'
       - name: Reject JavaScript source regressions
         run: |
-          if git ls-files | grep -E '\.(js|mjs|cjs|jsx) --no-audit --no-fund
-      - run: node --experimental-strip-types --test server/*.test.ts
-      - run: node --experimental-strip-types --test server/tools/auto-trace/*.test.ts
-      - run: node --experimental-strip-types --test src/tools/svg-viewport.test.ts
-      - run: docker compose config --quiet
-      - run: npx tsc -p tsconfig.tools-server.json
-      - run: npm run build
-; then
+          if git ls-files | grep -E '\.(js|mjs|cjs|jsx)$'; then
             echo 'Use TypeScript source files only.'
             exit 1
           fi
       - run: npm install --no-audit --no-fund
       - run: node --experimental-strip-types --test server/*.test.ts
-      - run: node --experimental-strip-types --check server/index.ts
       - run: node --experimental-strip-types --test server/tools/auto-trace/*.test.ts
       - run: node --experimental-strip-types --test src/tools/svg-viewport.test.ts
       - run: docker compose config --quiet
