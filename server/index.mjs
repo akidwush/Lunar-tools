@@ -1,3 +1,4 @@
+import {isColorProviderEnabled} from './tools/auto-trace/engine.mjs';
 import {runAutoTrace,MAX_UPLOAD_JSON_BYTES} from './tools/auto-trace/route.mjs';
 import {validCategory,validTool} from './catalog.mjs';
 import {validEmail,validPassword,readCookie,sessionCookies,clearCookies,validateChange} from './auth-core.mjs';
@@ -69,6 +70,7 @@ createServer(async(req,res)=>{
  const [categories,tools]=await Promise.all([db('categories?active=eq.true&order=sort_order.asc,id.asc'),db('tools?active=eq.true&order=sort_order.asc,id.asc')]);
  return send(200,{role:ctx.role,categories,tools:tools.filter(t=>categories.some(c=>c.id===t.category_id)).map(t=>({...t,allowed:canUse(ctx.role,t,categories.find(c=>c.id===t.category_id))}))});
  }
+ if(path==='/api/tools/auto-trace/config'&&method==='GET')return send(200,{colorEnabled:isColorProviderEnabled()});
  if(path==='/api/tools/auto-trace/execute'&&method==='POST'){
   const tool=await one('tools?id=eq.auto-trace');
   const category=tool?await one('categories?id=eq.'+eq(tool.category_id)):null;
