@@ -37,7 +37,7 @@ before(async()=>{
  upstreamPort=await listen(upstream);
  port=await freePort();
  const origin='http://127.0.0.1:'+port;
- child=spawn(process.execPath,['server/index.ts'],{cwd:process.cwd(),env:{...process.env,PORT:String(port),SUPABASE_URL:'http://127.0.0.1:'+upstreamPort,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_SECRET_KEY:'sb_secret_test',APP_ORIGIN:origin,AUTO_TRACE_COLOR_PROVIDER_ENABLED:'false',TRUST_PROXY:'false'},stdio:['ignore','pipe','pipe']});
+ child=spawn(process.execPath,[process.env.LUNAR_TEST_ENTRY||'server/index.ts'],{cwd:process.cwd(),env:{...process.env,PORT:String(port),SUPABASE_URL:'http://127.0.0.1:'+upstreamPort,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_SECRET_KEY:'sb_secret_test',APP_ORIGIN:origin,AUTO_TRACE_COLOR_PROVIDER_ENABLED:'false',TRUST_PROXY:'false'},stdio:['ignore','pipe','pipe']});
  let errors='';child.stderr?.on('data',(d:Buffer)=>{errors+=String(d)});
  let ready=false;
  for(let i=0;i<70;i++){
