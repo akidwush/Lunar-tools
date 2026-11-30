@@ -11,4 +11,5 @@ jobs:
       - run: node --test server/*.test.mjs
       - run: node --check server/index.mjs
       - run: npm install --no-audit --no-fund
+      - run: node --test server/tools/auto-trace/*.test.mjs
       - run: npm run build
