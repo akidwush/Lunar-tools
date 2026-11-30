@@ -16,5 +16,5 @@ export async function runAutoTrace(body,{signal,fetchProvider=providerRequest}={
   const svg=await fetchProvider({image:body.image,...check.options},{signal});
   if(!validateProviderSvg(svg))return {status:502,body:{ok:false,error:'PROVIDER_INVALID_SVG'}};
   return {status:200,body:{ok:true,svg,provider:'lunar-server',mode:'color',metadata:{options:check.options,svgSha256:createHash('sha256').update(svg).digest('hex'),providerDurationMs:Date.now()-started}}};
- }catch(e){return {status:[422,429,499,502,503,504].includes(e?.status)?e.status:502,body:{ok:false,error:e?.providerCode||'PROVIDER_UNAVAILABLE',message:String(e?.message||'Provider unavailable').slice(0,240)}};}
+ }catch(e){return {status:[422,429,499,502,503,504].includes(e?.status)?e.status:502,body:{ok:false,error:e?.providerCode||'PROVIDER_UNAVAILABLE',message:e?.status===504?'Auto Trace melewati batas waktu.':e?.status===429?'Terlalu banyak permintaan. Coba lagi nanti.':'Auto Trace gagal memproses gambar. Coba lagi nanti.'}};}
 }
