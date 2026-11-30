@@ -1,5 +1,8 @@
-import React from 'react';
+import React,{lazy,Suspense} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App';
 import './styles.css';
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
+const Admin=lazy(()=>import('./admin/Admin'));
+import './admin/admin.css';
+const isAdmin=/^\/atmin112\/?$/.test(location.pathname);
+createRoot(document.getElementById('root')!).render(<React.StrictMode>{isAdmin?<Suspense fallback={<p>Memuat...</p>}><Admin/></Suspense>:<App/>}</React.StrictMode>);
