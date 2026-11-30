@@ -10,6 +10,7 @@
 - Initial catalog seed: categories in 001; register Auto Trace through Lunar Control after creating the first admin. Tool card display names remain controlled through the catalog/admin.
 - Auto Trace engine: fixed provider endpoint behind the server. No local fallback or automatic provider re-submission.
 - Docker Compose: Nginx web + internal Node API; loopback-only web port. The API is **not** directly published.
+- Temporary Vercel preview uses the same shared Node handler via `api/[...path].ts`, with `server/**` included in Vercel Function. See `docs/VERCEL_TESTING.md`.
 
 ## Final-stage installation (not executed)
 
