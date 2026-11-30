@@ -1,0 +1,20 @@
+name: Auto Trace browser checks
+on: [push, pull_request]
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run dev -- --port 5173 > /tmp/lunar-vite.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5173 >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:5173 >/dev/null
+          npx playwright test tests/auto-trace-browser.spec.ts
