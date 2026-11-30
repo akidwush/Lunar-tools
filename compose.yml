@@ -4,3 +4,17 @@ services:
     restart: unless-stopped
     ports:
       - "${LUNAR_BIND:-127.0.0.1}:${LUNAR_PORT:-8080}:80"
+    depends_on:
+      - api
+  api:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    environment:
+      SUPABASE_URL: "${SUPABASE_URL:-}"
+      SUPABASE_PUBLISHABLE_KEY: "${SUPABASE_PUBLISHABLE_KEY:-}"
+      SUPABASE_SECRET_KEY: "${SUPABASE_SECRET_KEY:-}"
+      APP_ORIGIN: "${APP_ORIGIN:-}"
+    expose:
+      - "3000"
