@@ -14,4 +14,5 @@ jobs:
       - run: node --experimental-strip-types --test server/tools/auto-trace/*.test.ts
       - run: node --experimental-strip-types --test src/tools/svg-viewport.test.ts
       - run: docker compose config --quiet
+      - run: npx tsc -p tsconfig.tools-server.json
       - run: npm run build
