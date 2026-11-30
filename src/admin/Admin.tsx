@@ -1,16 +1,139 @@
-import {useEffect,useState,type FormEvent} from 'react';
-type Tool={id:string;name:string;category_id:string;access_policy:'guest'|'member'|'vvip';active:boolean;sort_order:number;version:number;maintenance:boolean;maintenance_message:string};
+import {useEffect,useMemo,useState,type FormEvent} from 'react';
+import {ChevronDown,Search} from 'lucide-react';
 import Categories,{type Category} from './Categories';
 import {api} from '../auth/client';
 import Users from './Users';
+
+type Tool={
+ id:string;name:string;category_id:string;access_policy:'guest'|'member'|'vvip';
+ active:boolean;sort_order:number;version:number;maintenance:boolean;maintenance_message:string;
+};
+type Status='loading'|'login'|'denied'|'ready';
+const accessLabel:Record<Tool['access_policy'],string>={guest:'Publik',member:'Member',vvip:'VIP'};
+
 export default function Admin(){
-const [status,setStatus]=useState('loading'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[tools,setTools]=useState<Tool[]>([]),[cats,setCats]=useState<Category[]>([]),[edit,setEdit]=useState<Tool|null>(null);
-const [implementations,setImplementations]=useState<{id:string;name:string}[]>([]);
-const available=implementations.filter(t=>!tools.some(row=>row.id===t.id));
-const [query,setQuery]=useState(''),[filter,setFilter]=useState('all');
-async function load(){const s=await api('session');if(!s.admin){setStatus(s.user?'denied':'login');return;}const c=await api('admin/catalog');setTools(c.tools);setCats(c.categories);setImplementations(c.implementations);setStatus('ready');}
-useEffect(()=>{document.title='Lunar Control';const meta=document.createElement('meta');meta.name='robots';meta.content='noindex,nofollow';document.head.append(meta);load().catch(e=>{setError(e.message);setStatus('login')});return()=>meta.remove()},[]);
-async function action(fn:()=>Promise<void>){setBusy(true);setError('');try{await fn()}catch(e){setError(e instanceof Error?e.message:'Gagal')}finally{setBusy(false)}}
-function login(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);void action(async()=>{await api('auth/login',{email:f.get('email'),password:f.get('password')});await load()})}
-return <main className="admin-core"><header><div><small>LUNAR CONTROL</small><h1>Dashboard Admin</h1></div><a href="/">Website</a></header>{error&&<p role="alert" className="admin-error">{error}</p>}{status==='loading'?<p>Memuat sesi...</p>:status==='login'?<form className="vision-glass admin-panel" onSubmit={login}><h2>Masuk admin</h2><label>Email<input name="email" type="email" required autoComplete="username"/></label><label>Kata sandi<input name="password" type="password" required autoComplete="current-password"/></label><button disabled={busy}>Masuk</button></form>:status==='denied'?<section className="admin-panel vision-glass"><p>Akun bukan admin aktif.</p><button disabled={busy} onClick={()=>void action(async()=>{await api('auth/logout',{});setStatus('login')})}>Keluar</button></section>:<><Users/><Categories categories={cats} onSaved={load}/><div className="admin-actions"><button disabled={busy||!available.length||!cats.length} onClick={()=>setEdit({id:available[0].id,name:available[0].name,category_id:cats[0]?.id||'',access_policy:'member',active:false,sort_order:0,version:0,maintenance:false,maintenance_message:''})}>Tambah tool</button><button disabled={busy} onClick={()=>void action(async()=>{await api('auth/logout',{});setTools([]);setEdit(null);setStatus('login')})}>Keluar</button></div>{edit?<form className="admin-panel vision-glass" onSubmit={e=>{e.preventDefault();void action(async()=>{await api('admin/tools',edit);setEdit(null);await load()})}}><h2>{edit.version?'Edit tool':'Tool baru'}</h2><label>ID<select required disabled={edit.version>0} value={edit.id} onChange={e=>{const selected=available.find(t=>t.id===e.target.value);if(selected)setEdit({...edit,id:selected.id,name:selected.name})}}>{(edit.version>0?[edit]:available).map(t=><option key={t.id} value={t.id}>{t.id}</option>)}</select></label><label>Nama<input required value={edit.name} onChange={e=>setEdit({...edit,name:e.target.value})}/></label><label>Kategori<select value={edit.category_id} onChange={e=>setEdit({...edit,category_id:e.target.value})}>{cats.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Akses<select value={edit.access_policy} onChange={e=>setEdit({...edit,access_policy:e.target.value as Tool['access_policy']})}><option value="guest">Guest / publik</option><option value="member">Member login</option><option value="vvip">VIP aktif</option></select></label><label>Urutan<input type="number" value={edit.sort_order} onChange={e=>setEdit({...edit,sort_order:Number(e.target.value)})}/></label><label><input type="checkbox" checked={edit.active} onChange={e=>setEdit({...edit,active:e.target.checked})}/> Aktif</label><label><input type="checkbox" checked={edit.maintenance} onChange={e=>setEdit({...edit,maintenance:e.target.checked})}/> Maintenance</label><label>Pesan maintenance<input maxLength={300} value={edit.maintenance_message} onChange={e=>setEdit({...edit,maintenance_message:e.target.value})}/></label><button disabled={busy}>Simpan</button><button type="button" onClick={()=>setEdit(null)}>Batal</button></form>:<section className="admin-panel vision-glass"><h2>Katalog tools ({tools.length})</h2><input aria-label="Cari tools" placeholder="Cari tools" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Filter kategori" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Semua kategori</option>{cats.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>{tools.length===0?<p>Belum ada tools.</p>:tools.filter(t=>(filter==='all'||t.category_id===filter)&&t.name.toLowerCase().includes(query.toLowerCase())).map(t=><button className="admin-tool" key={t.id} onClick={()=>setEdit(t)}><strong>{t.name}</strong><span>{t.access_policy} · {t.active?(t.maintenance?'Maintenance':'Aktif'):'Nonaktif'}</span></button>)}</section>}</>}</main>
+ const [status,setStatus]=useState<Status>('loading');
+ const [error,setError]=useState('');
+ const [busy,setBusy]=useState(false);
+ const [tools,setTools]=useState<Tool[]>([]);
+ const [cats,setCats]=useState<Category[]>([]);
+ const [edit,setEdit]=useState<Tool|null>(null);
+ const [query,setQuery]=useState('');
+ const [filter,setFilter]=useState('all');
+
+ async function load(){
+  const session=await api('session');
+  if(!session.admin){setStatus(session.user?'denied':'login');return;}
+  const catalog=await api('admin/catalog');
+  setTools(catalog.tools);setCats(catalog.categories);setStatus('ready');
+ }
+ useEffect(()=>{
+  document.title='Lunar Control';
+  const meta=document.createElement('meta');
+  meta.name='robots';meta.content='noindex,nofollow';document.head.append(meta);
+  void load().catch(reason=>{setError(reason instanceof Error?reason.message:'Gagal memuat dashboard');setStatus('login')});
+  return()=>meta.remove();
+ },[]);
+
+ const shown=useMemo(()=>tools.filter(tool=>
+  (filter==='all'||tool.category_id===filter)&&
+  (tool.name.toLowerCase().includes(query.trim().toLowerCase())||tool.id.toLowerCase().includes(query.trim().toLowerCase()))
+ ),[tools,filter,query]);
+
+ async function action(work:()=>Promise<void>){
+  setBusy(true);setError('');
+  try{await work()}catch(reason){setError(reason instanceof Error?reason.message:'Permintaan gagal')}
+  finally{setBusy(false)}
+ }
+ function login(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  const form=new FormData(event.currentTarget);
+  void action(async()=>{await api('auth/login',{email:form.get('email'),password:form.get('password')});await load()});
+ }
+ function save(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(!edit||edit.version<1)return;
+  void action(async()=>{await api('admin/tools',edit);setEdit(null);await load()});
+ }
+ function logout(){
+  void action(async()=>{await api('auth/logout',{});setTools([]);setEdit(null);setStatus('login')});
+ }
+
+ return <main className="admin-core">
+  <header className="admin-header">
+   <div><small>Lunar Control</small><h1>Dashboard Admin</h1></div>
+   <a className="admin-website-link" href="/">Website</a>
+  </header>
+  {error&&<p role="alert" className="admin-error">{error}</p>}
+  {status==='loading'?<p>Memuat sesi...</p>:
+   status==='login'?<form className="vision-glass admin-panel" onSubmit={login}>
+    <h2>Masuk admin</h2>
+    <label>Email<input name="email" type="email" required autoComplete="username"/></label>
+    <label>Kata sandi<input name="password" type="password" required autoComplete="current-password"/></label>
+    <button disabled={busy}>Masuk</button>
+   </form>:
+   status==='denied'?<section className="vision-glass admin-panel"><p>Akun bukan admin aktif.</p><button disabled={busy} onClick={logout}>Keluar</button></section>:
+   <>
+    <Users/>
+    <Categories categories={cats} onSaved={load}/>
+    <section className="vision-glass admin-panel" aria-labelledby="admin-tools-title">
+     <div className="admin-section-heading">
+      <h2 id="admin-tools-title">Management Tools</h2>
+      <span className="admin-count">{tools.length} tools</span>
+     </div>
+     <div className="admin-toolbar">
+      <label className="admin-search">
+       <Search size={18} aria-hidden="true"/>
+       <span className="admin-visually-hidden">Cari tools</span>
+       <input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Cari tools"/>
+      </label>
+      <label className="admin-select-wrap">
+       <span className="admin-visually-hidden">Filter kategori</span>
+       <select aria-label="Filter kategori" value={filter} onChange={event=>setFilter(event.target.value)}>
+        <option value="all">Semua kategori</option>
+        {cats.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}
+       </select>
+       <ChevronDown size={17} aria-hidden="true"/>
+      </label>
+     </div>
+     <div className="admin-tool-list">
+      {shown.length===0?<p className="admin-empty">{tools.length===0?'Belum ada tools':'Tools tidak ditemukan'}</p>:shown.map(tool=>
+       <button type="button" className={'admin-tool admin-tool-row'+(edit?.id===tool.id?' admin-tool-selected':'')} key={tool.id} onClick={()=>setEdit(tool)}>
+        <span className="admin-person">
+         <strong>{tool.name}</strong>
+         <span className="admin-person-id">{tool.id}</span>
+        </span>
+        <span className="admin-tool-meta">
+         <span className="admin-tool-access">{accessLabel[tool.access_policy]}</span>
+         <span className={'admin-status'+(!tool.active||tool.maintenance?' admin-status-warning':'')}>
+          {!tool.active?'Nonaktif':tool.maintenance?'Maintenance':'Aktif'}
+         </span>
+        </span>
+       </button>
+      )}
+     </div>
+    </section>
+    {edit&&<form className="vision-glass admin-panel admin-editor" onSubmit={save}>
+     <div className="admin-section-heading"><h2>Edit tool</h2><span className="admin-person-id">{edit.id}</span></div>
+     <label>Nama<input required maxLength={80} value={edit.name} onChange={event=>setEdit({...edit,name:event.target.value})}/></label>
+     <div className="admin-form-grid">
+      <label>Kategori<select required value={edit.category_id} onChange={event=>setEdit({...edit,category_id:event.target.value})}>
+       {cats.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}
+      </select></label>
+      <label>Akses<select value={edit.access_policy} onChange={event=>setEdit({...edit,access_policy:event.target.value as Tool['access_policy']})}>
+       <option value="guest">Publik</option><option value="member">Member</option><option value="vvip">VIP</option>
+      </select></label>
+     </div>
+     <label>Urutan<input type="number" value={edit.sort_order} onChange={event=>setEdit({...edit,sort_order:Number(event.target.value)})}/></label>
+     <label className="admin-toggle"><input type="checkbox" checked={edit.active} onChange={event=>setEdit({...edit,active:event.target.checked})}/>Aktif</label>
+     <label className="admin-toggle"><input type="checkbox" checked={edit.maintenance} onChange={event=>setEdit({...edit,maintenance:event.target.checked})}/>Maintenance</label>
+     <label>Pesan maintenance<input maxLength={300} value={edit.maintenance_message} onChange={event=>setEdit({...edit,maintenance_message:event.target.value})}/></label>
+     <div className="admin-form-actions">
+      <button disabled={busy}>{busy?'Menyimpan...':'Simpan perubahan'}</button>
+      <button type="button" className="admin-button-secondary" disabled={busy} onClick={()=>setEdit(null)}>Batal</button>
+     </div>
+    </form>}
+    <div className="admin-footer"><button className="admin-button-secondary" disabled={busy} onClick={logout}>Keluar</button></div>
+   </>}
+ </main>;
 }
