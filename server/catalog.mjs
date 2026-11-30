@@ -1,3 +1,0 @@
-const id=v=>typeof v==='string'&&/^[a-z][a-z0-9_-]{0,63}$/.test(v);
-export function validCategory(b){return !!b&&id(b.id)&&b.id!=='all'&&typeof b.name==='string'&&!!b.name.trim()&&b.name.length<=80&&typeof b.active==='boolean'&&Number.isInteger(b.sort_order)&&Math.abs(b.sort_order)<=100000&&Number.isInteger(b.version)&&b.version>=0;}
-export function validTool(b){return !!b&&validCategory({...b,id:b.id==='all'?'tool-all':b.id})&&id(b.category_id)&&b.category_id!=='all'&&['guest','member','vvip'].includes(b.access_policy)&&typeof b.maintenance==='boolean'&&typeof b.maintenance_message==='string'&&b.maintenance_message.length<=300;}
