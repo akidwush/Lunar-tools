@@ -31,13 +31,14 @@
     Array.from(style).forEach(function(name){if(/(?:var|env)\s*\(/i.test(style.getPropertyValue(name)))throw new Error("SVG memakai variabel CSS yang belum dapat dipertahankan dengan aman. Hasil tidak diubah atau diganti engine.");if(!SVG_STYLE_PROPS.has(name)||!safeSvgValue(style.getPropertyValue(name)))style.removeProperty(name);});
     return style.cssText;
   }
+  function isStyleRule(rule: CSSRule): rule is CSSStyleRule {return rule.type===1;}
   function sanitizeStylesheet(value: string | null){
     // Parse without mounting the stylesheet; @import is never loaded.
     var sheet=new CSSStyleSheet();sheet.replaceSync(String(value||""));
     if(sheet.cssRules.length>2000)throw new Error("SVG memiliki terlalu banyak aturan style untuk perangkat ini.");
     return Array.from(sheet.cssRules).map(function(rule){
       if([4,12].includes(rule.type))throw new Error("SVG memakai aturan CSS bersyarat yang belum didukung. Hasil tidak diubah atau diganti engine.");
-      if(!(rule instanceof CSSStyleRule)||/:host|::slotted|::part/i.test(rule.selectorText))return ""; // No imports, font downloads or animations.
+      if(!isStyleRule(rule)||/:host|::slotted|::part/i.test(rule.selectorText))return ""; // No imports, font downloads or animations.
       var styles=cleanSvgStyle(rule.style);
       return styles?rule.selectorText+" {"+styles+"}":"";
     }).filter(Boolean).join("\n");
