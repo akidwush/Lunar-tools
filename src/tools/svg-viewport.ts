@@ -16,5 +16,5 @@ export function parseViewportSvg<T extends {documentElement: {localName:string|n
  const tags=['path','rect','circle','ellipse','polygon','polyline','line','use'];
  if(!tags.some(tag=>root.getElementsByTagName(tag).length>0))
   throw Error('SVG tidak memiliki geometri yang bisa dipratinjau.');
- return {root,vb,width:vb[2],height:vb[3]};
+ return {root:root as NonNullable<T['documentElement']>,vb,width:vb[2],height:vb[3]};
 }
