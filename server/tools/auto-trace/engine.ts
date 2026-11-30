@@ -3,7 +3,7 @@ export type RequestOptions={signal?:AbortSignal;timeoutMs?:number};
 type ProviderResponse={result?:unknown;error?:unknown;message?:unknown};
 function valueField(value:unknown,key:'result'|'error'|'message'|'status'|'code'|'name'):unknown{
  if(value===null||(typeof value!=='object'&&typeof value!=='function'))return undefined;
- return key in value?value[key]:undefined;
+ return key in value?Reflect.get(value,key):undefined;
 }
 function providerResponse(value:unknown):ProviderResponse{
  return {result:valueField(value,'result'),error:valueField(value,'error'),message:valueField(value,'message')};
