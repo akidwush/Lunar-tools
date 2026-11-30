@@ -6,7 +6,7 @@
  * Input MUST first pass the Nexora sanitizeSvg() function.
  */
 const SVG_NS='http://www.w3.org/2000/svg';
-export function parseViewportSvg(sanitizedSource:string,parser:DOMParser){
+export function parseViewportSvg<T extends {documentElement: {localName:string|null;namespaceURI:string|null;getAttribute(name:string):string|null;getElementsByTagName(name:string):{length:number}}|null;getElementsByTagName(name:string):{length:number}}>(sanitizedSource:string,parser:{parseFromString(source:string,mime:'image/svg+xml'):T}){
  const doc=parser.parseFromString(sanitizedSource,'image/svg+xml');
  const root=doc.documentElement;
  if(!root||root.localName!=='svg'||root.namespaceURI!==SVG_NS||
