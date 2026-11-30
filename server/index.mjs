@@ -73,11 +73,11 @@ createServer(async(req,res)=>{
  }
  if(path==='/api/tools/auto-trace/config'&&method==='GET')return send(200,{colorEnabled:isColorProviderEnabled()});
  if(path==='/api/tools/auto-trace/execute'&&method==='POST'){
+  rate(req,'trace');
   const tool=await one('tools?id=eq.auto-trace');
   const category=tool?await one('categories?id=eq.'+eq(tool.category_id)):null;
   if(!tool)throw err(404,'TOOL_NOT_FOUND');
   if(!canUse(ctx.role,tool,category))throw err(tool.active&&category?.active&&tool.maintenance?503:403,tool.maintenance?'TOOL_MAINTENANCE':'TOOL_ACCESS_DENIED');
-  rate(req,'trace');
   const body=await json(req,MAX_UPLOAD_JSON_BYTES);
   const controller=new AbortController();
   const disconnect=()=>controller.abort();
