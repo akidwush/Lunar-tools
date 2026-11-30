@@ -78,9 +78,11 @@ createServer(async(req,res)=>{
   const body=await json(req,MAX_UPLOAD_JSON_BYTES);
   const controller=new AbortController();
   const disconnect=()=>controller.abort();
-  req.once('aborted',disconnect);
+  const closed=()=>{if(!res.writableEnded)disconnect()};
+  req.once('aborted',disconnect);res.once('close',closed);
+  if(req.aborted||res.destroyed)disconnect();
   try{const result=await runAutoTrace(body,{signal:controller.signal});return send(result.status,result.body);}
-  finally{req.removeListener('aborted',disconnect);}
+  finally{req.removeListener('aborted',disconnect);res.removeListener('close',closed);}
  }
  if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');const tool=await one('tools?id=eq.'+eq(id));if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one('categories?id=eq.'+eq(tool.category_id));if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');return send(200,{allowed:true,tool});}
  if(path.startsWith('/api/admin/')){
