@@ -4,7 +4,12 @@ import {createServer} from 'node:http';
 import type {Server,ServerResponse} from 'node:http';
 import type {AddressInfo} from 'node:net';
 import type {ChildProcess} from 'node:child_process';
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
+import {createServer as createTlsServer} from 'node:https';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+let tlsDir:string|undefined;
 
 let upstream: Server|undefined;
 let child: ChildProcess|undefined;
@@ -25,7 +30,10 @@ async function listen(server:Server,requestedPort=0):Promise<number>{
 async function freePort(){const temporary=createServer();const n=await listen(temporary);await new Promise<void>(resolve=>temporary.close(()=>resolve()));return n}
 function json(res:ServerResponse,status:number,data:unknown){res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data))}
 before(async()=>{
- upstream=createServer((req,res)=>{
+ tlsDir=mkdtempSync(join(tmpdir(),'lunar-test-tls-'));
+ const key=join(tlsDir,'key.pem'),cert=join(tlsDir,'cert.pem');
+ execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1','-keyout',key,'-out',cert],{stdio:'ignore'});
+ upstream=createTlsServer({key:readFileSync(key),cert:readFileSync(cert)},(req,res)=>{
   const url=new URL(req.url||'/','http://127.0.0.1');
   if(url.pathname==='/auth/v1/user'){
    if(req.headers.authorization!=='Bearer session-member')return json(res,401,{error:'invalid_session'});
@@ -48,7 +56,7 @@ before(async()=>{
  upstreamPort=await listen(upstream);
  port=await freePort();
  const origin='http://127.0.0.1:'+port;
- child=spawn(process.execPath,[process.env.LUNAR_TEST_ENTRY||'server/index.ts'],{cwd:process.cwd(),env:{...process.env,PORT:String(port),SUPABASE_URL:'http://127.0.0.1:'+upstreamPort,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_SECRET_KEY:'sb_secret_test',APP_ORIGIN:origin,AUTO_TRACE_COLOR_PROVIDER_ENABLED:'false',TRUST_PROXY:'false'},stdio:['ignore','pipe','pipe']});
+ child=spawn(process.execPath,[process.env.LUNAR_TEST_ENTRY||'server/index.ts'],{cwd:process.cwd(),env:{...process.env,PORT:String(port),NODE_EXTRA_CA_CERTS:cert,SUPABASE_URL:'https://127.0.0.1:'+upstreamPort,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_SECRET_KEY:'sb_secret_test',APP_ORIGIN:origin,AUTO_TRACE_COLOR_PROVIDER_ENABLED:'false',TRUST_PROXY:'false'},stdio:['ignore','pipe','pipe']});
  let errors='';child.stderr?.on('data',(d:Buffer)=>{errors+=String(d)});
  let ready=false;
  for(let i=0;i<70;i++){
@@ -64,6 +72,7 @@ after(async()=>{
   await Promise.race([new Promise<void>(resolve=>child!.once('exit',()=>resolve())),new Promise<void>(resolve=>setTimeout(resolve,1500))]);
  }
  if(upstream)await new Promise<void>(resolve=>upstream!.close(()=>resolve()));
+ if(tlsDir)rmSync(tlsDir,{recursive:true,force:true});
 });
 const call=(path:string,{member=false,post=false}:{member?:boolean;post?:boolean}={})=>fetch('http://127.0.0.1:'+port+path,{method:post?'POST':'GET',headers:{...(member?{cookie:'__Host-lunar=session-member'}:{}),...(post?{'content-type':'application/json',origin:'http://127.0.0.1:'+port}:{})},body:post?JSON.stringify({action:'color-trace',image:'invalid'}):undefined});
 test('guest denied and member allowed by the actual HTTP authorization gate',async()=>{
