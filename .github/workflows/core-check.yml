@@ -16,6 +16,7 @@ jobs:
           fi
       - run: npm install --no-audit --no-fund
       - run: node --experimental-strip-types --test server/*.test.ts
+      - run: node --experimental-strip-types --test server/tools/*.test.ts
       - run: node --experimental-strip-types --test server/tools/auto-trace/*.test.ts
       - run: node --experimental-strip-types --test src/tools/svg-viewport.test.ts
       - run: docker compose config --quiet
