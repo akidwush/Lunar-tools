@@ -1,3 +1,4 @@
+import {buildDigest,verifyCiEvidence,verifyOwnerEvidence,type SignedEvidence} from './release-evidence.ts';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
@@ -5,7 +6,7 @@ import {planCatalogRegistration} from './catalog-sync.ts';
 import {implementedTools} from '../server/tools/manifest.ts';
 type Target='preview'|'production';
 type Plan=Awaited<ReturnType<typeof planCatalogRegistration>>;
-type Identity={commit:string;target:Target;artifact:string;originHash:string};
+type Identity={commit:string;target:Target;artifact:string;originHash:string;gitTree?:string};
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const shaOk=(v:string)=>/^[a-f0-9]{40}$/.test(v);
 const hashOk=(v:string)=>/^[a-f0-9]{64}$/.test(v);
@@ -53,16 +54,28 @@ export function validateRelease(saved:ReleasePlan,current:ReleasePlan,evidence:{
  if(!evidence.ownerApproved||evidence.approvedFingerprint!==current.fingerprint)return 'OWNER_APPROVAL_REQUIRED';
  return 'APPLY_BLOCKED';
 }
-export async function runCli(args:string[],env:NodeJS.ProcessEnv,output:(s:string)=>void,dependencies={plan:planCatalogRegistration,commit:()=>execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim(),clean:()=>!execFileSync('git',['status','--porcelain','--untracked-files=all'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim(),artifact:()=>execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim()}){
+export async function runCli(args:string[],env:NodeJS.ProcessEnv,output:(s:string)=>void,dependencies:{plan:()=>Promise<Plan>;commit:()=>string;clean:()=>boolean;artifact:()=>string;gitTree?:()=>string}={plan:planCatalogRegistration,commit:()=>execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim(),clean:()=>!execFileSync('git',['status','--porcelain','--untracked-files=all'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim(),artifact:()=>buildDigest(),gitTree:()=>execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim()}){
  let options:ReturnType<typeof parseArgs>;
  try{options=parseArgs(args);}catch(e){output(JSON.stringify({error:e instanceof Error&&['APPLY_BLOCKED','INVALID_TARGET','INVALID_ARGUMENT','TARGET_REQUIRED'].includes(e.message)?e.message:'INVALID_ARGUMENT'}));return 2;}
  try{
   const originHash=targetIdentity(options.target,env);
   if(!dependencies.clean()){output(JSON.stringify({error:'DIRTY_CHECKOUT'}));return 2;}
-  const commit=dependencies.commit();const artifact=digest(dependencies.artifact());
-  const plan=makeReleasePlan({commit,target:options.target,originHash,artifact},await dependencies.plan());
-  output(options.json?JSON.stringify(plan):['Registration plan (read-only)', 'Commit: '+plan.commit,'Target: '+plan.target,'Fingerprint: '+plan.fingerprint,'Pending: '+plan.pending.join(', '),'Existing: '+plan.existing.join(', '),'Orphaned: '+plan.orphaned.join(', '),'Blockers: '+plan.blockers.join(', '),'Contract versions: '+JSON.stringify(plan.registryContractVersions)].join('\n'));
+  const commit=dependencies.commit();const artifact=dependencies.artifact();
+  const plan=makeReleasePlan({commit,target:options.target,originHash,artifact,gitTree:dependencies.gitTree?.()},await dependencies.plan());
+  if(dependencies.artifact()!==artifact||dependencies.commit()!==commit||!dependencies.clean())throw Error('STALE_PLAN');
+  output(options.json?JSON.stringify(plan):['Registration plan (read-only)', 'Commit: '+plan.commit,'Target: '+plan.target,'Artifact SHA-256: '+plan.artifact,'Fingerprint: '+plan.fingerprint,'Pending: '+plan.pending.join(', '),'Existing: '+plan.existing.join(', '),'Orphaned: '+plan.orphaned.join(', '),'Blockers: '+plan.blockers.join(', '),'Contract versions: '+JSON.stringify(plan.registryContractVersions)].join('\n'));
   return plan.blockers.length||plan.orphaned.length?1:0;
  }catch{output(JSON.stringify({error:'REGISTRATION_PLAN_UNAVAILABLE'}));return 1;}
+}
+// Readiness evidence never grants a write capability.
+export async function verifyTrustedRelease(saved:ReleasePlan,current:ReleasePlan,runIds:readonly number[],approval:SignedEvidence,env:NodeJS.ProcessEnv){
+ if(saved.commit!==current.commit)return 'STALE_COMMIT';
+ if(saved.target!==current.target||saved.originHash!==current.originHash)return 'TARGET_MISMATCH';
+ if(saved.artifact!==current.artifact)return 'ARTIFACT_CHANGED';
+ if(saved.fingerprint!==current.fingerprint)return 'STALE_PLAN';
+ if(current.blockers.length||current.orphaned.length)return 'PLAN_BLOCKED';
+ if(!await verifyCiEvidence(current.commit,runIds,env.LUNAR_CI_TOKEN||''))return 'CI_REQUIRED';
+ if(!verifyOwnerEvidence(current,approval,env.LUNAR_OWNER_ID||'',env.LUNAR_OWNER_PUBLIC_KEY||''))return 'OWNER_APPROVAL_REQUIRED';
+ return 'APPLY_BLOCKED';
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)process.exitCode=await runCli(process.argv.slice(2),process.env,s=>console.log(s));
