@@ -15,9 +15,15 @@ test('reject unsafe OSS configuration',()=>{
 });
 test('primary protocol preserves upload bytes and task payload',async()=>{
  const calls:string[]=[];
+ const methods:string[]=[];
  const mock:typeof fetch=async(url,init)=>{
-  const path=String(url);calls.push(path);
+  const path=String(url);calls.push(path);methods.push(init?.method??'GET');
   assert.equal(init?.redirect,'error');
+  if(init?.method==='DELETE'){
+   assert.equal(path,calls[1]);
+   assert.match(new Headers(init.headers).get('authorization')??'',/^OSS fixture-key:/);
+   return new Response(null,{status:204});
+  }
   if(path.endsWith('/conf'))return Response.json(config);
   if(init?.method==='PUT'){
    assert.deepEqual(init.body,Buffer.from(input.bytes));
@@ -37,7 +43,8 @@ test('primary protocol preserves upload bytes and task payload',async()=>{
  const provider=createPrimaryAdapter(mock,async()=>{});
  assert.deepEqual(await provider.create(input,signal()),{state:'queued',taskId:id});
  assert.deepEqual(await provider.status(id,signal()),{state:'success',taskId:id,resultUrl:'https://cdn.example.org/image.png'});
- assert.equal(calls.length,4);
+ assert.deepEqual(methods,['GET','PUT','POST','GET','DELETE']);
+ assert.equal(calls.length,5);
 });
 test('ambiguous task rejection does not delete source or retry create',async()=>{
  let creates=0,deletes=0;
