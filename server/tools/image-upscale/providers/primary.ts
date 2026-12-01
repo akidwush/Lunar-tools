@@ -99,7 +99,7 @@ export function createPrimaryAdapter(request:typeof fetch,validateImage:(input:I
   try{
    const r=await send(url,{method:'PUT',headers:{Date:date,'Content-Type':input.mime,'x-oss-object-acl':'public-read','Cache-Control':'no-store',Authorization:ossAuth(c,'PUT',date,input.mime,key,true)},body:Buffer.from(input.bytes)},signal,45000);
    await r.body?.cancel();
-   if(!r.ok)throw new PrimaryError('BIGJPG_OSS_UPLOAD_FAILED','definitive');
+   if(!r.ok)throw new PrimaryError(r.status===429?'BIGJPG_RATE_LIMITED':r.status===401||r.status===403?'BIGJPG_ACCESS_DENIED':'BIGJPG_OSS_UPLOAD_FAILED',r.status===429||r.status===401||r.status===403?'unknown':'definitive');
    signal.throwIfAborted();
   }catch(e){await cleanup(up);throw e;}
   // After submission begins, failure is ambiguous: do not delete a potentially active source.
