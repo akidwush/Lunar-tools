@@ -1,4 +1,6 @@
-# Agentools.md — Lunar Tools
+# Agentools.md — Lunar Tools v2.0
+
+Universal Tool Architecture — standar wajib. Ketentuan target di bawah bukan klaim bahwa implementasinya sudah tersedia.
 
 ## 1. Mandat Codex
 Bertindak sebagai Senior TypeScript Engineer, Software Architect dan QA Engineer. Baca AGENTS.md, dokumen ini, package.json, tsconfig, CI, struktur repo dan implementasi tool terkait. Gunakan main terbaru. Jangan menganggap rancangan target sudah tersedia.
@@ -53,7 +55,7 @@ Pertahankan src/public, src/admin, src/auth, server/index.ts, auth-core.ts, poli
 4. UI konsisten dengan Lunar; lazy loading melalui import yang dapat dianalisis bundler jika registry mendukung.
 5. Daftarkan pada routing/registry aktual. Jika belum ada gunakan pola existing atau usulkan refactor terpisah, bukan router kedua.
 6. Tool online: API same-origin, validasi server, policy, rate limit, batas payload, timeout dan cancel.
-7. Daftarkan tool melalui dashboard admin. Dilarang membuat SQL khusus untuk kartu tool; migrasi hanya untuk perubahan schema yang disetujui.
+7. Daftarkan implementasi melalui manifest dan registry; gunakan sinkronisasi katalog otomatis terkontrol sebagaimana bagian 12. Dashboard hanya mengelola konfigurasi tool yang sudah terdaftar. Dilarang membuat SQL khusus untuk kartu tool; migrasi hanya untuk perubahan schema yang disetujui.
 8. Tambahkan unit, integration dan browser test sesuai risiko serta dokumentasi.
 
 ## 6. Hak akses
@@ -89,5 +91,35 @@ Branch terpisah, commit terfokus, PR. Jangan merge main, deploy atau migrasi liv
 ## 11. Penggunaan
 Baca dan ikuti Agentools.md sebelum mengerjakan tool apa pun. AGENTS.md root wajib merujuk dokumen ini; nama khusus Agentools.md tidak diasumsikan otomatis dibaca Codex.
 
-## Katalog tunggal
-Manifest `server/tools/manifest.ts` menentukan ID implementasi; registry server dan frontend harus lengkap terhadap ToolId. Admin memilih implementasi yang belum terdaftar. Database menyimpan konfigurasi katalog saja. Tidak ada seed SQL per tool. Jangan mengaktifkan ID tanpa implementasi.
+## 12. Katalog tunggal dan registrasi otomatis
+
+- Manifest `server/tools/manifest.ts` adalah sumber tunggal ID implementasi; registry frontend dan server wajib konsisten dengan ToolId sesuai mode. Database hanya menyimpan konfigurasi katalog.
+- Target: sinkronisasi otomatis server-side pada tahap release terkontrol setelah build dan tes lulus, bukan setiap request, startup replika atau render browser. Jangan menganggap mekanisme ini sudah tersedia.
+- Tool baru masuk dalam status nonaktif, akses Member sebagai default, kategori existing yang valid. Owner mengatur aktivasi, kategori, urutan, maintenance dan akses melalui dashboard. Jangan kembalikan tombol Tambah Tool.
+- Sinkronisasi idempotent, aman terhadap eksekusi paralel, menggunakan ID stabil dan kontrak database existing. Dry-run menampilkan perubahan sebelum apply. Jangan menimpa konfigurasi owner, mengaktifkan tool otomatis, menghapus entri lama atau mereset data. ID tidak dikenal harus gagal tertutup dan dilaporkan.
+- Gunakan kredensial server saja, audit perubahan tanpa secret, pisahkan preview dari produksi. Eksekusi write produksi pertama memerlukan persetujuan owner; perubahan schema atau SQL baru memerlukan persetujuan tersendiri. Tidak ada seed SQL per tool.
+- Uji registrasi baru, pengulangan, konflik, kategori tidak valid, kegagalan parsial, dan preservasi konfigurasi. Jika kontrak existing tidak memadai, laporkan blocker sebelum mengubahnya.
+
+## 13. Kontrak engine universal
+
+- Setiap tool mendokumentasikan mode offline/online/hybrid, input/output, versi kontrak, parameter default, batas, error stabil, progress yang benar-benar terukur, cancel dan cleanup. Jangan memaksakan satu format payload untuk semua engine.
+- Offline: proses lokal, tanpa upload tersembunyi. Online: API same-origin dan otorisasi server. Hybrid: jelaskan kapan data dikirim, tujuan dan alasan; jangan berpindah provider diam-diam.
+- Pertahankan engine sumber dan fitur asli. Native/WASM atau runtime khusus hanya jika diperlukan dan disetujui; source aplikasi Lunar tetap TypeScript strict. Jangan membuat engine pengganti sekadar agar integrasi mudah.
+- Audit lisensi dan izin distribusi, atribusi, versi/commit upstream, dependensi transitif, serta syarat penggunaan provider. Akses endpoint publik bukan bukti izin penggunaan. Jika izin tidak jelas, blokir integrasi produksi.
+- Engine parity: fixture representatif, parameter, output, presisi, kualitas visual, latensi dan peak memory pada lingkungan sebanding. Tetapkan toleransi sebelum perubahan; tidak boleh downgrade tanpa persetujuan.
+
+## 14. Keamanan, membership dan resource
+
+- Membership pengguna hanya Member/VIP; guest adalah keadaan belum login, bukan membership. Admin eksklusif owner sesuai AGENTS.md; jangan menambah role atau menganggap semua admin aktif adalah owner.
+- Validasi otorisasi, suspension, masa berlaku VIP, status tool dan maintenance pada server setiap eksekusi online. Jangan mengandalkan UI. Jangan mengklaim engine offline yang dikirim ke client tidak dapat dimodifikasi.
+- Tetapkan batas payload, dimensi/dekompresi, waktu, memori, concurrency dan rate limit berdasarkan pengukuran. Batasi antrean bila diperlukan; jangan menambah layanan baru tanpa alasan. AbortSignal harus diteruskan sejauh didukung.
+- Perlakukan output provider sebagai data tidak tepercaya. Sanitasi SVG/HTML sesuai konteks render, blokir resource eksternal berbahaya dan SSRF. Jangan bocorkan secret, token, gambar atau data pengguna dalam log.
+- Observabilitas minimal: ID tool, request ID, durasi, status dan kode error aman; tanpa payload pribadi. Bedakan timeout, cancel, rate limit dan provider gagal.
+
+## 15. Build, deployment dan penerimaan
+
+- Target reproducible build: lockfile terverifikasi, npm ci pada CI dan Docker setelah lockfile tersedia; jangan mengklaim sudah diterapkan. Audit dependensi tanpa upgrade massal.
+- Verifikasi Vercel dan VPS sesuai batas runtime, payload, timeout dan resource aktual. Jangan membuat backend kedua atau memindahkan engine tanpa persetujuan. Jangan mengklaim CI mock membuktikan provider live.
+- Uji UI sesuai AgentUI.md, termasuk 360/390/412/768/1024/1440 px jika relevan, keyboard, reduced motion, input, preview, export dan error. Screenshot aktual, bukan mockup.
+- Tambahkan regression test untuk registry, policy, engine parity, cancel, batas resource dan sinkronisasi katalog sesuai perubahan. Jangan melemahkan assertion, skip test atau menaikkan timeout hanya agar CI hijau.
+- Laporkan A–H sesuai AGENTS.md. Pisahkan hasil source review, mock, CI, live provider dan produksi. Jangan merge, deploy atau migrasi tanpa persetujuan. Perubahan dokumen saja tidak membuktikan implementasi target.
