@@ -6,7 +6,7 @@ export interface CatalogStore {read():Promise<{categories:string[];tools:{id:str
 export async function syncCatalog(store:CatalogStore,frontend:Readonly<Record<string,unknown>>,apply=false){
  const definitions=implementedTools;
  const errors=validateRegistry(definitions,Object.keys(frontend),toolRegistry);
- const snapshot=await store.read();const ids=new Set(definitions.map(t=>t.id));const existing=snapshot.tools.filter(t=>ids.has(t.id)).map(t=>t.id);
+ const snapshot=await store.read();const ids=new Set<string>(definitions.map(t=>t.id));const existing=snapshot.tools.filter(t=>ids.has(t.id)).map(t=>t.id);
  const orphaned=snapshot.tools.filter(t=>!ids.has(t.id)).map(t=>t.id);
  const pending=definitions.filter(t=>!existing.includes(t.id));
  const blockers=[...errors,...orphaned.map(id=>id+':CATALOG_ORPHAN'),...pending.filter(t=>!snapshot.categories.includes(t.registration.categoryId)).map(t=>t.id+':CATEGORY_MISSING'),...snapshot.tools.filter(t=>!snapshot.categories.includes(t.category_id)).map(t=>t.id+':CATEGORY_MISSING')];
