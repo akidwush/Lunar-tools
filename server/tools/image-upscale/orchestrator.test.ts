@@ -9,7 +9,7 @@ test('terminal primary failure switches once',async()=>{
  const calls:string[]=[];
  const primary:UpscaleProvider={async create(){calls.push('primary');return {state:'queued',taskId:'a'};},async status(){return {state:'failed',taskId:'a',code:'BIGJPG_PROVIDER_FAILED'};}};
  const fallback:UpscaleProvider={async create(){calls.push('fallback');return {state:'queued',taskId:'b'};},async status(){return {state:'success',taskId:'b',resultUrl:'https://example.org/a.png'};}};
- assert.equal((await runUpscale(input,{primary,fallback},signal(),wait)).state,'success');
+ assert.equal((await runUpscale(input,{primary,fallback},signal(),wait,{deadlineMs:60000,allowFallback:()=>true})).state,'success');
  assert.deepEqual(calls,['primary','fallback']);
 });
 test('ambiguous create never switches',async()=>{
