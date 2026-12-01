@@ -7,7 +7,13 @@ type State = {state:'running'}|{state:'success';result:ValidatedResult}|{state:'
 type Job = {id:string;owner:string;fingerprint:string;expires:number;controller:AbortController;state:State;upstream?:{provider:ProviderId;taskId:string}};
 export class JobStore {
  private readonly jobs=new Map<string,Job>();
- constructor(private readonly now:()=>number=Date.now,private readonly ttl=30*60_000,private readonly capacity=32,private readonly maxResultBytes=32_000_000){}
+ private readonly now:()=>number;
+ private readonly ttl:number;
+ private readonly capacity:number;
+ private readonly maxResultBytes:number;
+ constructor(now:()=>number=Date.now,ttl=30*60_000,capacity=32,maxResultBytes=32_000_000){
+  this.now=now;this.ttl=ttl;this.capacity=capacity;this.maxResultBytes=maxResultBytes;
+ }
  private sweep(){
   for(const [id,job] of this.jobs)if(job.expires<=this.now()){
    job.controller.abort();this.jobs.delete(id);
