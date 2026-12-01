@@ -30,3 +30,17 @@ test('capacity fails closed',()=>{
  store.submit('owner',input);
  assert.throws(()=>store.submit('other',input),/CAPACITY/);
 });
+
+test('aggregate result cache fails closed and releases expired capacity',()=>{
+ let now=0;const store=new JobStore(()=>now,100,4,8,10);
+ const first=store.submit('first',input);
+ const result={state:'success',result:{bytes:new Uint8Array(6),mime:'image/png',width:4,height:4}} as const;
+ assert.equal(store.finish('first',first.id,result),true);
+ now=50;
+ const second=store.submit('second',input);
+ assert.throws(()=>store.finish('second',second.id,result),/CACHE_LIMIT/);
+ assert.equal(store.read('second',second.id).state,'running');
+ now=101;
+ assert.equal(store.finish('second',second.id,result),true);
+ assert.equal(store.read('second',second.id).state,'success');
+});
