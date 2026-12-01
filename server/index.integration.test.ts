@@ -107,6 +107,8 @@ test('registry rejects unknown tools and exposes implemented IDs to admin',async
   assert.equal(catalog.status,200);
   assert.deepEqual((await catalog.json()).tools,[]);
   assert.equal((await call('/api/tools/missing-engine')).status,404);
+  assert.equal((await call('/api/tools/missing-engine/config',{member:true})).status,404);
+  assert.equal((await call('/api/tools/missing-engine/execute',{member:true,post:true})).status,404);
   adminActive=true;
   const response=await call('/api/admin/catalog',{member:true});
   assert.equal(response.status,200);
