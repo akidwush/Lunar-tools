@@ -10,7 +10,7 @@ The release entry runs from source with development dependencies; it is not impo
 
 New tools must update the single manifest and applicable registries, document source/license and contract, and pass strict TypeScript, registry, engine parity, integration and browser tests. Do not add per-tool SQL.
 
-Pending Phase 02: real Supabase adapter, production apply authorization, concurrency verification against the actual database and controlled secure release workflow. No production writes are authorized by this foundation. Existing catalog settings must be preserved.
+The Supabase adapter is implemented. Pending: production apply authorization, concurrency verification against the actual database and controlled secure release workflow. No production writes are authorized by this foundation. Existing catalog settings must be preserved.
 
 ## Phase 02D — Registration resilience and security
 
@@ -19,3 +19,7 @@ Each insert has at most three attempts (two retries), a 10-second request timeou
 Concurrent registration relies on the existing primary key, not a process mutex. Reports distinguish existing, inserted, concurrent, failed, uncertain and notAttempted. Stop on failure and rerun safely without overwriting existing configuration. Multi-row registration is not atomic. Mock tests cover independent adapters, conflicts and failure paths but do not prove live database behavior.
 
 The production adapter blocks inserts before transport. Release authorization remains pending. Transport requires HTTPS and same-origin paths and rejects redirects; public HTTP errors use an allowlist. Docker excludes local environment variants. CI scans tracked source and frontend build markers using a synthetic credential sentinel; pattern checks are not a complete secret audit or proof about Git history or deployed environments.
+
+## Phase 02E — Dry-run and production protection
+
+Dry-run is the default. The injectable synchronizer requires literal boolean true for apply and rejects malformed or duplicate snapshot identities before registration. Read failures propagate without a registration write; re-read failures stop further registration. Existing, pending, orphaned and blockers are reported for valid snapshots. The read-only release planning entry `planCatalogRegistration()` binds the actual registry and production adapter without accepting an apply flag or injected store. The production adapter rejects every insert before transport. Mock apply remains fixture-only; no startup or HTTP registration entry is introduced. Preview and production both remain write-blocked through this adapter. Live environment selection and owner-authorized apply are deferred to controlled release. Snapshot validation is not a transactional database snapshot guarantee.
