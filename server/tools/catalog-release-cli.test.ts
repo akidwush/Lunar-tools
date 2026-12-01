@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {runCli,makeReleasePlan,validateRelease} from '../../scripts/catalog-release.ts';
 const env={LUNAR_RELEASE_TARGET:'preview',SUPABASE_URL:'https://preview.invalid',LUNAR_PREVIEW_SUPABASE_URL:'https://preview.invalid',LUNAR_PRODUCTION_SUPABASE_URL:'https://production.invalid',SUPABASE_SECRET_KEY:'fixture-sensitive'};
 const plan={mode:'dry-run',pending:['auto-trace'],existing:[],orphaned:[],blockers:[],inserted:[],concurrent:[],failed:[],uncertain:[],notAttempted:['auto-trace']};
-const deps={plan:async()=>plan,commit:()=> 'a'.repeat(40),clean:()=>true,artifact:()=> 'fixture-tree'};
+const deps={plan:async()=>plan,commit:()=> 'a'.repeat(40),clean:()=>true,artifact:()=> 'b'.repeat(64)};
 test('default CLI dry-run returns secret-safe JSON and human output',async()=>{
  for(const args of [['--target','preview','--json'],['--target','preview']]){
  const lines:string[]=[];assert.equal(await runCli(args,env,s=>lines.push(s),deps),0);assert.ok(lines[0].includes('auto-trace'));assert.ok(!lines[0].includes(env.SUPABASE_SECRET_KEY));assert.ok(!lines[0].includes(env.SUPABASE_URL));
