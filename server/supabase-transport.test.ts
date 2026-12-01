@@ -32,3 +32,16 @@ test('modern secret key does not become bearer token',async()=>{
  const t=createSupabaseTransport({...settings,secret:'sb_secret_fixture'},async(_,init)=>{assert.equal(new Headers(init?.headers).get('authorization'),null);return new Response(null,{status:204})});
  assert.equal(await t.db('tools'),null);
 });
+
+test('unsafe base URLs and cross-origin paths never reach fetch',async()=>{
+ let calls=0;const request:typeof fetch=async()=>{calls++;return Response.json([])};
+ for(const url of ['http://example.invalid','https://user:pass@example.invalid','https://example.invalid/path']){
+  await assert.rejects(createSupabaseTransport({...settings,url},request).db('tools'),{code:'INVALID_UPSTREAM_URL'});
+ }
+ await assert.rejects(createSupabaseTransport(settings,request).upstream('//other.invalid/path'),{code:'INVALID_UPSTREAM_URL'});
+ assert.equal(calls,0);
+});
+test('transport refuses redirects',async()=>{
+ const t=createSupabaseTransport(settings,async(_,init)=>{assert.equal(init?.redirect,'error');throw new TypeError('redirect rejected')});
+ await assert.rejects(t.db('tools'),{code:'TRANSPORT_FAILURE'});
+});
