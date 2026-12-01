@@ -29,3 +29,16 @@ Dry-run is the default. The injectable synchronizer requires literal boolean tru
 The release planning integration test exercises the actual manifest, frontend registry, server registry, validator, synchronizer and read-only Supabase adapter with intercepted fetch. Synthetic preview and production configurations use distinct origins; both must issue only GET requests and reject inserts. This verifies behavior under separate supplied configurations, not the actual deployment environment assignments. Both environments remain write-blocked; live credential/project separation and owner-approved apply are release-phase requirements.
 
 The tracked-source security check restricts registration module references and named entry points to release modules and tests. It is a lexical regression check, not a complete semantic call graph or proof against obfuscated/dynamic imports. Frontend artifact checks remain mandatory. No registration is triggered by startup, HTTP requests or PR workflows. Final acceptance requires successful Core and Browser CI at the exact candidate SHA; mock concurrency does not establish live database concurrency.
+
+## Phase 03 — Secure read-only CLI
+
+Run from a clean Git checkout with Node 22 and installed dependencies:
+
+```sh
+node --experimental-strip-types scripts/catalog-release.ts --target preview
+node --experimental-strip-types scripts/catalog-release.ts --target production --json
+```
+
+Set LUNAR_RELEASE_TARGET to the explicit target, SUPABASE_URL to its configured HTTPS origin, and LUNAR_PREVIEW_SUPABASE_URL and LUNAR_PRODUCTION_SUPABASE_URL to distinct approved origins. Supply the existing server credentials through environment configuration, never arguments. The CLI rejects mismatches, unknown or repeated flags and --apply. Exit 0 means a valid dry-run plan, 1 means blocked or unavailable plan, 2 means invalid arguments or dirty checkout. Output includes commit, target, per-tool contract versions, pending/existing/orphaned IDs, blockers and fingerprint. JSON also includes hashed origin and Git tree identity. No credentials are emitted.
+
+The pure release validator compares fresh and saved plan identities, same-commit CI evidence, target, artifact identity, fingerprint and explicit owner approval bound to the fingerprint. It always denies apply even when all fixture evidence matches. Evidence booleans are not authenticated approval or live CI verification; Git tree identity is not a built artifact digest. Trusted CI evidence, authenticated owner approval, immutable artifact attestation and verified deployment environment bindings remain future release requirements. No release workflow or production write is enabled.
