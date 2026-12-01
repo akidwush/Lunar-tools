@@ -164,7 +164,7 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  if(b.authority!==null)throw err(403,'ADMIN_AUTHORITY_LOCKED');
  await db('rpc/manage_user',{method:'POST',body:{p_actor:ctx.user.id,p_target:b.id,p_suspended:b.suspended,p_vvip_until:b.vvip_until,p_authority:b.authority}});return send(200,{ok:true});
  }
- if(path==='/api/admin/catalog'&&method==='GET'){const [categories,tools]=await Promise.all([db<Category[]>('categories?order=sort_order.asc,id.asc'),db<Tool[]>('tools?order=sort_order.asc,id.asc')]);return send(200,{categories,tools,implementations:implementedTools});}
+ if(path==='/api/admin/catalog'&&method==='GET'){const [categories,tools]=await Promise.all([db<Category[]>('categories?order=sort_order.asc,id.asc'),db<Tool[]>('tools?order=sort_order.asc,id.asc')]);return send(200,{categories,tools,implementations:implementedTools.map(({id,name})=>({id,name}))});}
  if(path==='/api/admin/categories'&&method==='POST'){
  const b=await json(req);if(!validCategory(b))throw err(400,'INVALID_CATEGORY');
  return send(200,await db('rpc/save_category',{method:'POST',body:{p_actor:ctx.user.id,p_id:b.id,p_name:b.name.trim(),p_active:b.active,p_order:b.sort_order,p_version:b.version}}));
