@@ -3,7 +3,7 @@ import {toolRegistry} from './registry.ts';
 import {validateRegistry} from './registry-validator.ts';
 export type NewTool={id:string;name:string;category_id:string;active:false;access_policy:'member';maintenance:false;maintenance_message:'';sort_order:0;version:1};
 export interface CatalogStore {read():Promise<{categories:string[];tools:{id:string;category_id:string}[]}>;insert(row:NewTool):Promise<'inserted'|'existing'>}
-export async function syncCatalog(store:CatalogStore,frontend:Readonly<Record<string,unknown>>,apply=false){
+export async function syncCatalogWithRegistry(store:CatalogStore,frontend:Readonly<Record<string,unknown>>,apply=false){
  const definitions=implementedTools;
  const errors=validateRegistry(definitions,Object.keys(frontend),toolRegistry);
  const snapshot=await store.read();const ids=new Set<string>(definitions.map(t=>t.id));const existing=snapshot.tools.filter(t=>ids.has(t.id)).map(t=>t.id);
