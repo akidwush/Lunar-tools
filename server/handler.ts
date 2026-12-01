@@ -5,8 +5,10 @@ type Category={id:string;active:boolean};
 type Tool={id:string;category_id:string;active:boolean;maintenance:boolean;access_policy:string};
 type Session={access_token:string;refresh_token:string;expires_in?:number;user?:User};
 type Context={role:string;admin:boolean;authority?:string|null;user:User|null};
-type Options={method?:string;body?:unknown;token?:string;db?:boolean};
+import {environmentTransport} from './supabase-transport.ts';
 type Body=Record<string,unknown>;
+const publicErrors=new Set(["SESSION_REFRESH_REQUIRED","INVALID_SESSION","BODY_TOO_LARGE","INVALID_JSON","AUTH_USERS_INVALID","ORIGIN_REJECTED","INVALID_CREDENTIALS","INVALID_REGISTRATION","SIGNUP_SESSION_UNAVAILABLE","NO_SESSION","TOOL_NOT_FOUND","INVALID_ID","TOOL_MAINTENANCE","TOOL_ACCESS_DENIED","INVALID_SEARCH","INVALID_PAGE","AUTH_SEARCH_LIMIT","PROFILE_MISSING","INVALID_USER_CHANGE","ADMIN_AUTHORITY_LOCKED","INVALID_CATEGORY","INVALID_TOOL","TOOL_NOT_IMPLEMENTED","NOT_FOUND","ADMIN_REQUIRED","TOOL_MAINTENANCE","TOOL_ACCESS_DENIED","UPSTREAM_REJECTED","SUPABASE_NOT_CONFIGURED","SERVICE_UNAVAILABLE","RATE_LIMITED","ACCOUNT_SUSPENDED"]);
+export function publicErrorMessage(e:unknown):string{return e instanceof Error&&publicErrors.has(e.message)?e.message:'SERVICE_UNAVAILABLE';}
 const statusOf=(e:unknown)=>e instanceof Error&&'status' in e&&typeof e.status==='number'?e.status:undefined;
 import {createRateLimiter} from './rate-limit.ts';
 import {implementedTools,isImplementedTool} from './tools/manifest.ts';
@@ -28,14 +30,7 @@ const allowedOrigins=new Set([
  : [])
 ].filter((value):value is string=>typeof value==='string'));
 const err=(status:number,message:string)=>Object.assign(new Error(message),{status});
-async function upstream<T=unknown>(path:string,{method='GET',body,token,db=false}:Options={}):Promise<T>{
- if(!configured||!url||!pub||!secret||!origin)throw err(503,'SUPABASE_NOT_CONFIGURED');
- const key=(db?secret:pub)!;
- const response=await fetch(url.replace(/\/$/,'')+path,{method,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:db&&!key.startsWith('sb_secret_')?{Authorization:'Bearer '+key}:{}),...(db?{Prefer:'return=representation'}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
- if(!response.ok){const detail=await response.json().catch(()=>({}));throw err(detail.code==='40001'||detail.code==='23505'?409:response.status===400?400:response.status===429?429:response.status===401?401:response.status===403?403:502,'UPSTREAM_REJECTED');}
- return (response.status===204?null:await response.json()) as T;
-}
-const db=<T=unknown>(path:string,opts:Options={})=>upstream<T>('/rest/v1/'+path,{...opts,db:true});
+const {upstream,db}=environmentTransport(configured);
 const eq=(v:string)=>encodeURIComponent(v);
 const one=async <T>(path:string):Promise<T|null>=>(await db<T[]>(path))[0]||null;
 function token(req:IncomingMessage){return readCookie(req,'__Host-lunar');}
@@ -98,6 +93,7 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  if(operation&&((operation[2]==='config'&&method==='GET')||(operation[2]==='execute'&&method==='POST'))){
   const id=operation[1];if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');
   const implementation=toolRegistry[id];
+  if(!implementation)throw err(404,'TOOL_NOT_FOUND');
   if(operation[2]==='execute')rate(req,implementation.rateScope);
   const tool=await one<Tool>('tools?id=eq.'+eq(id));
   const category=tool?await one<Category>('categories?id=eq.'+eq(tool.category_id)):null;
@@ -163,7 +159,7 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  if(b.authority!==null)throw err(403,'ADMIN_AUTHORITY_LOCKED');
  await db('rpc/manage_user',{method:'POST',body:{p_actor:ctx.user.id,p_target:b.id,p_suspended:b.suspended,p_vvip_until:b.vvip_until,p_authority:b.authority}});return send(200,{ok:true});
  }
- if(path==='/api/admin/catalog'&&method==='GET'){const [categories,tools]=await Promise.all([db<Category[]>('categories?order=sort_order.asc,id.asc'),db<Tool[]>('tools?order=sort_order.asc,id.asc')]);return send(200,{categories,tools,implementations:implementedTools});}
+ if(path==='/api/admin/catalog'&&method==='GET'){const [categories,tools]=await Promise.all([db<Category[]>('categories?order=sort_order.asc,id.asc'),db<Tool[]>('tools?order=sort_order.asc,id.asc')]);return send(200,{categories,tools,implementations:implementedTools.map(({id,name})=>({id,name}))});}
  if(path==='/api/admin/categories'&&method==='POST'){
  const b=await json(req);if(!validCategory(b))throw err(400,'INVALID_CATEGORY');
  return send(200,await db('rpc/save_category',{method:'POST',body:{p_actor:ctx.user.id,p_id:b.id,p_name:b.name.trim(),p_active:b.active,p_order:b.sort_order,p_version:b.version}}));
@@ -177,5 +173,5 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  if(path==='/api/admin/audit'&&method==='GET')return send(200,await db('audit_log?order=id.desc&limit=100'));
  }
  throw err(404,'NOT_FOUND');
- }catch(e){return send(statusOf(e)||503,{error:statusOf(e)&&e instanceof Error?e.message:'SERVICE_UNAVAILABLE'});}
+ }catch(e){return send(statusOf(e)||503,{error:statusOf(e)?publicErrorMessage(e):'SERVICE_UNAVAILABLE'});}
 }

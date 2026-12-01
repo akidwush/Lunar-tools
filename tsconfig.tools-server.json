@@ -5,8 +5,8 @@
       "ES2022",
       "DOM"
     ],
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "strict": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
@@ -14,10 +14,12 @@
     "types": [
       "node"
     ],
-    "useUnknownInCatchVariables": true
+    "useUnknownInCatchVariables": true,
+    "jsx": "react-jsx"
   },
   "include": [
     "server/**/*.ts",
-    "api/**/*.ts"
+    "api/**/*.ts",
+    "src/vite-env.d.ts"
   ]
 }

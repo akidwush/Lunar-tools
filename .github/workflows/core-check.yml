@@ -16,6 +16,7 @@ jobs:
           fi
       - run: npm install --no-audit --no-fund
       - run: node --experimental-strip-types --test server/*.test.ts
+      - run: node --experimental-strip-types --test server/tools/*.test.ts
       - run: node --experimental-strip-types --test server/tools/auto-trace/*.test.ts
       - run: node --experimental-strip-types --test src/tools/svg-viewport.test.ts
       - run: docker compose config --quiet
@@ -24,4 +25,14 @@ jobs:
       - run: node --check build-server/index.js
       - run: LUNAR_TEST_ENTRY=build-server/index.js node --experimental-strip-types --test server/index.integration.test.ts
       - run: docker build --file server/Dockerfile --tag lunar-tools-api:ci .
+      - name: Verify server artifact isolation
+        run: |
+          test -z "$(find build-server -type f ! -name '*.js' -print)"
+          test -z "$(find build-server -type f -name '*.test.js' -print)"
+          if grep -RE "from ['\"](react|react-dom|vite|[^'\"]*src/)|import\(['\"](react|react-dom|vite|[^'\"]*src/)" build-server; then exit 1; fi
+          docker run --rm --entrypoint sh lunar-tools-api:ci -ec 'test ! -d node_modules/react; test ! -d node_modules/react-dom; test ! -d node_modules/vite; test ! -d src; test -z "$(find server -type f ! -name "*.js" -print)"; test -z "$(find server -name "*.test.js" -print)"; node --input-type=module -e "import {DOMParser} from \"@xmldom/xmldom\"; if (!DOMParser) process.exit(1)"'
+      - run: node --experimental-strip-types scripts/security-check.ts
       - run: npm run build
+        env:
+          SUPABASE_SECRET_KEY: LUNAR_SECURITY_SENTINEL_2026
+      - run: node --experimental-strip-types scripts/security-check.ts --dist
