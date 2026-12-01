@@ -3,3 +3,9 @@ import {syncCatalogWithRegistry,type CatalogStore} from '../server/tools/catalog
 export function syncCatalog(store:CatalogStore,apply=false){
  return syncCatalogWithRegistry(store,toolPages,apply);
 }
+
+import {createSupabaseCatalogStore} from '../server/tools/supabase-catalog-store.ts';
+// Release planning never accepts an apply flag or an injected write-capable store.
+export function planCatalogRegistration(){
+ return syncCatalog(createSupabaseCatalogStore(),false);
+}
