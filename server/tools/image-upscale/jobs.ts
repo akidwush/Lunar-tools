@@ -1,9 +1,10 @@
 import {createHash,randomUUID} from 'node:crypto';
+import type {ProviderId} from './orchestrator.ts';
 import type {ImageInput} from './providers/primary.ts';
 
 export type ValidatedResult = Readonly<{bytes:Uint8Array;mime:ImageInput['mime'];width:number;height:number}>;
 type State = {state:'running'}|{state:'success';result:ValidatedResult}|{state:'failed'|'cancelled'|'outcome_unknown'};
-type Job = {id:string;owner:string;fingerprint:string;expires:number;controller:AbortController;state:State};
+type Job = {id:string;owner:string;fingerprint:string;expires:number;controller:AbortController;state:State;upstream?:{provider:ProviderId;taskId:string}};
 export class JobStore {
  private readonly jobs=new Map<string,Job>();
  constructor(private readonly now:()=>number=Date.now,private readonly ttl=30*60_000,private readonly capacity=32,private readonly maxResultBytes=32_000_000){}
@@ -26,6 +27,12 @@ export class JobStore {
   this.sweep();const job=this.jobs.get(id);
   if(!job||job.owner!==owner)throw Error('UPSCALE_JOB_NOT_FOUND');
   return job;
+ }
+ bindTask(owner:string,id:string,provider:ProviderId,taskId:string):void{
+  const job=this.owned(owner,id);
+  if(job.state.state!=='running'||job.controller.signal.aborted)throw Error('UPSCALE_JOB_INACTIVE');
+  if(job.upstream&&(job.upstream.provider===provider||provider!=='fallback'))throw Error('UPSCALE_TASK_CONFLICT');
+  job.upstream={provider,taskId};
  }
  finish(owner:string,id:string,state:State):boolean{
   const job=this.owned(owner,id);
