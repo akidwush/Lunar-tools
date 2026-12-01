@@ -98,6 +98,7 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  if(operation&&((operation[2]==='config'&&method==='GET')||(operation[2]==='execute'&&method==='POST'))){
   const id=operation[1];if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');
   const implementation=toolRegistry[id];
+  if(!implementation)throw err(404,'TOOL_NOT_FOUND');
   if(operation[2]==='execute')rate(req,implementation.rateScope);
   const tool=await one<Tool>('tools?id=eq.'+eq(id));
   const category=tool?await one<Category>('categories?id=eq.'+eq(tool.category_id)):null;
