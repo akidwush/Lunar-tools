@@ -2,7 +2,13 @@ import {env} from 'node:process';
 type Options={method?:string;body?:unknown;token?:string;db?:boolean};
 export const SUPABASE_TIMEOUT_MS=10000;
 export class SupabaseError extends Error {
- constructor(readonly status:number,readonly code:string,message='UPSTREAM_REJECTED'){super(message);}
+ readonly status:number;
+ readonly code:string;
+ constructor(status:number,code:string,message='UPSTREAM_REJECTED'){
+  super(message);
+  this.status=status;
+  this.code=code;
+ }
 }
 export function createSupabaseTransport(settings:{url?:string;pub?:string;secret?:string;enabled:boolean},request:typeof fetch=fetch){
  const {url,pub,secret,enabled}=settings;
