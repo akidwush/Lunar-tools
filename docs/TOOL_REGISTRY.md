@@ -42,3 +42,18 @@ node --experimental-strip-types scripts/catalog-release.ts --target production -
 Set LUNAR_RELEASE_TARGET to the explicit target, SUPABASE_URL to its configured HTTPS origin, and LUNAR_PREVIEW_SUPABASE_URL and LUNAR_PRODUCTION_SUPABASE_URL to distinct approved origins. Supply the existing server credentials through environment configuration, never arguments. The CLI rejects mismatches, unknown or repeated flags and --apply. Exit 0 means a valid dry-run plan, 1 means blocked or unavailable plan, 2 means invalid arguments or dirty checkout. Output includes commit, target, per-tool contract versions, pending/existing/orphaned IDs, blockers and fingerprint. JSON also includes hashed origin and Git tree identity. No credentials are emitted.
 
 The pure release validator compares fresh and saved plan identities, same-commit CI evidence, target, artifact identity, fingerprint and explicit owner approval bound to the fingerprint. It always denies apply even when all fixture evidence matches. Evidence booleans are not authenticated approval or live CI verification; Git tree identity is not a built artifact digest. Trusted CI evidence, authenticated owner approval, immutable artifact attestation and verified deployment environment bindings remain future release requirements. No release workflow or production write is enabled.
+
+## Phase 04 — Artifact and trusted evidence
+
+Build frontend and server first: `npm run build` and `npx tsc -p tsconfig.server-build.json`. The CLI now requires nonempty dist and build-server directories, hashes sorted relative paths and file bytes with SHA-256, rejects symlinks and checks the digest again after planning. Git tree remains supplementary metadata. Local digest is not proof of CI artifact provenance.
+
+The trusted readiness helper queries GitHub Actions at its fixed API origin using a server-only LUNAR_CI_TOKEN, checks repository, exact commit, successful completion and both workflow paths. Owner evidence requires an Ed25519 signature over JSON array [domain "lunar-owner-approval-v1", repository, owner subject, commit, target, artifact digest, plan fingerprint, expiry in epoch milliseconds]. Configure LUNAR_OWNER_ID and LUNAR_OWNER_PUBLIC_KEY through a trusted owner-controlled environment. Missing configuration fails closed. The old boolean validator is fixture-only; neither helper authorizes writes. Actual owner key enrollment, authenticated CI artifact provenance, trusted environment configuration and fresh approval are external prerequisites. Production apply remains blocked.
+
+## Integrating a new engine
+
+1. Audit upstream license, commit, algorithms, parameters and resource limits. Choose offline, online or hybrid; preserve engine parity.
+2. Add src/tools/<id>/ToolPage.tsx and required core, types, hooks and tests. Register a stable ID and contract version in server/tools/manifest.ts with existing category, inactive Member defaults.
+3. Add a lazy page to src/tools/registry.ts. Offline needs no server adapter. Online/hybrid add server/tools/<id>/engine.ts and route.ts and register the adapter in server/tools/registry.ts with payload limits, rate scope, validation, cancellation and safe errors. Hybrid documents data transfers.
+4. Run registry, engine parity, access, cancellation, error, integration and browser tests; build both artifacts. Document the tool in docs/tools/<id>.md.
+5. Run the read-only CLI with explicit target and inspect pending/existing/orphaned/blockers. Never overwrite owner configuration or add per-tool SQL.
+6. Controlled release requires exact-commit CI, fresh plan, artifact provenance and authenticated owner approval. Functional acceptance and engine integration readiness do not authorize production registration.
