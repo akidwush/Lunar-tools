@@ -8,6 +8,7 @@ type Context={role:string;admin:boolean;authority?:string|null;user:User|null};
 import {environmentTransport} from './supabase-transport.ts';
 type Body=Record<string,unknown>;
 const publicErrors=new Set(["SESSION_REFRESH_REQUIRED","INVALID_SESSION","BODY_TOO_LARGE","INVALID_JSON","AUTH_USERS_INVALID","ORIGIN_REJECTED","INVALID_CREDENTIALS","INVALID_REGISTRATION","SIGNUP_SESSION_UNAVAILABLE","NO_SESSION","TOOL_NOT_FOUND","INVALID_ID","TOOL_MAINTENANCE","TOOL_ACCESS_DENIED","INVALID_SEARCH","INVALID_PAGE","AUTH_SEARCH_LIMIT","PROFILE_MISSING","INVALID_USER_CHANGE","ADMIN_AUTHORITY_LOCKED","INVALID_CATEGORY","INVALID_TOOL","TOOL_NOT_IMPLEMENTED","NOT_FOUND","ADMIN_REQUIRED","TOOL_MAINTENANCE","TOOL_ACCESS_DENIED","UPSTREAM_REJECTED","SUPABASE_NOT_CONFIGURED","SERVICE_UNAVAILABLE","RATE_LIMITED","ACCOUNT_SUSPENDED"]);
+export function publicErrorMessage(e:unknown):string{return e instanceof Error&&publicErrors.has(e.message)?e.message:'SERVICE_UNAVAILABLE';}
 const statusOf=(e:unknown)=>e instanceof Error&&'status' in e&&typeof e.status==='number'?e.status:undefined;
 import {createRateLimiter} from './rate-limit.ts';
 import {implementedTools,isImplementedTool} from './tools/manifest.ts';
@@ -172,5 +173,5 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  if(path==='/api/admin/audit'&&method==='GET')return send(200,await db('audit_log?order=id.desc&limit=100'));
  }
  throw err(404,'NOT_FOUND');
- }catch(e){return send(statusOf(e)||503,{error:statusOf(e)&&e instanceof Error&&publicErrors.has(e.message)?e.message:'SERVICE_UNAVAILABLE'});}
+ }catch(e){return send(statusOf(e)||503,{error:statusOf(e)?publicErrorMessage(e):'SERVICE_UNAVAILABLE'});}
 }
