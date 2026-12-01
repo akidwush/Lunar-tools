@@ -11,7 +11,7 @@ export type Mime = 'image/png'|'image/jpeg'|'image/webp';
 export type Noise = -1|0|1|2|3;
 export type Style = 'art'|'photo';
 export type ImageInput = Readonly<{bytes:Uint8Array;mime:Mime;width:number;height:number;fileName:string;scale:Scale;style:Style;noise:Noise}>;
-type Outcome = 'definitive'|'unknown'|'temporary'|'cancelled';
+type Outcome = 'definitive'|'unknown'|'temporary'|'cancelled'|'policy';
 export class PrimaryError extends Error {
  readonly code:string;
  readonly outcome:Outcome;
@@ -68,6 +68,7 @@ export function parseStatus(value:unknown,taskId:string):Status{
 // Caller must supply authorized, destination-restricted transport and decoded image validation.
 // No default fetch, no live credentials, no public route.
 export function createPrimaryAdapter(request:typeof fetch,validateImage:(input:ImageInput,signal:AbortSignal)=>Promise<void>){
+ const pending=new Map<string,Upload>();
  async function send(url:string,init:RequestInit,signal:AbortSignal,timeout:number):Promise<Response>{
   try{return await request(url,{...init,redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(timeout)])});}
   catch{throw new PrimaryError(signal.aborted?'BIGJPG_CANCELLED':'BIGJPG_UPSTREAM_UNAVAILABLE',signal.aborted?'cancelled':'unknown');}
@@ -107,11 +108,17 @@ export function createPrimaryAdapter(request:typeof fetch,validateImage:(input:I
   const data=record(await json(BASE+'/task',{method:'POST',headers:headers({'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'}),body:new URLSearchParams({conf:JSON.stringify(payload)}).toString(),cache:'no-store'},signal));
   const taskId=string(data.info).trim();
   if(string(data.status).toLowerCase()!=='ok'||!TASK_RE.test(taskId))throw new PrimaryError('BIGJPG_TASK_REJECTED','unknown');
+  if(pending.size<32)pending.set(taskId,up);
   return {state:'queued',taskId};
  }
  async function status(taskId:string,signal:AbortSignal):Promise<Status>{
   if(!TASK_RE.test(taskId))throw new PrimaryError('BIGJPG_TASK_ID_INVALID','definitive');
-  return parseStatus(await json(BASE+'/free?'+new URLSearchParams({fids:JSON.stringify([taskId])}),{method:'GET',headers:headers(),cache:'no-store'},signal),taskId);
+  const result=parseStatus(await json(BASE+'/free?'+new URLSearchParams({fids:JSON.stringify([taskId])}),{method:'GET',headers:headers(),cache:'no-store'},signal),taskId);
+  if(result.state!=='processing'){
+   const up=pending.get(taskId);pending.delete(taskId);
+   if(up)await cleanup(up);
+  }
+  return result;
  }
  return {create,status};
 }
