@@ -16,9 +16,9 @@ for(const [path,body] of source){
  }
  const testFile=/(?:\.test|\.spec)\.tsx?$/.test(path);
  if(!testFile&&path!=='scripts/security-check.ts'&&/\.(?:ts|tsx|js|mjs|cjs|yml|yaml|json)$/.test(path)){
-  const allowed=new Set(['scripts/catalog-sync.ts','server/tools/catalog-sync.ts','server/tools/supabase-catalog-store.ts']);
-  if(!allowed.has(path)&&/\b(?:createMockCatalogStore|createSupabaseCatalogStore|syncCatalogWithRegistry|syncValidatedCatalog|planCatalogRegistration|syncCatalog)\b/.test(body))findings.push(path+': registration caller outside release boundary');
-  if(!allowed.has(path)&&/(?:catalog-sync|supabase-catalog-store)(?:\.ts)?['"]/.test(body))findings.push(path+': registration module outside release boundary');
+  const allowed=new Set(['scripts/catalog-release.ts','scripts/catalog-sync.ts','server/tools/catalog-sync.ts','server/tools/supabase-catalog-store.ts']);
+  if(!allowed.has(path)&&/\b(?:createMockCatalogStore|createSupabaseCatalogStore|syncCatalogWithRegistry|syncValidatedCatalog|planCatalogRegistration|syncCatalog|runCli|validateRelease)\b/.test(body))findings.push(path+': registration caller outside release boundary');
+  if(!allowed.has(path)&&/(?:catalog-release|catalog-sync|supabase-catalog-store)(?:\.ts)?['"]/.test(body))findings.push(path+': registration module outside release boundary');
  }
  if(/createMockCatalogStore\s*\(/.test(body)&&!path.endsWith('.test.ts')&&path!=='server/tools/supabase-catalog-store.ts'&&path!=='scripts/security-check.ts')findings.push(path+': mock factory caller');
 }
