@@ -19,6 +19,7 @@
   },
   "include": [
     "server/**/*.ts",
-    "api/**/*.ts"
+    "api/**/*.ts",
+    "src/vite-env.d.ts"
   ]
 }
