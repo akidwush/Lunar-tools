@@ -11,8 +11,9 @@ export class JobStore {
  private readonly ttl:number;
  private readonly capacity:number;
  private readonly maxResultBytes:number;
- constructor(now:()=>number=Date.now,ttl=30*60_000,capacity=32,maxResultBytes=32_000_000){
-  this.now=now;this.ttl=ttl;this.capacity=capacity;this.maxResultBytes=maxResultBytes;
+ private readonly maxCacheBytes:number;
+ constructor(now:()=>number=Date.now,ttl=30*60_000,capacity=32,maxResultBytes=32_000_000,maxCacheBytes=64_000_000){
+  this.now=now;this.ttl=ttl;this.capacity=capacity;this.maxResultBytes=maxResultBytes;this.maxCacheBytes=maxCacheBytes;
  }
  private sweep(){
   for(const [id,job] of this.jobs)if(job.expires<=this.now()){
@@ -45,6 +46,9 @@ export class JobStore {
   if(job.state.state!=='running'||state.state==='running'||job.controller.signal.aborted)return false;
   if(state.state==='success'){
    if(!state.result.bytes.byteLength||state.result.bytes.byteLength>this.maxResultBytes)throw Error('UPSCALE_RESULT_LIMIT');
+   let cached=0;
+   for(const entry of this.jobs.values())if(entry.state.state==='success')cached+=entry.state.result.bytes.byteLength;
+   if(cached+state.result.bytes.byteLength>this.maxCacheBytes)throw Error('UPSCALE_CACHE_LIMIT');
    job.state={state:'success',result:{...state.result,bytes:state.result.bytes.slice()}};
   }else job.state=state;
   return true;
