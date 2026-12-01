@@ -5,7 +5,7 @@ type Category={id:string;active:boolean};
 type Tool={id:string;category_id:string;active:boolean;maintenance:boolean;access_policy:string};
 type Session={access_token:string;refresh_token:string;expires_in?:number;user?:User};
 type Context={role:string;admin:boolean;authority?:string|null;user:User|null};
-type Options={method?:string;body?:unknown;token?:string;db?:boolean};
+import {environmentTransport} from './supabase-transport.ts';
 type Body=Record<string,unknown>;
 const statusOf=(e:unknown)=>e instanceof Error&&'status' in e&&typeof e.status==='number'?e.status:undefined;
 import {createRateLimiter} from './rate-limit.ts';
@@ -28,14 +28,7 @@ const allowedOrigins=new Set([
  : [])
 ].filter((value):value is string=>typeof value==='string'));
 const err=(status:number,message:string)=>Object.assign(new Error(message),{status});
-async function upstream<T=unknown>(path:string,{method='GET',body,token,db=false}:Options={}):Promise<T>{
- if(!configured||!url||!pub||!secret||!origin)throw err(503,'SUPABASE_NOT_CONFIGURED');
- const key=(db?secret:pub)!;
- const response=await fetch(url.replace(/\/$/,'')+path,{method,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:db&&!key.startsWith('sb_secret_')?{Authorization:'Bearer '+key}:{}),...(db?{Prefer:'return=representation'}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
- if(!response.ok){const detail=await response.json().catch(()=>({}));throw err(detail.code==='40001'||detail.code==='23505'?409:response.status===400?400:response.status===429?429:response.status===401?401:response.status===403?403:502,'UPSTREAM_REJECTED');}
- return (response.status===204?null:await response.json()) as T;
-}
-const db=<T=unknown>(path:string,opts:Options={})=>upstream<T>('/rest/v1/'+path,{...opts,db:true});
+const {upstream,db}=environmentTransport(configured);
 const eq=(v:string)=>encodeURIComponent(v);
 const one=async <T>(path:string):Promise<T|null>=>(await db<T[]>(path))[0]||null;
 function token(req:IncomingMessage){return readCookie(req,'__Host-lunar');}
