@@ -10,7 +10,8 @@ RUN npx tsc -p tsconfig.server-build.json
 FROM node:22-alpine
 WORKDIR /app
 COPY package.json ./
-RUN npm install --omit=dev --no-audit --no-fund --ignore-scripts
+RUN node -e "const fs=require('node:fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));fs.writeFileSync('package.json',JSON.stringify({name:p.name,version:p.version,private:true,type:p.type,dependencies:{'@xmldom/xmldom':p.dependencies['@xmldom/xmldom']}}))" \
+ && npm install --omit=dev --no-audit --no-fund --ignore-scripts
 COPY --from=compile /app/build-server/ ./server/
 USER node
 EXPOSE 3000
