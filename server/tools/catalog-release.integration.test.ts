@@ -11,7 +11,7 @@ test('actual release plan binds registry and read-only adapter in preview and pr
  globalThis.fetch=async(input,init)=>{
   const url=new URL(String(input));calls.push({origin:url.origin,method:String(init?.method)});
   assert.ok(url.hostname.endsWith('.invalid'));
-  return Response.json(url.searchParams.has('id')?[]:url.pathname.endsWith('/categories')?[{id:'converter',active:true}]:[]);
+  return Response.json(url.searchParams.has('id')?[]:url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'tools',active:true}]:[]);
  };
  for(const stage of ['preview','production']){
   process.env.VERCEL_ENV=stage;
@@ -20,7 +20,7 @@ test('actual release plan binds registry and read-only adapter in preview and pr
   process.env.SUPABASE_SECRET_KEY='fixture-secret';
   const start=calls.length;
   const result=await planCatalogRegistration();
-  assert.equal(result.mode,'dry-run');assert.deepEqual(result.pending,['auto-trace']);assert.deepEqual(result.blockers,[]);
+  assert.equal(result.mode,'dry-run');assert.deepEqual(result.pending,['auto-trace','image-upscale']);assert.deepEqual(result.blockers,[]);
   const row:NewTool={id:'auto-trace',name:'Auto Trace',category_id:'converter',active:false,access_policy:'member',maintenance:false,maintenance_message:'',sort_order:0,version:1};
   await assert.rejects(createSupabaseCatalogStore().insert(row),{code:'PRODUCTION_WRITE_BLOCKED'});
   assert.ok(calls.length>start);assert.ok(calls.slice(start).every(c=>c.origin==='https://'+stage+'.invalid'&&c.method==='GET'));
