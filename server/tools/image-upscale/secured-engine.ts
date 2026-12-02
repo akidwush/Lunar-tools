@@ -1,3 +1,4 @@
+import {decodeImage} from './decoder.ts';
 import {createUpscaleEngine} from './engine.ts';
 import {createPrimaryAdapter,type ImageInput} from './providers/primary.ts';
 import {createFallbackAdapter} from './providers/fallback.ts';
@@ -13,12 +14,13 @@ function mimeOf(value:string|null):ImageInput['mime']{
  throw Error('UPSCALE_RESULT_MIME');
 }
 // Internal composition only; authorization must precede construction and execution.
-export function createSecuredUpscaleEngine(decode:ImageDecoder){
+export function createSecuredUpscaleEngine(decode:ImageDecoder=decodeImage){
  const request=createSecureTransport('provider',1_048_576);
  const download=createSecureTransport('result',MAX_RESULT_BYTES);
  async function validateInput(input:ImageInput,signal:AbortSignal){
   signal.throwIfAborted();
   if(!input.bytes.length||input.bytes.length>3_000_000||input.scale!==2&&input.scale!==4)throw Error('UPSCALE_INPUT_INVALID');
+  if(input.width*input.height*input.scale*input.scale>16_000_000)throw Error('UPSCALE_PIXEL_LIMIT');
   const size=await decode(input.bytes,input.mime,signal);
   signal.throwIfAborted();
   if(size.width!==input.width||size.height!==input.height)throw Error('UPSCALE_INPUT_DIMENSION');
