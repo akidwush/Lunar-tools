@@ -58,6 +58,6 @@ The trusted readiness helper queries GitHub Actions at its fixed API origin usin
 5. Run the read-only CLI with explicit target and inspect pending/existing/orphaned/blockers. Never overwrite owner configuration or add per-tool SQL.
 6. Controlled release requires exact-commit CI, fresh plan, artifact provenance and authenticated owner approval. Functional acceptance and engine integration readiness do not authorize production registration.
 
-## Owner-only Vercel preview catalog
+## Public Vercel preview catalog
 
-On VERCEL=1 and VERCEL_ENV=preview, an authenticated non-suspended super_admin can see missing manifest entries in existing active categories. This is a read-only response projection, not registration. Existing IDs (including inactive rows) are preserved. The tool detail GET can expose the projected entry; config and execute still require the actual database row and existing policy. Production, ordinary members and guests do not receive projected entries. No provider execution is authorized by preview visibility.
+Missing manifest entries in active existing categories are visible to all visitors only on Vercel Preview. Existing database rows remain authoritative. Preview-only detail access remains restricted to the authenticated non-suspended owner; config and execution require actual database rows and existing policy. No writes or provider authorization are granted by visibility.
