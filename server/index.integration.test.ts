@@ -47,7 +47,10 @@ before(async()=>{
   }
   if(url.pathname==='/rest/v1/profiles')return json(res,200,url.searchParams.get('id')?.startsWith('in.')?[profile,otherProfile]:[profile]);
   if(url.pathname==='/rest/v1/admin_users')return json(res,200,adminActive?[{user_id:id,active:true,authority:'super_admin'}]:[]);
-  if(url.pathname==='/rest/v1/tools')return json(res,200,[tool]);
+  if(url.pathname==='/rest/v1/tools'){
+   const filter=url.searchParams.get('id');
+   return json(res,200,!filter||filter==='eq.'+tool.id?[tool]:[]);
+  }
   if(url.pathname==='/rest/v1/rpc/save_tool')return json(res,200,{ok:true});
   if(url.pathname==='/rest/v1/rpc/manage_user')return json(res,200,{ok:true});
   if(url.pathname==='/rest/v1/categories')return json(res,200,[category]);
@@ -55,22 +58,31 @@ before(async()=>{
  });
  upstreamPort=await listen(upstream);
  port=await freePort();
- const origin='http://127.0.0.1:'+port;
- child=spawn(process.execPath,[process.env.LUNAR_TEST_ENTRY||'server/index.ts'],{cwd:process.cwd(),env:{...process.env,PORT:String(port),NODE_EXTRA_CA_CERTS:cert,SUPABASE_URL:'https://127.0.0.1:'+upstreamPort,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_SECRET_KEY:'sb_secret_test',APP_ORIGIN:origin,AUTO_TRACE_COLOR_PROVIDER_ENABLED:'false',TRUST_PROXY:'false'},stdio:['ignore','pipe','pipe']});
- let errors='';child.stderr?.on('data',(d:Buffer)=>{errors+=String(d)});
- let ready=false;
+ child=await startApi(port);
+});
+async function startApi(apiPort:number,preview=false){
+ if(!tlsDir)throw Error('TLS fixture unavailable');
+ const origin='http://127.0.0.1:'+apiPort;
+ const server=spawn(process.execPath,[process.env.LUNAR_TEST_ENTRY||'server/index.ts'],{cwd:process.cwd(),env:{...process.env,PORT:String(apiPort),NODE_EXTRA_CA_CERTS:join(tlsDir,'cert.pem'),SUPABASE_URL:'https://127.0.0.1:'+upstreamPort,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_SECRET_KEY:'sb_secret_test',APP_ORIGIN:origin,AUTO_TRACE_COLOR_PROVIDER_ENABLED:'false',HD4_VECTOR_INK_AUTHORIZED:'false',HD4_FALLBACK_AUTHORIZED:'false',HD4_TEMP_UPLOAD_AUTHORIZED:'false',TRUST_PROXY:'false',VERCEL:preview?'1':'',VERCEL_ENV:preview?'preview':''},stdio:['ignore','pipe','pipe']});
+ let errors='';
+ server.stderr?.on('data',(data:Buffer)=>{errors+=String(data)});
  for(let i=0;i<70;i++){
-  if(child.exitCode!==null)break;
-  try{const r=await fetch(origin+'/api/health');if(r.status===200){ready=true;break}}catch{}
+  if(server.exitCode!==null)break;
+  try{const response=await fetch(origin+'/api/health');if(response.status===200)return server;}catch{}
   await new Promise(resolve=>setTimeout(resolve,75));
  }
- if(!ready)throw Error('API failed to start: '+errors.slice(0,500));
-});
+ await stopApi(server);
+ throw Error('API failed to start: '+errors.slice(0,500));
+}
+async function stopApi(server:ChildProcess){
+ if(server.exitCode!==null||server.signalCode!==null)return;
+ await new Promise<void>(resolve=>{
+  server.once('exit',()=>resolve());
+  server.kill('SIGTERM');
+ });
+}
 after(async()=>{
- if(child&&child.exitCode===null){
-  child.kill('SIGTERM');
-  await Promise.race([new Promise<void>(resolve=>child!.once('exit',()=>resolve())),new Promise<void>(resolve=>setTimeout(resolve,1500))]);
- }
+ if(child)await stopApi(child);
  if(upstream)await new Promise<void>(resolve=>upstream!.close(()=>resolve()));
  if(tlsDir)rmSync(tlsDir,{recursive:true,force:true});
 });
@@ -121,7 +133,7 @@ test('registry rejects unknown tools and exposes implemented IDs to admin',async
   adminActive=true;
   const response=await call('/api/admin/catalog',{member:true});
   assert.equal(response.status,200);
-  assert.deepEqual((await response.json()).implementations,[{id:'auto-trace',name:'Auto Trace'},{id:'image-upscale',name:'Perbesar Gambar 4x'}]);
+  assert.deepEqual((await response.json()).implementations,[{id:'auto-trace',name:'Auto Trace'},{id:'image-upscale',name:'Perbesar Gambar 4x'},{id:'image-hd-enhancer-v4',name:'Lunar Image HD Enhancer V4'}]);
   const save=(id:string)=>fetch('http://127.0.0.1:'+port+'/api/admin/tools',{method:'POST',headers:{cookie:'__Host-lunar=session-member','content-type':'application/json',origin:'http://127.0.0.1:'+port},body:JSON.stringify({id,name:'Tool',category_id:'converter',access_policy:'guest',active:true,maintenance:false,maintenance_message:'',sort_order:10,version:0})});
   const denied=await save('missing-engine');
   assert.equal(denied.status,400);
@@ -164,4 +176,69 @@ test('existing user management accepts membership updates but rejects new admin 
   const update=await submit(null);
   assert.equal(update.status,200);
  }finally{adminActive=false;}
+});
+
+test('HD4 catalog visibility and server execution authorization remain separate',async()=>{
+ const beforeTool=tool,beforeCategory=category,beforeProfile=profile;
+ const path='/api/tools/image-hd-enhancer-v4/execute';
+ try{
+  tool={id:'image-hd-enhancer-v4',name:'Lunar Image HD Enhancer V4',category_id:'tools',access_policy:'member',active:true,maintenance:false};
+  category={id:'tools',name:'Tools',active:true};
+  const catalog=await call('/api/catalog');
+  assert.equal(catalog.status,200);
+  const publicResult=await catalog.json();
+  assert.equal(publicResult.tools[0].id,tool.id);
+  assert.equal(publicResult.tools[0].allowed,false);
+  assert.equal((await call(path,{post:true})).status,403);
+  const member=await call(path,{member:true,post:true});
+  assert.equal(member.status,400);
+  assert.equal((await member.json()).error,'HD4_UPLOAD_INVALID');
+  profile={...profile,vvip_until:'2099-01-01'};
+  assert.equal((await call(path,{member:true,post:true})).status,400);
+  profile={...profile,suspended:true};
+  assert.equal((await call(path,{member:true,post:true})).status,403);
+  profile={...profile,suspended:false};
+  tool={...tool,maintenance:true};
+  const maintenance=await call(path,{member:true,post:true});
+  assert.equal(maintenance.status,503);
+  assert.equal((await maintenance.json()).error,'TOOL_MAINTENANCE');
+  tool={...tool,maintenance:false,active:false};
+  assert.deepEqual((await (await call('/api/catalog')).json()).tools,[]);
+ }finally{tool=beforeTool;category=beforeCategory;profile=beforeProfile;}
+});
+
+
+test('preview cards explain owner access without enabling unregistered tool execution',async()=>{
+ const previewPort=await freePort();
+ const preview=await startApi(previewPort,true);
+ const savedCategory=category;
+ const savedAdmin=adminActive;
+ const previewOrigin='http://127.0.0.1:'+previewPort;
+ const path='/api/tools/image-hd-enhancer-v4';
+ const memberHeaders={cookie:'__Host-lunar=session-member'};
+ try{
+  category={id:'tools',name:'Tools',active:true};
+  adminActive=false;
+  const catalog=await (await fetch(previewOrigin+'/api/catalog')).json();
+  assert.ok(catalog.tools.some((row:{id:string;allowed:boolean})=>row.id==='image-hd-enhancer-v4'&&!row.allowed));
+  for(const headers of [{},memberHeaders]){
+   const response=await fetch(previewOrigin+path,{headers});
+   assert.equal(response.status,403);
+   assert.deepEqual(await response.json(),{error:'TOOL_PREVIEW_OWNER_REQUIRED'});
+  }
+  assert.equal((await call(path)).status,404);
+  adminActive=true;
+  const owner=await fetch(previewOrigin+path,{headers:memberHeaders});
+  assert.equal(owner.status,200);
+  assert.equal((await owner.json()).tool.preview_only,true);
+  assert.equal((await fetch(previewOrigin+path+'/config',{headers:memberHeaders})).status,404);
+  const execute=await fetch(previewOrigin+path+'/execute',{method:'POST',headers:{...memberHeaders,origin:previewOrigin,'content-type':'application/json'},body:'{}'});
+  assert.equal(execute.status,404);
+  category={...category,active:false};
+  assert.equal((await fetch(previewOrigin+path)).status,404);
+ }finally{
+  category=savedCategory;
+  adminActive=savedAdmin;
+  await stopApi(preview);
+ }
 });

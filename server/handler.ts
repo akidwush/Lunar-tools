@@ -7,7 +7,7 @@ type Session={access_token:string;refresh_token:string;expires_in?:number;user?:
 type Context={role:string;admin:boolean;authority?:string|null;user:User|null};
 import {environmentTransport} from './supabase-transport.ts';
 type Body=Record<string,unknown>;
-const publicErrors=new Set(["SESSION_REFRESH_REQUIRED","INVALID_SESSION","BODY_TOO_LARGE","INVALID_JSON","AUTH_USERS_INVALID","ORIGIN_REJECTED","INVALID_CREDENTIALS","INVALID_REGISTRATION","SIGNUP_SESSION_UNAVAILABLE","NO_SESSION","TOOL_NOT_FOUND","INVALID_ID","TOOL_MAINTENANCE","TOOL_ACCESS_DENIED","INVALID_SEARCH","INVALID_PAGE","AUTH_SEARCH_LIMIT","PROFILE_MISSING","INVALID_USER_CHANGE","ADMIN_AUTHORITY_LOCKED","INVALID_CATEGORY","INVALID_TOOL","TOOL_NOT_IMPLEMENTED","NOT_FOUND","ADMIN_REQUIRED","TOOL_MAINTENANCE","TOOL_ACCESS_DENIED","UPSTREAM_REJECTED","SUPABASE_NOT_CONFIGURED","SERVICE_UNAVAILABLE","RATE_LIMITED","ACCOUNT_SUSPENDED"]);
+const publicErrors=new Set(["SESSION_REFRESH_REQUIRED","INVALID_SESSION","BODY_TOO_LARGE","INVALID_JSON","AUTH_USERS_INVALID","ORIGIN_REJECTED","INVALID_CREDENTIALS","INVALID_REGISTRATION","SIGNUP_SESSION_UNAVAILABLE","NO_SESSION","TOOL_NOT_FOUND","TOOL_PREVIEW_OWNER_REQUIRED","INVALID_ID","TOOL_MAINTENANCE","TOOL_ACCESS_DENIED","INVALID_SEARCH","INVALID_PAGE","AUTH_SEARCH_LIMIT","PROFILE_MISSING","INVALID_USER_CHANGE","ADMIN_AUTHORITY_LOCKED","INVALID_CATEGORY","INVALID_TOOL","TOOL_NOT_IMPLEMENTED","NOT_FOUND","ADMIN_REQUIRED","TOOL_MAINTENANCE","TOOL_ACCESS_DENIED","UPSTREAM_REJECTED","SUPABASE_NOT_CONFIGURED","SERVICE_UNAVAILABLE","RATE_LIMITED","ACCOUNT_SUSPENDED"]);
 export function publicErrorMessage(e:unknown):string{return e instanceof Error&&publicErrors.has(e.message)?e.message:'SERVICE_UNAVAILABLE';}
 const statusOf=(e:unknown)=>e instanceof Error&&'status' in e&&typeof e.status==='number'?e.status:undefined;
 import {createRateLimiter} from './rate-limit.ts';
@@ -110,10 +110,40 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
   const closed=()=>{if(!res.writableEnded)disconnect()};
   req.once('aborted',disconnect);res.once('close',closed);
   if(req.aborted||res.destroyed)disconnect();
-  try{const result=await implementation.execute(body,{signal:controller.signal,ownerId:ctx.user?.id});return send(result.status,result.body);}
+  try{
+   const result=await implementation.execute(body,{signal:controller.signal,ownerId:ctx.user?.id});
+   if(res.destroyed||controller.signal.aborted)return;
+   const image=result.image;
+   if(!image)return send(result.status,result.body);
+   res.writeHead(result.status,{'Content-Type':image.original?'application/octet-stream':image.mime,
+    'Content-Length':image.bytes.length+(image.original?.length??0),
+    'Content-Disposition':(image.original?'attachment':'inline')+'; filename="'+image.filename+'"','Cache-Control':'no-store',
+    'X-Content-Type-Options':'nosniff','X-Lunar-Image-Metadata':image.metadata});
+   if(image.original){res.write(image.bytes);res.end(image.original);}
+   else res.end(image.bytes);
+   return;
+  }
   finally{req.removeListener('aborted',disconnect);res.removeListener('close',closed);}
  }
- if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');const tool=await one<Tool>('tools?id=eq.'+eq(id));if(!tool&&previewOwnerEnabled(process.env,ctx)){const categories=await db<Category[]>('categories?active=eq.true');const entry=previewEntries(await db<Tool[]>('tools?select=id'),categories).find(t=>t.id===id);if(entry)return send(200,{allowed:true,tool:entry});}if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one<Category>('categories?id=eq.'+eq(tool.category_id));if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');return send(200,{allowed:true,tool});}
+ if(path.startsWith('/api/tools/')&&method==='GET'){
+  const id=path.slice(11);
+  if(!idOk(id))throw err(400,'INVALID_ID');
+  if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');
+  const tool=await one<Tool>('tools?id=eq.'+eq(id));
+  if(!tool&&previewEnabled(process.env)){
+   const categories=await db<Category[]>('categories?active=eq.true');
+   const entry=previewEntries(await db<Tool[]>('tools?select=id'),categories).find(t=>t.id===id);
+   if(entry){
+    if(!previewOwnerEnabled(process.env,ctx))throw err(403,'TOOL_PREVIEW_OWNER_REQUIRED');
+    return send(200,{allowed:true,tool:entry});
+   }
+  }
+  if(!tool)throw err(404,'TOOL_NOT_FOUND');
+  const category=await one<Category>('categories?id=eq.'+eq(tool.category_id));
+  if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');
+  if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');
+  return send(200,{allowed:true,tool});
+ }
  if(path.startsWith('/api/admin/')){
  requireAdmin(ctx);
  if(path==='/api/admin/users'&&method==='GET'){

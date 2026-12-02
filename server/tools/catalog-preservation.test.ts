@@ -23,24 +23,24 @@ function fixture(initial:Record<string,unknown>[]=[]){
    if(rows.some(r=>r.id===target.id))return Response.json({code:'23505'},{status:409});
    const inserted={...target,updated_at:'2026-01-02T00:00:00Z'};rows.push(inserted);return Response.json([inserted]);
   }
-  const source=url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'tools',active:true}]:rows;
+  const source=url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'tools',active:true}]:[...rows].sort((left,right)=>String(left.id).localeCompare(String(right.id)));
   const filter=url.searchParams.get('id');
   return Response.json(source.filter(r=>!filter||(filter.startsWith('gt.')?String(r.id)>filter.slice(3):r.id===filter.slice(3))));
  });
  return {rows,calls,store};
 }
 test('existing admin configuration remains byte-for-byte unchanged across three syncs',async()=>{
- const f=fixture([existing,{...expectedRows[1]}]);const before=JSON.stringify(f.rows);
- for(let i=0;i<3;i++){const result=await syncCatalog(f.store,true);assert.deepEqual(result.existing,ids);assert.deepEqual(result.blockers,[]);assert.deepEqual(result.inserted,[]);}
+ const f=fixture([existing,...expectedRows.slice(1)]);const before=JSON.stringify(f.rows);
+ for(let i=0;i<3;i++){const result=await syncCatalog(f.store,true);assert.deepEqual(result.existing,[...ids].sort());assert.deepEqual(result.blockers,[]);assert.deepEqual(result.inserted,[]);}
  assert.equal(JSON.stringify(f.rows),before);assert.equal(f.calls.length,12);assert.ok(f.calls.every(c=>c.method==='GET'));
 });
 test('three syncs register exactly once with manifest defaults and no manual timestamp',async()=>{
  const f=fixture();const dry=await syncCatalog(f.store);assert.deepEqual(dry.pending,ids);assert.ok(f.calls.every(c=>c.method==='GET'));
  const first=await syncCatalog(f.store,true);assert.deepEqual(first.inserted,ids);assert.deepEqual(first.blockers,[]);
  const before=structuredClone(f.rows);
- for(let i=0;i<2;i++){const result=await syncCatalog(f.store,true);assert.deepEqual(result.inserted,[]);assert.deepEqual(result.existing,ids);assert.deepEqual(result.blockers,[]);}
- assert.deepEqual(f.rows,before);assert.equal(f.rows.length,2);
- const writes=f.calls.filter(c=>c.method!=='GET');assert.equal(writes.length,2);assert.deepEqual(writes,expectedRows.map(body=>({method:'POST',path:'/rest/v1/tools',prefer:'return=representation',body})));
+ for(let i=0;i<2;i++){const result=await syncCatalog(f.store,true);assert.deepEqual(result.inserted,[]);assert.deepEqual(result.existing,[...ids].sort());assert.deepEqual(result.blockers,[]);}
+ assert.deepEqual(f.rows,before);assert.equal(f.rows.length,ids.length);
+ const writes=f.calls.filter(c=>c.method!=='GET');assert.equal(writes.length,ids.length);assert.deepEqual(writes,expectedRows.map(body=>({method:'POST',path:'/rest/v1/tools',prefer:'return=representation',body})));
 });
 test('duplicate reconciliation confirms existing row without changing any admin field',async()=>{
  const f=fixture([existing]);const before=structuredClone(f.rows);

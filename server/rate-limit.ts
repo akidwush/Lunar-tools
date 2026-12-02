@@ -5,7 +5,7 @@ type ClientRequest={socket?:{remoteAddress?:string};headers?:Record<string,strin
  * In a standalone API deployment, TRUST_PROXY must remain disabled.
  */
 import {isIP} from 'node:net';
-const DEFAULT_LIMITS=Object.freeze({auth:20,trace:6,'image-upscale':6});
+const DEFAULT_LIMITS=Object.freeze({auth:20,trace:6,'image-upscale':6,'image-hd-enhancer-v4':6});
 export function clientAddress(req:ClientRequest,{trustProxy=false}={}){
  const peer=String(req.socket?.remoteAddress||'unknown');
  if(!trustProxy)return peer;

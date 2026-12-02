@@ -20,10 +20,11 @@ test('actual release plan binds registry and read-only adapter in preview and pr
   process.env.SUPABASE_SECRET_KEY='fixture-secret';
   const start=calls.length;
   const result=await planCatalogRegistration();
-  assert.equal(result.mode,'dry-run');assert.deepEqual(result.pending,['auto-trace','image-upscale']);assert.deepEqual(result.blockers,[]);
+  assert.equal(result.mode,'dry-run');assert.deepEqual(result.pending,['auto-trace','image-upscale','image-hd-enhancer-v4']);assert.deepEqual(result.blockers,[]);
   assert.deepEqual(result.registrations.map(({id,category_id,active,access_policy})=>({id,category_id,active,access_policy})),[
    {id:'auto-trace',category_id:'converter',active:false,access_policy:'member'},
-   {id:'image-upscale',category_id:'tools',active:false,access_policy:'member'}
+   {id:'image-upscale',category_id:'tools',active:false,access_policy:'member'},
+   {id:'image-hd-enhancer-v4',category_id:'tools',active:false,access_policy:'member'}
   ]);
   const row:NewTool={id:'auto-trace',name:'Auto Trace',category_id:'converter',active:false,access_policy:'member',maintenance:false,maintenance_message:'',sort_order:0,version:1};
   await assert.rejects(createSupabaseCatalogStore().insert(row),{code:'PRODUCTION_WRITE_BLOCKED'});
