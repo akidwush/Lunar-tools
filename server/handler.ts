@@ -84,7 +84,8 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  const session=await upstream<Session>('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:refresh}});
  res.setHeader('Set-Cookie',sessionCookies(session));return send(200,{ok:true});
  }
- const ctx=await identity(req);
+ // Public catalog remains visible even when a session is expired or invalid.
+ const ctx=path==='/api/catalog'&&method==='GET'?await identity(req).catch(()=>({role:'guest',admin:false,user:null})):await identity(req);
  if(path==='/api/session'&&method==='GET')return send(200,ctx);
  if(path==='/api/catalog'&&method==='GET'){
  const [categories,tools]=await Promise.all([db<Category[]>('categories?active=eq.true&order=sort_order.asc,id.asc'),db<Tool[]>('tools?active=eq.true&order=sort_order.asc,id.asc')]);
