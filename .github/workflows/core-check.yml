@@ -19,6 +19,7 @@ jobs:
       - run: node --experimental-strip-types --test server/tools/*.test.ts
       - run: node --experimental-strip-types --test server/tools/auto-trace/*.test.ts
       - run: node --experimental-strip-types --test server/tools/image-upscale/*.test.ts server/tools/image-upscale/providers/*.test.ts
+      - run: node --experimental-strip-types --test server/tools/image-hd-enhancer-v4/*.test.ts
       - run: node --experimental-strip-types --test src/tools/svg-viewport.test.ts
       - run: docker compose config --quiet
       - run: npx tsc -p tsconfig.tools-server.json

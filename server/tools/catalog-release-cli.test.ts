@@ -74,7 +74,7 @@ test('production apply requires signed current plan and exact-commit CI, then in
  const releaseDeps={...deps,plan:planCatalogRegistration};
  const args=['--target','production','--apply',approvalPath,'--ci-run','1','--ci-run','2'];
  const existing={id:'auto-trace',category_id:'converter',active:true,access_policy:'vvip'};
- const stored:Record<string,unknown>[]=[existing];
+ const stored:Record<string,unknown>[]=[existing,{id:'image-upscale',category_id:'tools',active:true}];
  const writes:unknown[]=[];
  let ciSuccess=false;
  let changeDuringCi=false;
@@ -83,7 +83,7 @@ test('production apply requires signed current plan and exact-commit CI, then in
   const url=new URL(String(input));
   if(url.hostname==='api.github.com'){
    const id=Number(url.pathname.split('/').at(-1));
-   if(id===2&&changeDuringCi)stored.push({id:'image-upscale',category_id:'tools'});
+   if(id===2&&changeDuringCi)stored.push({id:'image-hd-enhancer-v4',category_id:'tools'});
    return Response.json({id,repository:{full_name:'akidwush/Lunar-tools'},head_sha:deps.commit(),status:'completed',conclusion:ciSuccess?'success':'failure',path:id===1?'.github/workflows/core-check.yml':'.github/workflows/browser-check.yml'});
   }
   assert.equal(url.origin,releaseEnv.SUPABASE_URL);
@@ -96,7 +96,7 @@ test('production apply requires signed current plan and exact-commit CI, then in
    return Response.json([row]);
   }
   assert.equal(init?.method,'GET');
-  return Response.json(url.searchParams.has('id')?[]:url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'tools',active:true}]:stored);
+  return Response.json(url.searchParams.has('id')?[]:url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'tools',active:true}]:[...stored].sort((left,right)=>String(left.id).localeCompare(String(right.id))));
  };
  try{
   const candidate=makeReleasePlan({commit:deps.commit(),target:'production',artifact:deps.artifact(),originHash:targetIdentity('production',releaseEnv)},await planCatalogRegistration(releaseEnv));
@@ -119,7 +119,7 @@ test('production apply requires signed current plan and exact-commit CI, then in
   changeDuringCi=false;
   assert.deepEqual(writes,[]);
   await run('');
-  assert.deepEqual(writes,[{id:'image-upscale',name:'Perbesar Gambar 4x',category_id:'tools',active:false,access_policy:'member',maintenance:false,maintenance_message:'',sort_order:0,version:1}]);
+  assert.deepEqual(writes,[{id:'image-hd-enhancer-v4',name:'Lunar Image HD Enhancer V4',category_id:'tools',active:false,access_policy:'member',maintenance:false,maintenance_message:'',sort_order:0,version:1}]);
   assert.deepEqual(stored[0],existing);
   await run('OWNER_APPROVAL_REQUIRED');
   assert.equal(writes.length,1);

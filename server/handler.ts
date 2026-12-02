@@ -110,7 +110,19 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
   const closed=()=>{if(!res.writableEnded)disconnect()};
   req.once('aborted',disconnect);res.once('close',closed);
   if(req.aborted||res.destroyed)disconnect();
-  try{const result=await implementation.execute(body,{signal:controller.signal,ownerId:ctx.user?.id});return send(result.status,result.body);}
+  try{
+   const result=await implementation.execute(body,{signal:controller.signal,ownerId:ctx.user?.id});
+   if(res.destroyed||controller.signal.aborted)return;
+   const image=result.image;
+   if(!image)return send(result.status,result.body);
+   res.writeHead(result.status,{'Content-Type':image.original?'application/octet-stream':image.mime,
+    'Content-Length':image.bytes.length+(image.original?.length??0),
+    'Content-Disposition':(image.original?'attachment':'inline')+'; filename="'+image.filename+'"','Cache-Control':'no-store',
+    'X-Content-Type-Options':'nosniff','X-Lunar-Image-Metadata':image.metadata});
+   if(image.original){res.write(image.bytes);res.end(image.original);}
+   else res.end(image.bytes);
+   return;
+  }
   finally{req.removeListener('aborted',disconnect);res.removeListener('close',closed);}
  }
  if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');const tool=await one<Tool>('tools?id=eq.'+eq(id));if(!tool&&previewOwnerEnabled(process.env,ctx)){const categories=await db<Category[]>('categories?active=eq.true');const entry=previewEntries(await db<Tool[]>('tools?select=id'),categories).find(t=>t.id===id);if(entry)return send(200,{allowed:true,tool:entry});}if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one<Category>('categories?id=eq.'+eq(tool.category_id));if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');return send(200,{allowed:true,tool});}
