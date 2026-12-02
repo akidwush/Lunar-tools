@@ -1,15 +1,30 @@
-.upscale-page{--up-bg:#171020;--up-panel:#24182f;--up-line:#51405f;--up-text:#f5eefb;--up-accent:#a98be9;color:var(--up-text);max-width:960px;margin:auto;padding:16px;display:grid;gap:16px;min-width:0}
-.upscale-page h1{font-size:clamp(1.5rem,4vw,2rem);font-weight:650}
-.upscale-preview{position:relative;display:grid;place-items:center;overflow:hidden;min-height:240px;aspect-ratio:4/3;background:var(--up-bg);border:1px solid var(--up-line);border-radius:20px}
-.upscale-preview img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
-.upscale-upload{display:grid;gap:12px;padding:20px;max-width:100%}
-.upscale-upload input{max-width:100%}
-.upscale-settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.upscale-settings label,.upscale-page>label{display:grid;gap:6px}
-.upscale-page select,.upscale-page button,.upscale-actions a{min-height:44px;border:1px solid var(--up-line);border-radius:10px;background:var(--up-panel);color:var(--up-text);padding:10px 14px}
-.upscale-page button:first-child{background:var(--up-accent);color:var(--up-bg);font-weight:650}
-.upscale-page button:disabled{opacity:.5}
+.upscale-page{--up-bg:#100c17;--up-panel:#21192c;--up-line:#51405f;--up-text:#f5eefb;--up-accent:#b99af4;--up-muted:#b7a9c7;color:var(--up-text);max-width:1040px;margin:auto;padding:12px;display:grid;gap:18px;min-width:0;font-family:inherit}
+.upscale-workspace{border:1px solid var(--up-line);border-radius:16px;overflow:hidden;background:var(--up-bg);min-width:0}
+.upscale-toolbar{display:flex;align-items:center;gap:4px;padding:4px 8px;background:var(--up-panel);border-bottom:1px solid var(--up-line)}
+.upscale-page button,.upscale-actions a{min-height:44px;border:1px solid var(--up-line);border-radius:9px;background:var(--up-panel);color:var(--up-text);padding:10px 14px;font:inherit}
+.upscale-toolbar button{display:grid;place-items:center;min-width:44px;padding:0;border-color:transparent;background:transparent}
+.upscale-zoom{display:flex;align-items:center;margin-left:auto;font-variant-numeric:tabular-nums}
+.upscale-zoom output{min-width:44px;text-align:center;font-size:12px}
+.upscale-preview{position:relative;display:grid;place-items:center;overflow:hidden;height:clamp(260px,48vh,580px);background:var(--up-bg);touch-action:none;isolation:isolate}
+.upscale-image-layer{position:absolute;inset:0;transform-origin:center;cursor:grab}
+.upscale-image-layer:active{cursor:grabbing}
+.upscale-image-layer img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0;pointer-events:none;user-select:none}
+.upscale-page .upscale-upload{display:grid;justify-items:center;gap:10px;padding:24px;border:1px dashed var(--up-line);background:transparent;min-width:150px}
+.upscale-upload small,.upscale-meta,.upscale-ticks,.upscale-compare span{color:var(--up-muted);font-size:12px}
+.upscale-meta{padding:10px 14px;border-top:1px solid var(--up-line);font-variant-numeric:tabular-nums}
+.upscale-compare{display:flex;align-items:center;gap:12px;padding:0 14px}
+.upscale-settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.upscale-field{display:grid;gap:2px;min-width:0}
+.upscale-field>span:first-child{display:flex;justify-content:space-between;align-items:center}
+.upscale-field output{color:var(--up-accent);font-variant-numeric:tabular-nums}
+.upscale-ticks{display:flex;justify-content:space-between}
+.upscale-settings fieldset{border:0;padding:0;margin:0;min-width:0}
+.upscale-settings legend{margin-bottom:8px}
+.upscale-segment{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.upscale-segment button[aria-pressed=true]{border-color:var(--up-accent);color:var(--up-accent)}
+.upscale-page .upscale-primary{background:var(--up-accent);color:var(--up-bg);font-weight:650;flex:1}
+.upscale-page button:disabled{opacity:.45;cursor:not-allowed}
 .upscale-actions{display:flex;flex-wrap:wrap;gap:8px}
-.upscale-page :focus-visible{outline:2px solid var(--up-accent);outline-offset:3px}
-.upscale-page input[type=range]{width:100%;min-height:44px;accent-color:var(--up-accent)}
-@media(max-width:480px){.upscale-settings{grid-template-columns:1fr}.upscale-page{padding:12px}.upscale-preview{min-height:200px}}
+.upscale-page :focus-visible{outline:2px solid var(--up-accent);outline-offset:2px}
+.upscale-page input[type=range]{width:100%;min-width:0;min-height:44px;accent-color:var(--up-accent);margin:0}
+@media(max-width:640px){.upscale-settings{grid-template-columns:1fr;gap:16px}.upscale-page{padding:4px;gap:14px}.upscale-toolbar{padding:2px;gap:0}}
