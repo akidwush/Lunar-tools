@@ -13,7 +13,9 @@ const statusOf=(e:unknown)=>e instanceof Error&&'status' in e&&typeof e.status==
 import {createRateLimiter} from './rate-limit.ts';
 import {implementedTools,isImplementedTool} from './tools/manifest.ts';
 import {toolRegistry} from './tools/registry.ts';
+import {previewEnabled,previewOwnerEnabled,previewEntries} from './preview-catalog.ts';
 import {validCategory,validTool} from './catalog.ts';
+import {publicCatalog} from './public-catalog.ts';
 import {validEmail,validPassword,readCookie,sessionCookies,clearCookies,validateChange} from './auth-core.ts';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {effectiveRole,canUse} from './policy.ts';
@@ -83,11 +85,13 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  const session=await upstream<Session>('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:refresh}});
  res.setHeader('Set-Cookie',sessionCookies(session));return send(200,{ok:true});
  }
- const ctx=await identity(req);
+ // Public catalog remains visible even when a session is expired or invalid.
+ const ctx=path==='/api/catalog'&&method==='GET'?await identity(req).catch(()=>({role:'guest',admin:false,user:null})):await identity(req);
  if(path==='/api/session'&&method==='GET')return send(200,ctx);
  if(path==='/api/catalog'&&method==='GET'){
  const [categories,tools]=await Promise.all([db<Category[]>('categories?active=eq.true&order=sort_order.asc,id.asc'),db<Tool[]>('tools?active=eq.true&order=sort_order.asc,id.asc')]);
- return send(200,{role:ctx.role,categories,tools:tools.filter(t=>isImplementedTool(t.id)&&categories.some(c=>c.id===t.category_id)).map(t=>({...t,allowed:canUse(ctx.role,t,categories.find(c=>c.id===t.category_id))}))});
+ const preview=previewEnabled(process.env)?previewEntries(await db<Tool[]>('tools?select=id'),categories):[];
+ return send(200,publicCatalog(ctx.role,categories,[...tools,...preview]));
  }
  const operation=path.match(/^\/api\/tools\/([a-z][a-z0-9_-]{0,63})\/(config|execute)$/);
  if(operation&&((operation[2]==='config'&&method==='GET')||(operation[2]==='execute'&&method==='POST'))){
@@ -106,10 +110,10 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
   const closed=()=>{if(!res.writableEnded)disconnect()};
   req.once('aborted',disconnect);res.once('close',closed);
   if(req.aborted||res.destroyed)disconnect();
-  try{const result=await implementation.execute(body,{signal:controller.signal});return send(result.status,result.body);}
+  try{const result=await implementation.execute(body,{signal:controller.signal,ownerId:ctx.user?.id});return send(result.status,result.body);}
   finally{req.removeListener('aborted',disconnect);res.removeListener('close',closed);}
  }
- if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');const tool=await one<Tool>('tools?id=eq.'+eq(id));if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one<Category>('categories?id=eq.'+eq(tool.category_id));if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');return send(200,{allowed:true,tool});}
+ if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');const tool=await one<Tool>('tools?id=eq.'+eq(id));if(!tool&&previewOwnerEnabled(process.env,ctx)){const categories=await db<Category[]>('categories?active=eq.true');const entry=previewEntries(await db<Tool[]>('tools?select=id'),categories).find(t=>t.id===id);if(entry)return send(200,{allowed:true,tool:entry});}if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one<Category>('categories?id=eq.'+eq(tool.category_id));if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');return send(200,{allowed:true,tool});}
  if(path.startsWith('/api/admin/')){
  requireAdmin(ctx);
  if(path==='/api/admin/users'&&method==='GET'){

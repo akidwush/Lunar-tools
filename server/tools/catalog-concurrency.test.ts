@@ -14,23 +14,23 @@ for(const count of [2,10,50])test('concurrent registration: '+count+' independen
   if(method==='POST'){
    posts++;if(++arrivals===count)release();await barrier;
    const row:Record<string,unknown>=JSON.parse(String(init?.body));
-   assert.equal(row.id,'auto-trace');
-   if(rows.has('auto-trace')){conflicts++;return Response.json({code:'23505'},{status:409});}
-   rows.set('auto-trace',row);return Response.json([row]);
+   assert.ok(row.id==='auto-trace'||row.id==='image-upscale');
+   if(rows.has(String(row.id))){conflicts++;return Response.json({code:'23505'},{status:409});}
+   rows.set(String(row.id),row);return Response.json([row]);
   }
   const filter=url.searchParams.get('id');
-  const data=url.pathname.endsWith('/categories')?[{id:'converter',active:true}]:[...rows.values()];
+  const data=url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'tools',active:true}]:[...rows.values()];
   return Response.json(data.filter(r=>!filter||(filter.startsWith('gt.')?String(r.id)>filter.slice(3):r.id===filter.slice(3))));
  };
  const stores=Array.from({length:count},()=>createMockCatalogStore(request));
  const results=await Promise.all(stores.map(s=>syncCatalog(s,true)));
- assert.equal(rows.size,1);assert.equal(posts,count);assert.equal(conflicts,count-1);
- assert.equal(results.flatMap(r=>r.inserted).length,1);
- assert.equal(results.flatMap(r=>r.concurrent).length,count-1);
+ assert.equal(rows.size,2);assert.equal(posts,count*2);assert.equal(conflicts,(count-1)*2);
+ assert.equal(results.flatMap(r=>r.inserted).length,2);
+ assert.equal(results.flatMap(r=>r.concurrent).length,(count-1)*2);
  assert.ok(results.every(r=>!r.blockers.length));
  const row=rows.get('auto-trace');assert.ok(row);
  Object.assign(row,{name:'Custom',access_policy:'vvip',active:true,maintenance:true,maintenance_message:'Custom',sort_order:42,version:7,updated_at:'2026-01-01T00:00:00Z'});
  const before=structuredClone(row);
  await Promise.all(stores.map(s=>syncCatalog(s,true)));
- assert.deepEqual(rows.get('auto-trace'),before);assert.equal(posts,count);
+ assert.deepEqual(rows.get('auto-trace'),before);assert.equal(posts,count*2);
 });

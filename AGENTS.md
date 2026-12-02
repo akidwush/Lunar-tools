@@ -18,3 +18,7 @@ Applies to every revision, tool, feature, UI, engine, backend, database and depl
 8. Never fabricate audits, tests or screenshots, assume ambiguous requirements, add unnecessary complexity, or merge without explicit user approval. Existing restrictions on deployment and live migrations remain mandatory.
 
 Required sequence: understand → clarify ambiguity → read documentation → audit → implement → test → capture actual screenshots where applicable → Markdown report.
+
+## Public catalog visibility — mandatory
+
+All active implemented tools in active categories must be visible to guests, Members and VIP users. Membership controls opening and execution, never catalog visibility. Do not filter tool cards by allowed, role or access_policy. Keep server-side execution authorization and owner-controlled activation intact. Regression tests must verify identical visible tool IDs across membership states.

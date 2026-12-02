@@ -57,3 +57,7 @@ The trusted readiness helper queries GitHub Actions at its fixed API origin usin
 4. Run registry, engine parity, access, cancellation, error, integration and browser tests; build both artifacts. Document the tool in docs/tools/<id>.md.
 5. Run the read-only CLI with explicit target and inspect pending/existing/orphaned/blockers. Never overwrite owner configuration or add per-tool SQL.
 6. Controlled release requires exact-commit CI, fresh plan, artifact provenance and authenticated owner approval. Functional acceptance and engine integration readiness do not authorize production registration.
+
+## Public Vercel preview catalog
+
+Missing manifest entries in active existing categories are visible to all visitors only on Vercel Preview. Existing database rows remain authoritative. Preview-only detail access remains restricted to the authenticated non-suspended owner; config and execution require actual database rows and existing policy. No writes or provider authorization are granted by visibility.
