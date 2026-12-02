@@ -148,7 +148,7 @@ export default function ToolPage(){
     setConsent(allow);
     if(allow&&prepared&&!config.vector&&!busy)runUpload(prepared,true);
    }}/>
-   Izinkan hosting sementara pihak ketiga (1 jam) untuk fallback
+   Izinkan pihak ketiga menyimpan gambar di tautan publik selama 1 jam untuk fallback
   </label>}
   {(prepared||result)&&<dl className="hd4-meta">
    {prepared&&<>
