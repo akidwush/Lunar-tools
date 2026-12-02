@@ -2,7 +2,7 @@ import {runAutoTrace,MAX_UPLOAD_JSON_BYTES} from './auto-trace/route.ts';
 import {isColorProviderEnabled} from './auto-trace/engine.ts';
 import type {ServerToolId,ToolId} from './manifest.ts';
 export interface ServerImplementation {
- execute(body:Record<string,unknown>,context:{signal:AbortSignal}):Promise<{status:number;body:unknown}>;
+ execute(body:Record<string,unknown>,context:{signal:AbortSignal;ownerId?:string}):Promise<{status:number;body:unknown}>;
  maxBodyBytes:number;rateScope:string;config:()=>unknown;
 }
 export const toolRegistry:Partial<Record<ToolId,ServerImplementation>> & Record<ServerToolId,ServerImplementation> = {
