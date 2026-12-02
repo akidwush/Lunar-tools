@@ -1,0 +1,174 @@
+name: Catalog release
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Supabase target
+        type: choice
+        options: [preview, production]
+        required: true
+      apply:
+        description: Request protected apply after the plan
+        type: boolean
+        default: false
+      core_run:
+        description: Core checks run ID (required for apply)
+        type: string
+      browser_run:
+        description: Auto Trace browser checks run ID (required for apply)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-release-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  protection:
+    name: Verify release environment protection
+    if: github.repository == 'akidwush/Lunar-tools' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.CATALOG_ENV_READ_TOKEN }}
+      REPOSITORY: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      TARGET: ${{ inputs.target }}
+      APPLY: ${{ inputs.apply }}
+      CORE_RUN: ${{ inputs.core_run }}
+      BROWSER_RUN: ${{ inputs.browser_run }}
+    steps:
+      - name: Require main-only environments and owner review for apply
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$TARGET" in preview|production) ;; *) exit 1 ;; esac
+          check_environment() {
+            local endpoint="repos/$REPOSITORY/environments/$1"
+            gh api "$endpoint" > "$RUNNER_TEMP/catalog-environment.json"
+            jq -e '.deployment_branch_policy.custom_branch_policies == true and .deployment_branch_policy.protected_branches == false' \
+              "$RUNNER_TEMP/catalog-environment.json" > /dev/null
+            gh api --paginate --slurp "$endpoint/deployment-branch-policies?per_page=100" |
+              jq -e '[.[].branch_policies[] | {name, type}] == [{"name":"main","type":"branch"}]' > /dev/null
+          }
+          check_environment "catalog-plan-$TARGET"
+          if [[ "$APPLY" == true ]]; then
+            [[ "$CORE_RUN" =~ ^[1-9][0-9]*$ && "$BROWSER_RUN" =~ ^[1-9][0-9]*$ && "$CORE_RUN" != "$BROWSER_RUN" ]]
+            check_environment "catalog-apply-$TARGET"
+            jq -e --arg owner "$OWNER" '
+              [.protection_rules[] | select(.type == "required_reviewers") | .reviewers[] |
+                {type, login: .reviewer.login}] == [{type: "User", login: $owner}]
+            ' "$RUNNER_TEMP/catalog-environment.json" > /dev/null
+          fi
+
+  plan:
+    name: Dry-run
+    needs: protection
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: catalog-plan-${{ inputs.target }}
+    outputs:
+      artifact_name: ${{ steps.plan.outputs.artifact_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Build release artifacts
+        run: |
+          npm install --no-audit --no-fund --package-lock=false
+          npm run build
+          ./node_modules/.bin/tsc -p tsconfig.server-build.json
+      - name: Plan registrations and publish summary
+        id: plan
+        env:
+          LUNAR_RELEASE_TARGET: ${{ inputs.target }}
+          LUNAR_PREVIEW_SUPABASE_URL: ${{ vars.LUNAR_PREVIEW_SUPABASE_URL }}
+          LUNAR_PRODUCTION_SUPABASE_URL: ${{ vars.LUNAR_PRODUCTION_SUPABASE_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/catalog-plan"
+          mkdir -p "$bundle"
+          status=0
+          node --experimental-strip-types scripts/catalog-release.ts --target "$LUNAR_RELEASE_TARGET" --dry-run --json > "$bundle/plan.json" || status=$?
+          {
+            printf '## Rencana registrasi katalog\n\n'
+            printf '\140\140\140json\n'
+            jq '{target,commit,artifact,fingerprint,registrations,existing,orphaned,blockers,error} | with_entries(select(.value != null))' "$bundle/plan.json"
+            printf '\140\140\140\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if (( status != 0 )); then exit "$status"; fi
+          tar -cf "$bundle/build.tar" dist build-server
+          printf 'artifact_name=catalog-plan-%s-%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: inputs.apply
+        with:
+          name: ${{ steps.plan.outputs.artifact_name }}
+          path: ${{ runner.temp }}/catalog-plan/
+          if-no-files-found: error
+          retention-days: 2
+
+  apply:
+    name: Owner-approved apply
+    if: inputs.apply
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    environment: catalog-apply-${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.plan.outputs.artifact_name }}
+          path: ${{ runner.temp }}/catalog-plan
+      - name: Restore the exact artifacts from dry-run
+        run: |
+          npm install --no-audit --no-fund --package-lock=false
+          tar -xf "$RUNNER_TEMP/catalog-plan/build.tar"
+      - name: Verify signed approval and apply approved registrations
+        env:
+          LUNAR_RELEASE_TARGET: ${{ inputs.target }}
+          LUNAR_PREVIEW_SUPABASE_URL: ${{ vars.LUNAR_PREVIEW_SUPABASE_URL }}
+          LUNAR_PRODUCTION_SUPABASE_URL: ${{ vars.LUNAR_PRODUCTION_SUPABASE_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          LUNAR_OWNER_ID: ${{ vars.LUNAR_OWNER_ID }}
+          LUNAR_OWNER_PUBLIC_KEY: ${{ secrets.LUNAR_OWNER_PUBLIC_KEY }}
+          LUNAR_CI_TOKEN: ${{ github.token }}
+          CATALOG_APPROVAL_JSON: ${{ secrets.CATALOG_APPROVAL_JSON }}
+          CORE_RUN: ${{ inputs.core_run }}
+          BROWSER_RUN: ${{ inputs.browser_run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          approval=$(mktemp "$RUNNER_TEMP/catalog-approval.XXXXXX")
+          trap 'rm -f "$approval"' EXIT
+          printf '%s' "$CATALOG_APPROVAL_JSON" > "$approval"
+          unset CATALOG_APPROVAL_JSON
+          jq -e --slurpfile plan "$RUNNER_TEMP/catalog-plan/plan.json" '
+            .target == $plan[0].target and .commit == $plan[0].commit and
+            .artifact == $plan[0].artifact and .fingerprint == $plan[0].fingerprint
+          ' "$approval" > /dev/null
+          node --experimental-strip-types scripts/catalog-release.ts --target "$LUNAR_RELEASE_TARGET" \
+            --apply "$approval" --ci-run "$CORE_RUN" --ci-run "$BROWSER_RUN"

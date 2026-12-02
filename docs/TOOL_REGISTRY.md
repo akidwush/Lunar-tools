@@ -39,7 +39,7 @@ node --experimental-strip-types scripts/catalog-release.ts --target preview
 node --experimental-strip-types scripts/catalog-release.ts --target production --json
 ```
 
-Set LUNAR_RELEASE_TARGET to the explicit target, SUPABASE_URL to its configured HTTPS origin, and LUNAR_PREVIEW_SUPABASE_URL and LUNAR_PRODUCTION_SUPABASE_URL to distinct approved origins. Supply the existing server credentials through environment configuration, never arguments. The CLI rejects mismatches, unknown or repeated flags and --apply. Exit 0 means a valid dry-run plan, 1 means blocked or unavailable plan, 2 means invalid arguments or dirty checkout. Output includes commit, target, per-tool contract versions, pending/existing/orphaned IDs, blockers and fingerprint. JSON also includes hashed origin and Git tree identity. No credentials are emitted.
+Set LUNAR_RELEASE_TARGET to the explicit target and SUPABASE_URL to its configured HTTPS origin. Set LUNAR_PRODUCTION_SUPABASE_URL for both targets. Only a preview release requires LUNAR_PREVIEW_SUPABASE_URL, which must identify a separate project. Preview releases require canonical hosted Supabase project origins for both bindings to prevent custom-domain aliases from obscuring project identity. Supply the existing server credentials through environment configuration, never arguments. The CLI rejects mismatches, unknown or repeated flags and --apply. Exit 0 means a valid dry-run plan, 1 means blocked or unavailable plan, 2 means invalid arguments or dirty checkout. Output includes commit, target, per-tool contract versions, pending/existing/orphaned IDs, blockers and fingerprint. JSON also includes hashed origin and Git tree identity. No credentials are emitted.
 
 The pure release validator compares fresh and saved plan identities, same-commit CI evidence, target, artifact identity, fingerprint and explicit owner approval bound to the fingerprint. It always denies apply even when all fixture evidence matches. Evidence booleans are not authenticated approval or live CI verification; Git tree identity is not a built artifact digest. Trusted CI evidence, authenticated owner approval, immutable artifact attestation and verified deployment environment bindings remain future release requirements. No release workflow or production write is enabled.
 
@@ -58,6 +58,19 @@ The trusted readiness helper queries GitHub Actions at its fixed API origin usin
 5. Run the read-only CLI with explicit target and inspect pending/existing/orphaned/blockers. Never overwrite owner configuration or add per-tool SQL.
 6. Controlled release requires exact-commit CI, fresh plan, artifact provenance and authenticated owner approval. Functional acceptance and engine integration readiness do not authorize production registration.
 
+## Controlled registration
+
+The apply command supersedes the read-only phase descriptions above. The default CLI mode and default Supabase adapter remain read-only. Run from a trusted, clean checkout of the exact release commit with built `dist` and `build-server`. The operator must establish the provenance of the artifacts used to produce the plan.
+
+```sh
+node --experimental-strip-types scripts/catalog-release.ts --target production --json
+node --experimental-strip-types scripts/catalog-release.ts --target production --apply /secure/approval.json --ci-run CORE_RUN_ID --ci-run BROWSER_RUN_ID
+```
+
+Use `preview` for both commands when operating on the separate preview project. Configure the target, the required Supabase origins and the existing server credentials as described above. A production-only setup may omit the preview environment and origin. The trusted release environment must also supply `LUNAR_CI_TOKEN`, `LUNAR_OWNER_ID` and `LUNAR_OWNER_PUBLIC_KEY`. Keep the Ed25519 private key with the owner. The approval JSON contains `repository`, `subject`, `commit`, `target`, `artifact`, `fingerprint`, `expiresAt` and the base64 Ed25519 `signature` over the array specified above. Use a short-lived signature and keep the approval file outside the checkout.
+
+Apply checks the signed plan, both successful exact-commit CI runs, and a fresh plan before any insertion. It only inserts approved rows, with inactive Member defaults and no changes to existing rows. The result distinguishes inserted, concurrent, failed, uncertain and not-attempted IDs. If the plan changed or a write was partial, regenerate the plan and obtain fresh approval before applying outstanding rows. Registration does not activate tools or providers. The owner manages registered rows through Lunar Control.
+
 ## Public Vercel preview catalog
 
-Missing manifest entries in active existing categories are visible to all visitors only on Vercel Preview. Existing database rows remain authoritative. Preview-only detail access remains restricted to the authenticated non-suspended owner; config and execution require actual database rows and existing policy. No writes or provider authorization are granted by visibility.
+Missing manifest entries in active existing categories are visible to all visitors only on Vercel Preview. Existing database rows remain authoritative. Preview-only detail access remains restricted to the authenticated non-suspended owner. Config and execution require actual database rows and existing policy. Preview visibility grants no writes or provider authorization.
