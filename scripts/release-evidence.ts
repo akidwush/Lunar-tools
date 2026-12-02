@@ -16,8 +16,11 @@ export function buildDigest(root=process.cwd()){
 }
 export type ReleaseBinding={commit:string;target:string;artifact:string;fingerprint:string};
 export type SignedEvidence={repository:string;commit:string;target:string;artifact:string;fingerprint:string;subject:string;expiresAt:number;signature:string};
-export function verifyOwnerEvidence(binding:ReleaseBinding,evidence:SignedEvidence,owner:string,publicKey:string,now=Date.now()){
+export function verifyOwnerEvidence(binding:ReleaseBinding,input:unknown,owner:string,publicKey:string,now=Date.now()){
  try{
+  if(!input||typeof input!=='object')return false;
+  const evidence:Record<string,unknown>=Object.fromEntries(Object.entries(input));
+  if(typeof evidence.signature!=='string'||typeof evidence.expiresAt!=='number')return false;
   if(!owner||!publicKey||evidence.repository!=='akidwush/Lunar-tools'||evidence.subject!==owner||evidence.commit!==binding.commit||evidence.target!==binding.target||evidence.artifact!==binding.artifact||evidence.fingerprint!==binding.fingerprint||!Number.isSafeInteger(evidence.expiresAt)||evidence.expiresAt<=now||evidence.expiresAt-now>86400000)return false;
   const key=createPublicKey(publicKey);if(key.asymmetricKeyType!=='ed25519')return false;
   const message=JSON.stringify(['lunar-owner-approval-v1',evidence.repository,evidence.subject,evidence.commit,evidence.target,evidence.artifact,evidence.fingerprint,evidence.expiresAt]);

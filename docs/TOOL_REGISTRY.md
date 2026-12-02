@@ -58,10 +58,19 @@ The trusted readiness helper queries GitHub Actions at its fixed API origin usin
 5. Run the read-only CLI with explicit target and inspect pending/existing/orphaned/blockers. Never overwrite owner configuration or add per-tool SQL.
 6. Controlled release requires exact-commit CI, fresh plan, artifact provenance and authenticated owner approval. Functional acceptance and engine integration readiness do not authorize production registration.
 
-## Catalog visibility and registration on Vercel
+## Controlled registration
 
-Preview and production serve the catalog from their configured Supabase project. To appear publicly, a tool needs a matching manifest ID and an active database row in an active category. A manifest entry alone has no public card. The owner dashboard lists registered rows, including inactive tools, and saves changes to existing rows.
+The apply command supersedes the read-only phase descriptions above. The default CLI mode and default Supabase adapter remain read-only. Run from a trusted, clean checkout of the exact release commit with built `dist` and `build-server`. The operator must establish the provenance of the artifacts used to produce the plan.
 
-Run the read-only release planner against the Supabase project bound to the deployment being investigated. Its proposed registrations include the exact manifest-derived rows and are included in the approval fingerprint. Pending IDs have no row. Existing IDs may be inactive or assigned to an inactive category; inspect these settings in Lunar Control. Resolve any reported category or registry blockers first.
+```sh
+node --experimental-strip-types scripts/catalog-release.ts --target production --json
+node --experimental-strip-types scripts/catalog-release.ts --target production --apply /secure/approval.json --ci-run CORE_RUN_ID --ci-run BROWSER_RUN_ID
+```
 
-The release planner and its live adapter still block writes. An approved writer must use the existing catalog contract with the proposed inactive Member defaults, retain existing rows and require fresh, target-bound owner approval before production insertion. Registration does not authorize provider use or activate a tool. No per-tool SQL is required.
+Use `preview` for both commands when operating on the separate preview project. Configure the target, both Supabase origins and the existing server credentials as described above. The trusted release environment must also supply `LUNAR_CI_TOKEN`, `LUNAR_OWNER_ID` and `LUNAR_OWNER_PUBLIC_KEY`. Keep the Ed25519 private key with the owner. The approval JSON contains `repository`, `subject`, `commit`, `target`, `artifact`, `fingerprint`, `expiresAt` and the base64 Ed25519 `signature` over the array specified above. Use a short-lived signature and keep the approval file outside the checkout.
+
+Apply checks the signed plan, both successful exact-commit CI runs, and a fresh plan before any insertion. It only inserts approved rows, with inactive Member defaults and no changes to existing rows. The result distinguishes inserted, concurrent, failed, uncertain and not-attempted IDs. If the plan changed or a write was partial, regenerate the plan and obtain fresh approval before applying outstanding rows. Registration does not activate tools or providers. The owner manages registered rows through Lunar Control.
+
+## Public Vercel preview catalog
+
+Missing manifest entries in active existing categories are visible to all visitors only on Vercel Preview. Existing database rows remain authoritative. Preview-only detail access remains restricted to the authenticated non-suspended owner. Config and execution require actual database rows and existing policy. Preview visibility grants no writes or provider authorization.

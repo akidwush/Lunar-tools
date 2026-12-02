@@ -1,4 +1,4 @@
-import {environmentTransport,createSupabaseTransport,SupabaseError} from '../supabase-transport.ts';
+import {createSupabaseTransport,SupabaseError} from '../supabase-transport.ts';
 import type {CatalogStore,NewTool} from './catalog-sync.ts';
 type Transport=ReturnType<typeof createSupabaseTransport>;
 const idOk=(v:unknown):v is string=>typeof v==='string'&&/^[a-z][a-z0-9_-]{0,63}$/.test(v);
@@ -21,14 +21,14 @@ async function pages<T>(transport:Transport,table:string,select:string,parse:(v:
  }
  throw new SupabaseError(502,'CATALOG_PAGE_LIMIT','CATALOG_PAGE_LIMIT');
 }
-function adapter(transport:Transport,allowWrite:boolean,sleep:(ms:number)=>Promise<void>=ms=>new Promise(resolve=>setTimeout(resolve,ms)),random= Math.random,clock=()=>performance.now()):CatalogStore{
+function adapter(transport:Transport,authorize:((row:NewTool)=>boolean)|undefined,sleep:(ms:number)=>Promise<void>=ms=>new Promise(resolve=>setTimeout(resolve,ms)),random= Math.random,clock=()=>performance.now()):CatalogStore{
  return {
   async read(){
    const [categories,tools]=await Promise.all([pages(transport,'categories','id,active',category,v=>v),pages(transport,'tools','id,category_id',tool,v=>v.id)]);
    return {categories,tools};
   },
   async insert(row:NewTool){
-   if(!allowWrite)throw new SupabaseError(403,'PRODUCTION_WRITE_BLOCKED','PRODUCTION_WRITE_BLOCKED');
+   if(!authorize)throw new SupabaseError(403,'PRODUCTION_WRITE_BLOCKED','PRODUCTION_WRITE_BLOCKED');
    if(!idOk(row.id)||!idOk(row.category_id)||typeof row.name!=='string'||!row.name.trim()||row.name.length>80||row.active!==false||row.access_policy!=='member'||row.maintenance!==false||row.maintenance_message!==''||row.sort_order!==0||row.version!==1)throw invalid();
    const end=clock()+35000;
    const remaining=()=>Math.max(0,Math.floor(end-clock()));
@@ -48,6 +48,7 @@ function adapter(transport:Transport,allowWrite:boolean,sleep:(ms:number)=>Promi
    }
    for(let attempt=1;attempt<=3;attempt++){
     if(deadline.aborted||remaining()<=0)throw uncertain();
+    if(!authorize(row))throw new SupabaseError(403,'REGISTRATION_NOT_APPROVED');
     try{
      const result=await transport.db<unknown>('tools',{method:'POST',body:{id:row.id,name:row.name,category_id:row.category_id,active:false,access_policy:'member',maintenance:false,maintenance_message:'',sort_order:0,version:1},signal:requestSignal()});
      if(remaining()<=0||deadline.aborted)throw uncertain();
@@ -70,8 +71,15 @@ function adapter(transport:Transport,allowWrite:boolean,sleep:(ms:number)=>Promi
   }
  };
 }
-export function createSupabaseCatalogStore():CatalogStore{return adapter(environmentTransport(true),false);}
+function releaseTransport(env:NodeJS.ProcessEnv){
+ return createSupabaseTransport({url:env.SUPABASE_URL,pub:env.SUPABASE_PUBLISHABLE_KEY,secret:env.SUPABASE_SECRET_KEY,enabled:true});
+}
+export function createSupabaseCatalogStore(env=process.env):CatalogStore{return adapter(releaseTransport(env),undefined);}
+export function createApprovedCatalogStore(env:NodeJS.ProcessEnv,rows:readonly NewTool[],expiresAt:number):CatalogStore{
+ const approved=new Map(rows.map(row=>[row.id,JSON.stringify(row)]));
+ return adapter(releaseTransport(env),row=>Date.now()<expiresAt&&approved.get(row.id)===JSON.stringify(row));
+}
 // Test-only injection uses an unreachable fixture URL and never reads environment credentials.
 export function createMockCatalogStore(request:typeof fetch,sleep?:(ms:number)=>Promise<void>,random?:()=>number,clock?:()=>number):CatalogStore{
- return adapter(createSupabaseTransport({url:'https://catalog-fixture.invalid',pub:'fixture-public',secret:'fixture-secret',enabled:true},request),true,sleep,random,clock);
+ return adapter(createSupabaseTransport({url:'https://catalog-fixture.invalid',pub:'fixture-public',secret:'fixture-secret',enabled:true},request),()=>true,sleep,random,clock);
 }
