@@ -146,3 +146,18 @@ test('preparation preserves small JPG, PNG and WebP and bounds oversized inputs'
  expect(outcome.alpha).toBe(128);
  expect(outcome.failures).toEqual([true,true,true,true]);
 });
+
+test('guest sees the owner-preview sign-in message when opening a visible card',async({page})=>{
+ const tool={id,name:title,category_id:'tools',access_policy:'member',allowed:false,active:true,maintenance:false,sort_order:0};
+ await page.route('**/api/**',route=>{
+  const path=new URL(route.request().url()).pathname;
+  if(path==='/api/catalog')return route.fulfill({json:{role:'guest',categories:[{id:'tools',name:'Tools',sort_order:0}],tools:[tool]}});
+  if(path==='/api/tools/'+id)return route.fulfill({status:403,json:{error:'TOOL_PREVIEW_OWNER_REQUIRED'}});
+  return route.fulfill({json:{role:'guest',user:null,admin:false}});
+ });
+ await page.goto('http://127.0.0.1:5173');
+ await page.getByRole('button',{name:new RegExp(title)}).click();
+ await expect(page.getByText('Pratinjau tool ini hanya dapat dibuka oleh owner.')).toBeVisible();
+ await expect(page.getByRole('link',{name:'Masuk / ganti akun'})).toHaveAttribute('href','/login');
+ await expect(page.getByText('Tool tidak ditemukan.')).toHaveCount(0);
+});
