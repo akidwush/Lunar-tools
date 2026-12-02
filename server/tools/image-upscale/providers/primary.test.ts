@@ -57,6 +57,30 @@ test('ambiguous task rejection does not delete source or retry create',async()=>
  await assert.rejects(createPrimaryAdapter(mock,async()=>{}).create(input,signal()),{code:'BIGJPG_TASK_REJECTED',outcome:'unknown'});
  assert.equal(creates,1);assert.equal(deletes,0);
 });
+test('stopped polls release tracking slots without deleting potentially active uploads',async()=>{
+ let taskCount=0;
+ const uploads:string[]=[];
+ const deleted:string[]=[];
+ const mock:typeof fetch=async(url,init)=>{
+  const path=String(url);
+  if(path.endsWith('/conf'))return Response.json(config);
+  if(init?.method==='PUT'){uploads.push(path);return new Response(null);}
+  if(init?.method==='DELETE'){deleted.push(path);return new Response(null,{status:204});}
+  if(path.endsWith('/task'))return Response.json({status:'ok',info:(++taskCount).toString(16).padStart(32,'0')});
+  const taskId=taskCount.toString(16).padStart(32,'0');
+  return Response.json({[taskId]:['error']});
+ };
+ const provider=createPrimaryAdapter(mock,async()=>{});
+ for(let i=0;i<32;i++){
+  const controller=new AbortController();
+  await provider.create(input,controller.signal);
+  controller.abort();
+ }
+ assert.deepEqual(deleted,[]);
+ const active=await provider.create(input,signal());
+ assert.equal((await provider.status(active.taskId,signal())).state,'failed');
+ assert.deepEqual(deleted,[uploads[32]]);
+});
 test('status validates task and result URL',()=>{
  assert.throws(()=>parseStatus({},'invalid'));
  assert.throws(()=>parseStatus({[id]:['success','http://example.org/a']},id));

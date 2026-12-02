@@ -68,7 +68,7 @@ export function parseStatus(value:unknown,taskId:string):Status{
 // Caller must supply authorized, destination-restricted transport and decoded image validation.
 // No default fetch, no live credentials, no public route.
 export function createPrimaryAdapter(request:typeof fetch,validateImage:(input:ImageInput,signal:AbortSignal)=>Promise<void>){
- const pending=new Map<string,Upload>();
+ const pending=new Map<string,{upload:Upload;release:()=>void}>();
  async function send(url:string,init:RequestInit,signal:AbortSignal,timeout:number):Promise<Response>{
   try{return await request(url,{...init,redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(timeout)])});}
   catch{throw new PrimaryError(signal.aborted?'BIGJPG_CANCELLED':'BIGJPG_UPSTREAM_UNAVAILABLE',signal.aborted?'cancelled':'unknown');}
@@ -108,15 +108,23 @@ export function createPrimaryAdapter(request:typeof fetch,validateImage:(input:I
   const data=record(await json(BASE+'/task',{method:'POST',headers:headers({'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'}),body:new URLSearchParams({conf:JSON.stringify(payload)}).toString(),cache:'no-store'},signal));
   const taskId=string(data.info).trim();
   if(string(data.status).toLowerCase()!=='ok'||!TASK_RE.test(taskId))throw new PrimaryError('BIGJPG_TASK_REJECTED','unknown');
-  if(pending.size<32)pending.set(taskId,up);
+  if(!signal.aborted&&pending.size<32&&!pending.has(taskId)){
+   const release=()=>{
+    pending.delete(taskId);
+    signal.removeEventListener('abort',release);
+   };
+   pending.set(taskId,{upload:up,release});
+   // A stopped poll must release local bookkeeping without deleting a potentially active upload.
+   signal.addEventListener('abort',release,{once:true});
+  }
   return {state:'queued',taskId};
  }
  async function status(taskId:string,signal:AbortSignal):Promise<Status>{
   if(!TASK_RE.test(taskId))throw new PrimaryError('BIGJPG_TASK_ID_INVALID','definitive');
   const result=parseStatus(await json(BASE+'/free?'+new URLSearchParams({fids:JSON.stringify([taskId])}),{method:'GET',headers:headers(),cache:'no-store'},signal),taskId);
   if(result.state!=='processing'){
-   const up=pending.get(taskId);pending.delete(taskId);
-   if(up)await cleanup(up);
+   const entry=pending.get(taskId);
+   if(entry){entry.release();await cleanup(entry.upload);}
   }
   return result;
  }
