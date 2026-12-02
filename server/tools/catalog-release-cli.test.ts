@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {runCli,makeReleasePlan,validateRelease,targetIdentity} from '../../scripts/catalog-release.ts';
 import {planCatalogRegistration} from '../../scripts/catalog-sync.ts';
-const env={LUNAR_RELEASE_TARGET:'preview',SUPABASE_URL:'https://preview.invalid',LUNAR_PREVIEW_SUPABASE_URL:'https://preview.invalid',LUNAR_PRODUCTION_SUPABASE_URL:'https://production.invalid',SUPABASE_SECRET_KEY:'fixture-sensitive'};
+const env={LUNAR_RELEASE_TARGET:'preview',SUPABASE_URL:'https://pppppppppppppppppppp.supabase.co',LUNAR_PREVIEW_SUPABASE_URL:'https://pppppppppppppppppppp.supabase.co',LUNAR_PRODUCTION_SUPABASE_URL:'https://qqqqqqqqqqqqqqqqqqqq.supabase.co',SUPABASE_SECRET_KEY:'fixture-sensitive'};
 const plan={mode:'dry-run',pending:['auto-trace'],registrations:[{id:'auto-trace',name:'Auto Trace',category_id:'converter',active:false,access_policy:'member',maintenance:false,maintenance_message:'',sort_order:0,version:1} as const],existing:[],orphaned:[],blockers:[],inserted:[],concurrent:[],failed:[],uncertain:[],notAttempted:['auto-trace']};
 const deps={plan:async()=>plan,commit:()=> 'a'.repeat(40),clean:()=>true,artifact:()=> 'b'.repeat(64)};
 test('default CLI dry-run returns secret-safe JSON and human output',async()=>{
@@ -22,6 +22,29 @@ test('invalid, unknown, missing and apply arguments fail before planning',async(
 test('target mismatch and dirty checkout fail closed',async()=>{
  assert.equal(await runCli(['--target','production'],env,()=>{},deps),1);
  assert.equal(await runCli(['--target','preview'],env,()=>{},{...deps,clean:()=>false}),2);
+});
+test('production can plan with only its own Supabase project',async()=>{
+ const production={LUNAR_RELEASE_TARGET:'production',SUPABASE_URL:env.LUNAR_PRODUCTION_SUPABASE_URL,LUNAR_PRODUCTION_SUPABASE_URL:env.LUNAR_PRODUCTION_SUPABASE_URL};
+ const lines:string[]=[];
+ assert.equal(await runCli(['--target','production','--json'],production,line=>lines.push(line),deps),0);
+ assert.equal(JSON.parse(lines[0]).target,'production');
+ assert.equal(targetIdentity('production',production),targetIdentity('production',{...production,LUNAR_PREVIEW_SUPABASE_URL:env.LUNAR_PREVIEW_SUPABASE_URL}));
+});
+test('preview requires an explicitly separate project and rejects mismatches before planning',async()=>{
+ for(const overrides of [
+  {LUNAR_PREVIEW_SUPABASE_URL:undefined},
+  {LUNAR_PREVIEW_SUPABASE_URL:''},
+  {LUNAR_PRODUCTION_SUPABASE_URL:undefined},
+  {SUPABASE_URL:env.LUNAR_PRODUCTION_SUPABASE_URL},
+  {SUPABASE_URL:'https://preview-alias.invalid',LUNAR_PREVIEW_SUPABASE_URL:'https://preview-alias.invalid'},
+  {LUNAR_PRODUCTION_SUPABASE_URL:'https://production-alias.invalid'},
+  {SUPABASE_URL:env.LUNAR_PRODUCTION_SUPABASE_URL,LUNAR_PREVIEW_SUPABASE_URL:env.LUNAR_PRODUCTION_SUPABASE_URL.toUpperCase()+':443/'},
+ ]){
+  const lines:string[]=[];
+  assert.equal(await runCli(['--target','preview'],{...env,...overrides},line=>lines.push(line),
+   {...deps,plan:async()=>assert.fail('preview attempted to read the catalog')}),1);
+  assert.deepEqual(lines.map(line=>JSON.parse(line)),[{error:'REGISTRATION_PLAN_UNAVAILABLE'}]);
+ }
 });
 test('registry blockers and catalog failures return safe nonzero exit',async()=>{
  const lines:string[]=[];
@@ -47,7 +70,7 @@ test('production apply requires signed current plan and exact-commit CI, then in
  const dir=mkdtempSync(join(tmpdir(),'lunar-release-'));
  const approvalPath=join(dir,'approval.json');
  const {publicKey,privateKey}=generateKeyPairSync('ed25519');
- const releaseEnv={...env,LUNAR_RELEASE_TARGET:'production',SUPABASE_URL:env.LUNAR_PRODUCTION_SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:'fixture-public',LUNAR_CI_TOKEN:'test-ci',LUNAR_OWNER_ID:'fixture-owner',LUNAR_OWNER_PUBLIC_KEY:publicKey.export({type:'spki',format:'pem'}).toString()};
+ const releaseEnv={...env,LUNAR_RELEASE_TARGET:'production',LUNAR_PREVIEW_SUPABASE_URL:'',SUPABASE_URL:env.LUNAR_PRODUCTION_SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:'fixture-public',LUNAR_CI_TOKEN:'test-ci',LUNAR_OWNER_ID:'fixture-owner',LUNAR_OWNER_PUBLIC_KEY:publicKey.export({type:'spki',format:'pem'}).toString()};
  const releaseDeps={...deps,plan:planCatalogRegistration};
  const args=['--target','production','--apply',approvalPath,'--ci-run','1','--ci-run','2'];
  const existing={id:'auto-trace',category_id:'converter',active:true,access_policy:'vvip'};

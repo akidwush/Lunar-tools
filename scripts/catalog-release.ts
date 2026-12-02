@@ -36,16 +36,23 @@ export function parseArgs(args:string[]){
 }
 export function targetIdentity(target:Target,env:NodeJS.ProcessEnv){
  if(env.LUNAR_RELEASE_TARGET!==target)throw Error('TARGET_MISMATCH');
- const expected=target==='preview'?env.LUNAR_PREVIEW_SUPABASE_URL:env.LUNAR_PRODUCTION_SUPABASE_URL;
+ const origin=(value:string|undefined)=>{
+  const url=new URL(value||'');
+  if(url.protocol!=='https:'||url.username||url.password||url.pathname!=='/'||url.search||url.hash)throw Error();
+  return url.origin;
+ };
  try{
-  const actual=new URL(env.SUPABASE_URL||'');const bound=new URL(expected||'');
-  const valid=(u:URL)=>u.protocol==='https:'&&!u.username&&!u.password&&u.pathname==='/'&&!u.search&&!u.hash;
-  if(!valid(actual)||!valid(bound)||actual.origin!==bound.origin)throw Error();
-  const other=target==='preview'?env.LUNAR_PRODUCTION_SUPABASE_URL:env.LUNAR_PREVIEW_SUPABASE_URL;
-  if(!other)throw Error();
-  const alternate=new URL(other);
-  if(!valid(alternate)||alternate.origin===bound.origin)throw Error();
-  return digest(actual.origin);
+  const actual=origin(env.SUPABASE_URL);
+  const production=origin(env.LUNAR_PRODUCTION_SUPABASE_URL);
+  if(target==='production'){
+   if(actual!==production)throw Error();
+  }else{
+   const preview=origin(env.LUNAR_PREVIEW_SUPABASE_URL);
+   // Use project origins for comparison so a custom domain cannot hide a shared project.
+   const projectOrigin=/^https:\/\/[a-z0-9]{20}\.supabase\.co$/;
+   if(actual!==preview||preview===production||!projectOrigin.test(preview)||!projectOrigin.test(production))throw Error();
+  }
+  return digest(actual);
  }catch{throw Error('TARGET_MISMATCH');}
 }
 export function makeReleasePlan(identity:Identity,plan:Plan){
