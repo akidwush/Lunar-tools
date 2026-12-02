@@ -15,6 +15,7 @@ import {implementedTools,isImplementedTool} from './tools/manifest.ts';
 import {toolRegistry} from './tools/registry.ts';
 import {previewEnabled,previewOwnerEnabled,previewEntries} from './preview-catalog.ts';
 import {validCategory,validTool} from './catalog.ts';
+import {publicCatalog} from './public-catalog.ts';
 import {validEmail,validPassword,readCookie,sessionCookies,clearCookies,validateChange} from './auth-core.ts';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {effectiveRole,canUse} from './policy.ts';
@@ -90,7 +91,7 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  if(path==='/api/catalog'&&method==='GET'){
  const [categories,tools]=await Promise.all([db<Category[]>('categories?active=eq.true&order=sort_order.asc,id.asc'),db<Tool[]>('tools?active=eq.true&order=sort_order.asc,id.asc')]);
  const preview=previewEnabled(process.env)?previewEntries(await db<Tool[]>('tools?select=id'),categories):[];
- return send(200,{role:ctx.role,categories,tools:[...tools,...preview].filter(t=>isImplementedTool(t.id)&&categories.some(c=>c.id===t.category_id)).map(t=>({...t,allowed:canUse(ctx.role,t,categories.find(c=>c.id===t.category_id))}))});
+ return send(200,publicCatalog(ctx.role,categories,[...tools,...preview]));
  }
  const operation=path.match(/^\/api\/tools\/([a-z][a-z0-9_-]{0,63})\/(config|execute)$/);
  if(operation&&((operation[2]==='config'&&method==='GET')||(operation[2]==='execute'&&method==='POST'))){
