@@ -58,6 +58,10 @@ The trusted readiness helper queries GitHub Actions at its fixed API origin usin
 5. Run the read-only CLI with explicit target and inspect pending/existing/orphaned/blockers. Never overwrite owner configuration or add per-tool SQL.
 6. Controlled release requires exact-commit CI, fresh plan, artifact provenance and authenticated owner approval. Functional acceptance and engine integration readiness do not authorize production registration.
 
-## Public Vercel preview catalog
+## Catalog visibility and registration on Vercel
 
-Missing manifest entries in active existing categories are visible to all visitors only on Vercel Preview. Existing database rows remain authoritative. Preview-only detail access remains restricted to the authenticated non-suspended owner; config and execution require actual database rows and existing policy. No writes or provider authorization are granted by visibility.
+Preview and production serve the catalog from their configured Supabase project. To appear publicly, a tool needs a matching manifest ID and an active database row in an active category. A manifest entry alone has no public card. The owner dashboard lists registered rows, including inactive tools, and saves changes to existing rows.
+
+Run the read-only release planner against the Supabase project bound to the deployment being investigated. Its proposed registrations include the exact manifest-derived rows and are included in the approval fingerprint. Pending IDs have no row. Existing IDs may be inactive or assigned to an inactive category; inspect these settings in Lunar Control. Resolve any reported category or registry blockers first.
+
+The release planner and its live adapter still block writes. An approved writer must use the existing catalog contract with the proposed inactive Member defaults, retain existing rows and require fresh, target-bound owner approval before production insertion. Registration does not authorize provider use or activate a tool. No per-tool SQL is required.

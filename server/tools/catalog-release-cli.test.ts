@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {runCli,makeReleasePlan,validateRelease} from '../../scripts/catalog-release.ts';
 const env={LUNAR_RELEASE_TARGET:'preview',SUPABASE_URL:'https://preview.invalid',LUNAR_PREVIEW_SUPABASE_URL:'https://preview.invalid',LUNAR_PRODUCTION_SUPABASE_URL:'https://production.invalid',SUPABASE_SECRET_KEY:'fixture-sensitive'};
-const plan={mode:'dry-run',pending:['auto-trace'],existing:[],orphaned:[],blockers:[],inserted:[],concurrent:[],failed:[],uncertain:[],notAttempted:['auto-trace']};
+const plan={mode:'dry-run',pending:['auto-trace'],registrations:[{id:'auto-trace',name:'Auto Trace',category_id:'converter',active:false,access_policy:'member',maintenance:false,maintenance_message:'',sort_order:0,version:1} as const],existing:[],orphaned:[],blockers:[],inserted:[],concurrent:[],failed:[],uncertain:[],notAttempted:['auto-trace']};
 const deps={plan:async()=>plan,commit:()=> 'a'.repeat(40),clean:()=>true,artifact:()=> 'b'.repeat(64)};
 test('default CLI dry-run returns secret-safe JSON and human output',async()=>{
  for(const args of [['--target','preview','--json'],['--target','preview']]){
@@ -33,6 +33,7 @@ test('controlled release rejects stale identity, changed artifact and absent app
  assert.equal(validateRelease(saved,makeReleasePlan({...identity,target:'production'},plan),evidence),'TARGET_MISMATCH');
  assert.equal(validateRelease(saved,makeReleasePlan({...identity,artifact:'d'.repeat(64)},plan),evidence),'ARTIFACT_CHANGED');
  assert.equal(validateRelease(saved,makeReleasePlan(identity,{...plan,pending:[]}),evidence),'STALE_PLAN');
+ assert.equal(validateRelease(saved,makeReleasePlan(identity,{...plan,registrations:[{...plan.registrations[0],name:'Changed name'}]}),evidence),'STALE_PLAN');
  assert.equal(validateRelease(saved,saved,{...evidence,ciSuccess:false}),'CI_REQUIRED');
  assert.equal(validateRelease(saved,saved,{...evidence,ownerApproved:false}),'OWNER_APPROVAL_REQUIRED');
 });

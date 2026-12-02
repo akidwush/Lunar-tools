@@ -13,14 +13,15 @@ export async function syncValidatedCatalog(store:CatalogStore,definitions:readon
  const orphaned=snapshot.tools.filter(t=>!ids.has(t.id)).map(t=>t.id);
  const pending=definitions.filter(t=>!existing.includes(t.id));
  const blockers=[...errors,...orphaned.map(id=>id+':CATALOG_ORPHAN'),...pending.filter(t=>!snapshot.categories.includes(t.registration.categoryId)).map(t=>t.id+':CATEGORY_MISSING'),...snapshot.tools.filter(t=>!snapshot.categories.includes(t.category_id)).map(t=>t.id+':CATEGORY_MISSING')];
+ const registrations:NewTool[]=pending.map(t=>({id:t.id,name:t.name,category_id:t.registration.categoryId,active:t.registration.defaultActive,access_policy:t.registration.defaultAccess,maintenance:false,maintenance_message:'',sort_order:0,version:1}));
  const inserted:string[]=[];const concurrent:string[]=[];const failed:string[]=[];const uncertain:string[]=[];
- if(apply===true&&!blockers.length)for(const t of pending){try{
- const current=await checkedSnapshot(store);if(current.tools.some(row=>row.id===t.id)){concurrent.push(t.id);continue;}
- if(!current.categories.includes(t.registration.categoryId))throw Error('CATEGORY_MISSING');
- const result=await store.insert({id:t.id,name:t.name,category_id:t.registration.categoryId,active:false,access_policy:'member',maintenance:false,maintenance_message:'',sort_order:0,version:1});
- (result==='inserted'?inserted:concurrent).push(t.id);
- }catch(e){const unknown=e instanceof SupabaseError&&e.code==='INSERT_UNCERTAIN';(unknown?uncertain:failed).push(t.id);blockers.push(t.id+(unknown?':INSERT_UNCERTAIN':':INSERT_FAILED'));break;}}
- return {mode:apply===true?'apply':'dry-run',existing,orphaned,pending:pending.map(t=>t.id),inserted,concurrent,failed,uncertain,notAttempted:pending.map(t=>t.id).filter(id=>![...inserted,...concurrent,...failed,...uncertain].includes(id)),blockers};
+ if(apply===true&&!blockers.length)for(const row of registrations){try{
+ const current=await checkedSnapshot(store);if(current.tools.some(tool=>tool.id===row.id)){concurrent.push(row.id);continue;}
+ if(!current.categories.includes(row.category_id))throw Error('CATEGORY_MISSING');
+ const result=await store.insert(row);
+ (result==='inserted'?inserted:concurrent).push(row.id);
+ }catch(e){const unknown=e instanceof SupabaseError&&e.code==='INSERT_UNCERTAIN';(unknown?uncertain:failed).push(row.id);blockers.push(row.id+(unknown?':INSERT_UNCERTAIN':':INSERT_FAILED'));break;}}
+ return {mode:apply===true?'apply':'dry-run',existing,orphaned,registrations,pending:pending.map(t=>t.id),inserted,concurrent,failed,uncertain,notAttempted:pending.map(t=>t.id).filter(id=>![...inserted,...concurrent,...failed,...uncertain].includes(id)),blockers};
 }
 
 async function checkedSnapshot(store:CatalogStore){

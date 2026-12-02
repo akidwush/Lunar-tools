@@ -39,7 +39,7 @@ export function targetIdentity(target:Target,env:NodeJS.ProcessEnv){
 }
 export function makeReleasePlan(identity:Identity,plan:Plan){
  if(!shaOk(identity.commit)||!hashOk(identity.artifact)||!hashOk(identity.originHash))throw Error('INVALID_IDENTITY');
- const body={...identity,registryContractVersions:implementedTools.map(t=>({id:t.id,version:t.contractVersion})),mode:'dry-run',pending:plan.pending,existing:plan.existing,orphaned:plan.orphaned,blockers:plan.blockers};
+ const body={...identity,registryContractVersions:implementedTools.map(t=>({id:t.id,version:t.contractVersion})),mode:'dry-run',pending:plan.pending,registrations:plan.registrations,existing:plan.existing,orphaned:plan.orphaned,blockers:plan.blockers};
  return {...body,fingerprint:digest(body)};
 }
 type ReleasePlan=ReturnType<typeof makeReleasePlan>;
@@ -63,7 +63,7 @@ export async function runCli(args:string[],env:NodeJS.ProcessEnv,output:(s:strin
   const commit=dependencies.commit();const artifact=dependencies.artifact();
   const plan=makeReleasePlan({commit,target:options.target,originHash,artifact,gitTree:dependencies.gitTree?.()},await dependencies.plan());
   if(dependencies.artifact()!==artifact||dependencies.commit()!==commit||!dependencies.clean())throw Error('STALE_PLAN');
-  output(options.json?JSON.stringify(plan):['Registration plan (read-only)', 'Commit: '+plan.commit,'Target: '+plan.target,'Artifact SHA-256: '+plan.artifact,'Fingerprint: '+plan.fingerprint,'Pending: '+plan.pending.join(', '),'Existing: '+plan.existing.join(', '),'Orphaned: '+plan.orphaned.join(', '),'Blockers: '+plan.blockers.join(', '),'Contract versions: '+JSON.stringify(plan.registryContractVersions)].join('\n'));
+  output(options.json?JSON.stringify(plan):['Registration plan (read-only)', 'Commit: '+plan.commit,'Target: '+plan.target,'Artifact SHA-256: '+plan.artifact,'Fingerprint: '+plan.fingerprint,'Pending: '+plan.pending.join(', '),'Proposed registrations: '+JSON.stringify(plan.registrations),'Existing: '+plan.existing.join(', '),'Orphaned: '+plan.orphaned.join(', '),'Blockers: '+plan.blockers.join(', '),'Contract versions: '+JSON.stringify(plan.registryContractVersions)].join('\n'));
   return plan.blockers.length||plan.orphaned.length?1:0;
  }catch{output(JSON.stringify({error:'REGISTRATION_PLAN_UNAVAILABLE'}));return 1;}
 }

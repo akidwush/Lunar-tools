@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {publicCatalog} from './public-catalog.ts';
 import {implementedTools} from './tools/manifest.ts';
-import {previewEntries} from './preview-catalog.ts';
 
 const categories=[...new Set(implementedTools.map(t=>t.registration.categoryId))].map(id=>({id,active:true}));
 const roles=['guest','member','vvip','suspended'];
@@ -24,10 +23,4 @@ test('every registered active tool has identical public visibility across roles 
    }
   }
  }
-});
-test('preview projections are equally visible without granting guest execution',()=>{
- const rows=previewEntries([],categories);
- assert.equal(rows.length,implementedTools.length);
- for(const role of roles)assert.deepEqual(publicCatalog(role,categories,rows).tools.map(t=>t.id),rows.map(t=>t.id));
- assert.ok(publicCatalog('guest',categories,rows).tools.every(t=>!t.allowed));
 });
