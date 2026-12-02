@@ -51,7 +51,7 @@ export async function readRaster(buffer:Buffer,signal:AbortSignal,input=false):P
   const decodedHeight=meta.pageHeight??meta.height;
   if(meta.format!==(format==='avif'?'heif':format)||!width||!height||!decodedHeight||
      width>12_000||height>12_000||width*height>limit||
-     (meta.width??width)*decodedHeight*pages>limit||(input&&pages!==1))throw Error('raster bounds');
+     (meta.width??width)*decodedHeight*pages>limit)throw Error('raster bounds');
   await image.stats();
   signal.throwIfAborted();
   const rotated=meta.orientation!==undefined&&meta.orientation>=5&&meta.orientation<=8;

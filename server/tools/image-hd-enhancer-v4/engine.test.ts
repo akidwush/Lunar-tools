@@ -59,6 +59,13 @@ test('result magic and real decoder validate all formats and reject forged or ov
   assert.equal(result.format,format);
   assert.deepEqual([result.width,result.height],[26,19]);
  }
+ const frames=Buffer.concat([Buffer.alloc(16*8*4,75),Buffer.alloc(16*8*4,190)]);
+ for(const format of ['gif','webp'] as const){
+  const animated=await sharp(frames,{raw:{width:16,height:16,channels:4,pageHeight:8}}).toFormat(format,{delay:[100,100]}).toBuffer();
+  assert.equal((await sharp(animated).metadata()).pages,2);
+  const result=await readRaster(animated,fresh(),format==='webp');
+  assert.deepEqual([result.width,result.height],[16,8]);
+ }
  await assert.rejects(readRaster(png.subarray(0,24),fresh()),{code:'HD4_INVALID_RESPONSE'});
  const forged=Buffer.from(png);
  forged.writeUInt32BE(40_000,16);
