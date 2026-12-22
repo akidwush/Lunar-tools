@@ -20,6 +20,7 @@ export const implementedTools=[
  {id:'text-to-pdf',name:'Auto PDF',mode:'offline',contractVersion:1,registration:registration('converter')},
  {id:'quote-generator',name:'Quote Generator',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'text-to-vector',name:'Text to Vector',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'winrate-calculator',name:'Kalkulator Win Rate',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'bmkg',name:'BMKG Indonesia',mode:'online',contractVersion:1,registration:registration('tools')},
 ] as const satisfies readonly ToolDefinition[];
 export type ToolId=typeof implementedTools[number]['id'];

@@ -1,0 +1,24 @@
+.winrate-result {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #ffffff29;
+  border-radius: 12px;
+  background: var(--field);
+}
+.winrate-result strong {
+  color: var(--accent);
+  font-size: 1.6rem;
+}
+.winrate-result dl {
+  display: grid;
+  gap: 8px;
+}
+.winrate-result dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.winrate-result dd {
+  font-variant-numeric: tabular-nums;
+}

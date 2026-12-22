@@ -361,3 +361,26 @@ test('Text to Vector loads a real font and exports editable SVG and Alight XML p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'artifacts/local/text-to-vector-result-390.png', fullPage: true });
 });
+
+test('Kalkulator Win Rate handles the FF and ML input variants offline', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'winrate-calculator');
+  await page.getByRole('textbox', { name: 'Jumlah pertandingan' }).fill('100');
+  await page.getByRole('textbox', { name: 'Jumlah kemenangan' }).fill('50');
+  const target = page.getByRole('spinbutton', { name: 'Target win rate (%)' });
+  await target.fill('60');
+  const calculate = page.getByRole('button', { name: 'Hitung kemenangan' });
+  await calculate.click();
+  await expect(page.getByRole('status')).toContainText('25 kemenangan beruntun');
+  await page.screenshot({ path: 'artifacts/local/winrate-calculator-result-390.png', fullPage: true });
+  await page.getByRole('combobox', { name: 'Data awal' }).selectOption('rate');
+  await page.getByRole('spinbutton', { name: 'Win rate saat ini (%)' }).fill('54.5');
+  await target.fill('60');
+  await calculate.click();
+  await expect(page.getByRole('status')).toContainText('14 kemenangan beruntun');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/winrate-calculator-result-1440.png', fullPage: true });
+  await target.fill('100');
+  await calculate.click();
+  await expect(page.getByRole('status')).toContainText('Target 100% tidak dapat dicapai');
+});

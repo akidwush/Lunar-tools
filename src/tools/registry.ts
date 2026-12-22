@@ -16,5 +16,6 @@ export const toolPages = {
  'text-to-pdf':lazy(()=>import('./text-to-pdf/ToolPage')),
  'quote-generator':lazy(()=>import('./quote-generator/ToolPage')),
  'text-to-vector':lazy(()=>import('./text-to-vector/ToolPage')),
+ 'winrate-calculator':lazy(()=>import('./winrate-calculator/ToolPage')),
  'bmkg':lazy(()=>import('./bmkg/ToolPage')),
 } satisfies Record<ToolId,React.LazyExoticComponent<React.ComponentType>>;
