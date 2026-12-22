@@ -296,3 +296,68 @@ test('SVG → Alight XML previews and exports the selected modes and settings', 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'artifacts/local/svg-to-alight-xml-result-390.png', fullPage: true });
 });
+
+test('Quote Generator highlights selected text and exports the visible quote as JPG', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'quote-generator');
+  const field = page.getByLabel('Kutipan', { exact: true });
+  await field.fill('Setiap langkah kecil berarti.');
+  await field.evaluate((element) => {
+    if (element instanceof HTMLTextAreaElement) element.setSelectionRange(7, 20);
+  });
+  await page.getByRole('button', { name: 'Sorot pilihan' }).click();
+  await expect(field).toHaveValue('Setiap [langkah kecil] berarti.');
+  const author = page.getByLabel('Penulis atau sumber');
+  await author.fill('Lunar');
+  await page.getByRole('button', { name: 'Buat gambar' }).click();
+  const preview = page.getByLabel('Pratinjau gambar kutipan');
+  await expect(preview).toBeVisible();
+  await page.screenshot({ path: 'artifacts/local/quote-generator-result-390.png', fullPage: true });
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Unduh JPG' }).click(),
+  ]);
+  const info = await sharp(await download.path()).metadata();
+  expect(download.suggestedFilename()).toBe('kutipan-lunar.jpg');
+  expect([info.format, info.width, info.height]).toEqual(['jpeg', 1080, 1350]);
+  await author.fill('Dika');
+  await expect(page.getByRole('button', { name: 'Unduh JPG' })).toHaveCount(0);
+});
+
+test('Text to Vector loads a real font and exports editable SVG and Alight XML paths', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await open(page, 'text-to-vector');
+  const text = page.getByLabel('Teks', { exact: true });
+  await text.fill('B');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'bad.ttf', mimeType: 'font/ttf', buffer: Buffer.alloc(24),
+  });
+  await page.getByRole('button', { name: 'Buat vektor' }).click();
+  await expect(page.getByRole('alert')).toContainText('TTF atau OTF');
+  await page.getByLabel('Font lokal').selectOption('serif');
+  await text.fill('BULAN TOOLS');
+  await page.getByLabel('Layer', { exact: true }).selectOption('word');
+  await page.getByLabel('Gaya vektor').selectOption('both');
+  await page.getByLabel('FPS').fill('60');
+  await page.getByRole('button', { name: 'Buat vektor' }).click();
+  await expect(page.getByAltText('Pratinjau teks vektor')).toBeVisible();
+  await expect(page.getByText('2 layer')).toBeVisible();
+  const { readFile } = await import('node:fs/promises');
+  for (const format of ['SVG', 'XML']) {
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Unduh ' + format }).click(),
+    ]);
+    const contents = await readFile(await file.path(), 'utf8');
+    expect(contents).toContain('<path');
+    expect(contents).not.toContain('<text');
+    if (format === 'XML') {
+      expect(contents).toContain('fps="60"');
+      expect(contents).toContain('<path-stroke');
+      expect(contents).toContain('exclude="true"');
+    }
+  }
+  await page.screenshot({ path: 'artifacts/local/text-to-vector-result-1440.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'artifacts/local/text-to-vector-result-390.png', fullPage: true });
+});

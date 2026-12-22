@@ -13,6 +13,8 @@ const paths: Partial<Record<ToolId, string>> = {
   'remove-bg': 'M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M7 16l2-6 3-2 4 3 1 5-5 2z',
   'svg-to-alight-xml': 'M7 2h8l4 4v16H5V2h2m8 0v5h4M10 11l-2 2 2 2m4-4 2 2-2 2',
   'text-to-pdf': 'M5 2h10l5 5v15H5zM15 2v5h5M9 12v-2h7v2m-3.5-2v8m-2 0h4',
+  'quote-generator': 'M8 6H5L3 11v6h6v-6H6m12-5h-3l-2 5v6h6v-6h-3',
+  'text-to-vector': 'M3 6V4h12v2M9 4v13m-3 0h6m2-4 5-4 3 6-5 6z',
   bmkg: 'M2 14h5l2-6 4 12 3-9 2 3h4M4 9a8.5 8.5 0 0 1 16 0',
 };
 export default function ToolGlyph({ id, name }: { id: string; name: string }) {

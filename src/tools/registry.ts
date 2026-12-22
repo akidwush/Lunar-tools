@@ -14,5 +14,7 @@ export const toolPages = {
  'remove-bg':lazy(()=>import('./remove-bg/ToolPage')),
  'svg-to-alight-xml':lazy(()=>import('./svg-to-alight-xml/ToolPage')),
  'text-to-pdf':lazy(()=>import('./text-to-pdf/ToolPage')),
+ 'quote-generator':lazy(()=>import('./quote-generator/ToolPage')),
+ 'text-to-vector':lazy(()=>import('./text-to-vector/ToolPage')),
  'bmkg':lazy(()=>import('./bmkg/ToolPage')),
 } satisfies Record<ToolId,React.LazyExoticComponent<React.ComponentType>>;
