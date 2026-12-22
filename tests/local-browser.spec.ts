@@ -176,3 +176,123 @@ test('catalog shows the same IDs before and after login', async ({ page }) => {
     await page.unroute('**/api/catalog');
   }
 });
+
+test('Remove BG uses real local inference and hands the original and matte to the editor', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const externalAssetRequests: string[] = [];
+  const uploads: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST') uploads.push(request.url());
+    if (/\.(onnx|wasm|mjs)(?:\?|$)/.test(request.url()) && !request.url().startsWith('http://127.0.0.1:5173/')) {
+      externalAssetRequests.push(request.url());
+    }
+  });
+  await open(page, 'remove-bg');
+  const input = page.locator('input[type=file]');
+  await input.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('bad') });
+  await expect(page.getByRole('alert')).toContainText('Pilih JPG');
+  const photo = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="192">
+    <rect width="256" height="192" fill="#80c4e6"/>
+    <path d="M130 183Q112 129 132 82" stroke="#146d3c" stroke-width="9" fill="none"/>
+    <path d="M127 148Q85 147 73 115Q118 109 127 148M126 165Q160 129 183 133Q176 167 126 165" fill="#1a934e"/>
+    <g fill="#d02147"><circle cx="109" cy="63" r="26"/><circle cx="155" cy="63" r="26"/>
+    <circle cx="132" cy="41" r="26"/><circle cx="131" cy="84" r="26"/></g>
+    <circle cx="132" cy="62" r="17" fill="#ffc629"/></svg>`)).png().toBuffer();
+  await input.setInputFiles({ name: 'flower.png', mimeType: 'image/png', buffer: photo });
+  await page.getByRole('button', { name: 'Hapus latar' }).click();
+  await expect(page.getByRole('button', { name: 'Unduh PNG' })).toBeVisible({ timeout: 70_000 });
+  await expect(page.getByAltText('Hasil tanpa latar')).toBeVisible();
+  await page.getByRole('button', { name: 'Lihat asli' }).click();
+  await expect(page.getByAltText('Gambar asli')).toBeVisible();
+  await page.getByRole('button', { name: 'Lihat hasil' }).click();
+
+  // With the active worker and weights loaded, a second inference runs offline.
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Hapus latar' }).click();
+  await expect(page.getByRole('button', { name: 'Unduh PNG' })).toBeVisible({ timeout: 30_000 });
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Unduh PNG' }).click(),
+  ]);
+  const downloaded = await download.path();
+  const { data, info } = await sharp(downloaded).raw().toBuffer({ resolveWithObject: true });
+  expect(download.suggestedFilename()).toBe('flower-tanpa-latar.png');
+  expect([info.width, info.height, info.channels]).toEqual([256, 192, 4]);
+  const alpha = (x: number, y: number) => data[(y * 256 + x) * 4 + 3];
+  expect(alpha(10, 10)).toBeLessThan(40);
+  expect(alpha(132, 62)).toBeGreaterThan(180);
+  expect(externalAssetRequests).toEqual([]);
+  expect(uploads).toEqual([]);
+  await page.screenshot({ path: 'artifacts/local/remove-bg-result-390.png', fullPage: true });
+
+  await context.setOffline(false);
+  await page.getByRole('button', { name: 'Buka editor latar' }).click();
+  await expect(page).toHaveURL(/#\/tools\/remove-bg-editor$/);
+  const canvas = page.getByLabel('Kanvas gambar');
+  await expect(canvas).toBeVisible();
+  const pixel = () => canvas.evaluate((element) => {
+    if (!(element instanceof HTMLCanvasElement)) return [];
+    return Array.from(element.getContext('2d')?.getImageData(10, 10, 1, 1).data ?? []);
+  });
+  await expect.poll(async () => (await pixel())[3]).toBeLessThan(40);
+  const bounds = await canvas.boundingBox();
+  if (!bounds) throw Error('Editor canvas has no bounds');
+  await page.getByLabel('Alat').selectOption('restore');
+  await canvas.click({ position: { x: 10 * bounds.width / 256, y: 10 * bounds.height / 192 } });
+  await expect.poll(pixel).toEqual([128, 196, 230, 255]);
+  await page.getByRole('button', { name: 'Urungkan' }).click();
+  await expect.poll(async () => (await pixel())[3]).toBeLessThan(40);
+  await page.screenshot({ path: 'artifacts/local/remove-bg-editor-result-390.png', fullPage: true });
+});
+
+test('SVG → Alight XML previews and exports the selected modes and settings', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await open(page, 'svg-to-alight-xml');
+  const input = page.locator('input[type=file]');
+  async function choose(svg: string) {
+    await input.setInputFiles({ name: 'badge.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
+  }
+  await choose('<svg><script>throw Error(1)</script></svg>');
+  await expect(page.getByRole('alert')).toContainText('konten aktif');
+  await choose(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100">
+    <rect id="Left" x="15" y="15" width="42" height="70" rx="8" fill="#cc326f"/>
+    <path id="Moon" d="M92 10 C31 13 31 87 92 90 C65 72 65 26 92 10 Z" fill="#6d52c4"/>
+    <rect id="Right" x="116" y="17" width="30" height="66" rx="5" fill="#cc326f"/>
+    <path id="Patch" d="M154 90h1v1h-1z" fill="#cc326f"/>
+  </svg>`);
+  await expect(page.getByAltText('Pratinjau layer Alight XML')).toBeVisible();
+  await expect(page.getByText('4 bentuk')).toBeVisible();
+  const mode = page.getByLabel('Mode konversi');
+  await mode.selectOption('small-patch-cleanup');
+  await page.getByRole('button', { name: 'Buat XML' }).click();
+  await expect(page.getByText('1 patch dihapus')).toBeVisible();
+  await expect(page.getByText('3 bentuk')).toBeVisible();
+  await mode.selectOption('color-groups');
+  await page.getByLabel('Lebar kanvas (px)').fill('320');
+  await page.getByLabel('Tinggi kanvas (px)').fill('200');
+  await page.getByLabel('FPS').fill('60');
+  await page.getByLabel('Durasi (ms)').fill('3000');
+  await page.locator('summary').click();
+  await page.getByLabel('Nama layer 2').fill('Bulan');
+  await page.getByLabel('Sertakan layer 4').uncheck();
+  await expect(page.getByRole('button', { name: 'Unduh XML' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Buat XML' }).click();
+  await expect(page.getByAltText('Pratinjau layer Alight XML')).toBeVisible();
+  await expect(page.getByText('2 grup warna')).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Unduh XML' }).click(),
+  ]);
+  const { readFile } = await import('node:fs/promises');
+  const xml = await readFile(await download.path(), 'utf8');
+  expect(download.suggestedFilename()).toBe('badge.xml');
+  expect(xml).toContain('width="320" height="200"');
+  expect(xml).toContain('totalTime="3000" fps="60"');
+  expect(xml).toContain('embedScene');
+  expect(xml).toContain('label="Bulan"');
+  expect(xml).not.toContain('label="Patch"');
+  await page.screenshot({ path: 'artifacts/local/svg-to-alight-xml-result-1440.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'artifacts/local/svg-to-alight-xml-result-390.png', fullPage: true });
+});

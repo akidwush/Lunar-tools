@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Studio, save } from '../shared/Local';
 import type { Command, Reply } from './worker';
+import { claimEditorTransfer } from './transfer';
 export default function Editor() {
   const canvas = useRef<HTMLCanvasElement>(null),
     worker = useRef<Worker | null>(null),
@@ -25,9 +26,19 @@ export default function Editor() {
     if (!worker.current) return;
     pending.current++;
     wait(true);
-    worker.current.postMessage(m, m.op === 'init' ? [m.bitmap] : []);
+    worker.current.postMessage(m, m.op === 'init' ? [m.bitmap, ...(m.result ? [m.result] : [])] : []);
   }
-  async function open(file: File) {
+  useEffect(() => {
+    // Strict Mode replays effects. Claim the one-shot transfer on the settled mount.
+    let mounted = true;
+    queueMicrotask(() => {
+      if (!mounted) return;
+      const transfer = claimEditorTransfer();
+      if (transfer) void open(transfer.source, transfer.result);
+    });
+    return () => { mounted = false; };
+  }, []);
+  async function open(file: File, cutout?: Blob) {
     worker.current?.terminate();
     update(undefined);
     pending.current = 0;
@@ -54,20 +65,30 @@ export default function Editor() {
       update(data.history);
       wait(--pending.current > 0);
     };
+    let bitmap: ImageBitmap | undefined;
+    let result: ImageBitmap | undefined;
     try {
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 15 * 1024 ** 2)
         return failed();
-      const bitmap = await createImageBitmap(file);
+      bitmap = await createImageBitmap(file);
       const target = canvas.current;
       if (w !== worker.current || !target || bitmap.width * bitmap.height > 3000000) {
-        bitmap.close();
         return failed();
+      }
+      if (cutout) {
+        result = await createImageBitmap(cutout);
+        if (w !== worker.current || result.width !== bitmap.width || result.height !== bitmap.height)
+          return failed();
       }
       target.width = bitmap.width;
       target.height = bitmap.height;
-      post({ op: 'init', bitmap });
+      post({ op: 'init', bitmap, result });
+      bitmap = result = undefined;
     } catch {
       failed();
+    } finally {
+      bitmap?.close();
+      result?.close();
     }
   }
   function draw(e: PointerEvent<HTMLCanvasElement>) {

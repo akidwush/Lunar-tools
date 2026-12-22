@@ -10,6 +10,8 @@ const paths: Partial<Record<ToolId, string>> = {
   'pdf-lab': 'M6 4V2h10l4 4v12h-3M16 2v4h4M3 6h10l3 3v13H3zM6 13h7m-7 4h4',
   'anime-layer-splitter': 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
   'remove-bg-editor': 'M3 9V4h6m6 0h6v5M3 15v5h5m8 0h5M8 14l9-9 5 5-10 10H9l-4-4 3-2m1-1 5 5',
+  'remove-bg': 'M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M7 16l2-6 3-2 4 3 1 5-5 2z',
+  'svg-to-alight-xml': 'M7 2h8l4 4v16H5V2h2m8 0v5h4M10 11l-2 2 2 2m4-4 2 2-2 2',
   'text-to-pdf': 'M5 2h10l5 5v15H5zM15 2v5h5M9 12v-2h7v2m-3.5-2v8m-2 0h4',
   bmkg: 'M2 14h5l2-6 4 12 3-9 2 3h4M4 9a8.5 8.5 0 0 1 16 0',
 };

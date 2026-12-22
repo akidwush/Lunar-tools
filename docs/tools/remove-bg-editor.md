@@ -2,7 +2,7 @@
 
 `remove-bg-editor` · tools · offline · kontrak v1
 
-Editor manual untuk raster hingga 3 MP, 15 MiB. Worker memulai mask dari alpha asli, toleransi warna 20, diameter kuas 24 px, kekerasan 80%. Hapus, pulihkan, rapikan 1–3 px, undo/redo dan ekspor PNG. Tanpa segmentasi AI.
+Editor manual untuk raster hingga 3 MP, 15 MiB. Worker memulai mask dari alpha asli, toleransi warna 20, diameter kuas 24 px, kekerasan 80%. Hapus, pulihkan, rapikan 1–3 px, undo/redo dan ekspor PNG. Editor juga menerima PNG hasil Remove BG beserta raster sumber melalui transfer memori sekali pakai. Kuas pulihkan mempertahankan referensi ke sumber dan reset mengembalikan mask awal.
 
 Halaman React di `src/tools/remove-bg-editor/`. Katalog memeriksa akses sebelum membuka halaman. Registrasi awal nonaktif untuk Member. Pemrosesan lokal tanpa upload. Menutup halaman menghentikan worker jika digunakan.
 

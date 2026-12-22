@@ -15,6 +15,8 @@ export const implementedTools=[
  {id:'pdf-lab',name:'PDF Lab',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'anime-layer-splitter',name:'Anime Layer Splitter',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'remove-bg-editor',name:'Editor latar',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'remove-bg',name:'Remove BG',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'svg-to-alight-xml',name:'SVG → Alight XML',mode:'offline',contractVersion:1,registration:registration('converter')},
  {id:'text-to-pdf',name:'Auto PDF',mode:'offline',contractVersion:1,registration:registration('converter')},
  {id:'bmkg',name:'BMKG Indonesia',mode:'online',contractVersion:1,registration:registration('tools')},
 ] as const satisfies readonly ToolDefinition[];

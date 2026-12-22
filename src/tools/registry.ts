@@ -11,6 +11,8 @@ export const toolPages = {
  'pdf-lab':lazy(()=>import('./pdf-lab/ToolPage')),
  'anime-layer-splitter':lazy(()=>import('./anime-layer-splitter/ToolPage')),
  'remove-bg-editor':lazy(()=>import('./remove-bg-editor/ToolPage')),
+ 'remove-bg':lazy(()=>import('./remove-bg/ToolPage')),
+ 'svg-to-alight-xml':lazy(()=>import('./svg-to-alight-xml/ToolPage')),
  'text-to-pdf':lazy(()=>import('./text-to-pdf/ToolPage')),
  'bmkg':lazy(()=>import('./bmkg/ToolPage')),
 } satisfies Record<ToolId,React.LazyExoticComponent<React.ComponentType>>;
