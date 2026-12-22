@@ -336,7 +336,7 @@ test('Text to Vector loads a real font and exports editable SVG and Alight XML p
   await expect(page.getByRole('alert')).toContainText('TTF atau OTF');
   await page.getByLabel('Font lokal').selectOption('serif');
   await text.fill('BULAN TOOLS');
-  await page.getByLabel('Layer', { exact: true }).selectOption('word');
+  await page.getByRole('combobox', { name: 'Layer', exact: true }).selectOption('word');
   await page.getByLabel('Gaya vektor').selectOption('both');
   await page.getByLabel('FPS').fill('60');
   await page.getByRole('button', { name: 'Buat vektor' }).click();

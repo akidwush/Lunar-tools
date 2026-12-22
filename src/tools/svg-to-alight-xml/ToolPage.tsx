@@ -19,13 +19,14 @@ export default function SvgToAlightXml() {
 
   function stop() {
     clearTimeout(timer.current);
+    timer.current = undefined;
     worker.current?.terminate();
     worker.current = null;
   }
   useEffect(() => stop, []);
 
   function run(command: Command) {
-    stop();
+    if (timer.current !== undefined) stop();
     setResult(undefined);
     setError('');
     setBusy(true);
@@ -35,11 +36,12 @@ export default function SvgToAlightXml() {
       setError(message);
     }
     try {
-      const job = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+      const job = worker.current ?? new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
       worker.current = job;
       job.onmessage = ({ data }: MessageEvent<Reply>) => {
         if (worker.current !== job) return;
-        stop();
+        clearTimeout(timer.current);
+        timer.current = undefined;
         setBusy(false);
         if ('options' in data) setOptions(data.options);
         if ('error' in data) setError(data.error);

@@ -5,8 +5,9 @@
 Pilih SVG UTF-8 hingga 2 MiB. Worker melakukan parsing, validasi, transformasi
 geometri, pembuatan preview SVG dan serialisasi XML Alight Motion 5.0.273
 Android (ff106). Batas 4.000 layer, 12.000 elemen, dan kedalaman 40.
-Worker berhenti saat proses dibatalkan, input diganti, halaman ditutup,
-atau konversi mencapai 30 detik. Tidak ada API atau upload.
+Worker yang sudah dimuat dipakai ulang untuk konversi berikutnya. Proses
+aktif berhenti saat dibatalkan, input diganti, halaman ditutup, atau
+konversi mencapai 30 detik. Tidak ada API atau upload.
 
 Atur nama proyek, kanvas 1–4096 px per sisi, FPS 1–240, durasi 100–600.000 ms,
 seleksi dan nama layer, serta grup SVG. Ukuran awal berasal dari SVG atau
