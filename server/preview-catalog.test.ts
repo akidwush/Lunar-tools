@@ -1,3 +1,4 @@
+import {implementedTools} from './tools/manifest.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {previewEnabled,previewOwnerEnabled,previewEntries} from './preview-catalog.ts';
@@ -11,10 +12,10 @@ test('preview projection requires authenticated owner and exact Vercel preview e
 test('only missing implemented IDs in active existing categories appear in preview',()=>{
  const categories=[{id:'tools',active:true},{id:'converter',active:true}];
  const rows=previewEntries([{id:'auto-trace'}],categories);
- assert.deepEqual(rows.map(t=>t.id),['image-upscale']);
+ assert.deepEqual(rows.map(t=>t.id),implementedTools.slice(1).map(t=>t.id));
  assert.equal(rows[0].preview_only,true);
  assert.equal(rows[0].access_policy,'member');
- assert.deepEqual(previewEntries([{id:'auto-trace'},{id:'image-upscale'}],categories),[]);
+ assert.deepEqual(previewEntries(implementedTools,categories),[]);
  assert.deepEqual(previewEntries([{id:'auto-trace'}],[{id:'tools',active:false}]),[]);
 });
 

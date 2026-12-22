@@ -1,0 +1,9 @@
+# Editor latar
+
+`remove-bg-editor` · tools · offline · kontrak v1
+
+Editor manual untuk raster hingga 3 MP, 15 MiB. Worker memulai mask dari alpha asli, toleransi warna 20, diameter kuas 24 px, kekerasan 80%. Hapus, pulihkan, rapikan 1–3 px, undo/redo dan ekspor PNG. Tanpa segmentasi AI.
+
+Halaman React di `src/tools/remove-bg-editor/`. Katalog memeriksa akses sebelum membuka halaman. Registrasi awal nonaktif untuk Member. Pemrosesan lokal tanpa upload. Menutup halaman menghentikan worker jika digunakan.
+
+[Sumber dika-nexora-ganteng](https://github.com/akidwush/dika-nexora-ganteng/blob/db0caaa9def87f8b159b0b4ff7fffecc8ff30584/assets/js/features/remove-bg-refine-core.js). Izin redistribusi publik belum diverifikasi. Pengujian di `src/tools/local-engines.test.ts` dan `tests/local-browser.spec.ts`. Belum ada benchmark lintas perangkat.

@@ -1,0 +1,97 @@
+.local-tool {
+  --ink: #faf7ff;
+  --muted: #ded1f2;
+  --accent: #cfadff;
+  --field: #211a30;
+  --surface: #44305f;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.local-tool h2 {
+  font-size: 21px;
+  font-weight: 600;
+}
+.local-tool label,
+.local-tool form,
+.local-tool fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+}
+.local-tool form,
+.local-tool fieldset {
+  gap: 14px;
+}
+.local-tool :is(input, select, textarea, button, a, output) {
+  background: var(--field);
+  border: 1px solid #ffffff29;
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+  accent-color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.local-tool input[type='range'] {
+  padding: 0;
+}
+.local-tool :is(button, a) {
+  cursor: pointer;
+  text-align: center;
+  background: var(--surface);
+  font-weight: 600;
+}
+.local-tool :is(button, a).primary {
+  background: var(--accent);
+  color: var(--field);
+}
+.local-tool :disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.local-tool :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.local-tool .pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.local-tool img {
+  max-height: 320px;
+  object-fit: contain;
+  max-width: 100%;
+  margin: auto;
+  border-radius: 8px;
+}
+.local-tool [role='alert'] {
+  color: #ffbbca;
+}
+.local-tool output {
+  white-space: pre-wrap;
+  max-height: 210px;
+  overflow: auto;
+  display: block;
+  font-family: monospace;
+  font-size: 16px;
+}
+.local-tool .check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.local-tool .check input {
+  width: 22px;
+}
+.local-tool progress {
+  width: 100%;
+  accent-color: var(--accent);
+}

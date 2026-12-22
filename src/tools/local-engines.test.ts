@@ -1,0 +1,155 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PDFDocument } from 'pdf-lib';
+import sharp from 'sharp';
+import { buildPayload, create, dimensions, toSvg } from './qr-generator/engine.ts';
+import { processPixels } from './image-to-png/engine.ts';
+import { convert } from './morse/engine.ts';
+import { generate } from './password-generator/engine.ts';
+import { localSvg } from './placeholder-studio/engine.ts';
+import { create as editor } from './remove-bg-editor/engine.ts';
+import { ranges } from './pdf-lab/ranges.ts';
+import { run, inspect, type Options } from './pdf-lab/engine.ts';
+import { runJob } from './anime-layer-splitter/engine.ts';
+import { psdFixture } from './anime-layer-splitter/fixture.ts';
+
+test('QR payloads, byte limit, escaping and export constraints', () => {
+  assert.equal(
+    buildPayload('wifi', { ssid: 'A;B', security: 'nopass', hidden: 'on' }),
+    'WIFI:T:nopass;S:A\\;B;H:true;;',
+  );
+  assert.equal(buildPayload('url', { url: 'example.org' }), 'https://example.org/');
+  assert.equal(
+    buildPayload('whatsapp', { phone: '+62 81234567', message: 'a b' }),
+    'https://wa.me/6281234567?text=a%20b',
+  );
+  assert.equal(buildPayload('email', { email: 'a@b.com', subject: 'hi' }), 'mailto:a@b.com?subject=hi&body=');
+  assert.match(buildPayload('contact', { name: 'Dika' }), /^BEGIN:VCARD\r\n/);
+  assert.throws(() => buildPayload('text', { text: 'é'.repeat(1001) }));
+  assert.throws(() => buildPayload('url', { url: 'javascript:alert(1)' }));
+  const input = { type: 'text', fields: { text: '🌙' } };
+  assert.throws(() => create({ ...input, background: '#000000' }));
+  const qr = create(input);
+  assert.equal(qr.bytes, 4);
+  assert.equal(qr.version, 1);
+  assert.match(toSvg(qr, 512), /viewBox="0 0 29 29"/);
+  assert.throws(() => dimensions(qr, 500));
+});
+test('Morse conversion and password pool', () => {
+  assert.equal(convert('SOS 2', false), '... --- ... / ..---');
+  assert.equal(convert('... --- ... / ..---', true), 'SOS 2');
+  assert.equal(convert('....-.-', true), '?');
+  for (const n of [8, 14, 32]) {
+    const pass = generate(n);
+    assert.equal(pass.length, n);
+    assert.match(pass, /^[a-zA-Z0-9!@#$%^&*()]+$/);
+  }
+});
+test('placeholder escapes SVG and keeps line alignment', () => {
+  const config = {
+    width: 200,
+    height: 100,
+    text: '<script>\nx',
+    transparent: true,
+    font: 'lato',
+    align: 'left',
+    textColor: '#ffffff',
+    background: '#000000',
+    autoFit: true,
+  };
+  const svg = localSvg(config);
+  assert.match(svg, /&lt;script&gt;/);
+  assert.doesNotMatch(svg, /<rect|<script/);
+  assert.match(svg, /text-anchor="start"/);
+  assert.throws(() => localSvg({ ...config, width: 4001 }));
+});
+test('PNG exact conversion preserves alpha and color, palette uses weighted samples', () => {
+  const bytes = Uint8ClampedArray.of(255, 0, 0, 255, 0, 0, 255, 128, 2, 4, 6, 0);
+  assert.deepEqual(processPixels(bytes, 3, 1, { noise: 0, smooth: 0 }).pixels, bytes);
+  assert.deepEqual(processPixels(bytes, 3, 1, { colors: 2 }).palette, [
+    [0, 0, 255],
+    [255, 0, 0],
+  ]);
+  assert.throws(() => processPixels(bytes, 4097, 1), /DIMENSIONS/);
+  assert.throws(() => processPixels(bytes, 3, 2), /BUFFER/);
+});
+test('connected region deletion, undo, redo and cancelled brush', () => {
+  const bytes = Uint8ClampedArray.of(255, 0, 0, 255, 0, 0, 255, 255, 255, 0, 0, 255);
+  const e = editor(3, 1, bytes, bytes);
+  e.wand(0, 0, 0);
+  assert.equal(e.patch().data[3], 0);
+  assert.equal(e.patch().data[11], 255);
+  e.undo();
+  assert.deepEqual(e.patch().data, bytes);
+  e.redo();
+  e.begin();
+  e.stroke([{ x: 0, y: 0 }], { mode: 'restore', radius: 1, hardness: 1 });
+  e.rollback();
+  assert.equal(e.patch().data[3], 0);
+});
+test('PSD mixed RAW, RLE, ZIP, prediction and nested groups', async () => {
+  const file = new File([Uint8Array.from(psdFixture())], 'fixture.psd');
+  const previews: Blob[] = [];
+  await runJob(file, { preview: true, indices: [], full: false }, (e) => {
+    if (e.type === 'thumbnail') previews.push(e.blob);
+    if (e.type === 'info') assert.equal(e.layers.filter((l) => l.pixel && l.effectiveHidden).length, 2);
+  });
+  assert.equal(previews.length, 2);
+  const data = await sharp(Buffer.from(await previews[0].arrayBuffer()))
+    .raw()
+    .toBuffer();
+  assert.deepEqual([...data], [255, 0, 10, 0, 20, 40, 60, 128]);
+  const zip = await runJob(file, { preview: false, indices: [2], full: true }, () => {});
+  assert.ok(zip);
+  assert.match(await zip.text(), /manifest.json/);
+  await assert.rejects(runJob(file, { preview: false, indices: [], full: false }, () => {}));
+});
+test('PDF Lab round trips every mode', async () => {
+  const doc = await PDFDocument.create();
+  const first = doc.addPage();
+  doc.addPage();
+  doc.getForm().createTextField('nama').addToPage(first);
+  const input = { mime: 'application/pdf', bytes: Uint8Array.from(await doc.save()).buffer };
+  const job = (mode: string, options: Partial<Options> = {}) =>
+    run({
+      id: 1,
+      mode,
+      options: { filename: 'test', ...options },
+      files: mode === 'merge' ? [input, input] : [input],
+    });
+  assert.equal((await inspect((await job('merge'))[0].bytes)).count, 4);
+  const groups = ranges('2-1;1', 2);
+  assert.deepEqual(groups, [[0, 1], [0]]);
+  assert.equal((await job('split', { groups })).length, 2);
+  const rotated = await PDFDocument.load(
+    (await job('organize', { order: [1], rotations: { 1: 90 } }))[0].bytes,
+  );
+  assert.equal(rotated.getPage(0).getRotation().angle, 90);
+  assert.equal((await inspect((await job('metadata', { title: 'Lunar' }))[0].bytes)).title, 'Lunar');
+  assert.equal(
+    (await inspect((await job('forms', { values: { nama: 'Dika' } }))[0].bytes)).fields[0].value,
+    'Dika',
+  );
+  for (const mode of ['watermark', 'text'])
+    assert.equal((await inspect((await job(mode, { text: 'Lunar', targetAll: true }))[0].bytes)).count, 2);
+  const png = await sharp({ create: { width: 32, height: 32, channels: 4, background: 'red' } })
+    .png()
+    .toBuffer();
+  const [image] = await run({
+    mode: 'images',
+    id: 1,
+    files: [{ mime: 'image/png', bytes: Uint8Array.from(png).buffer }],
+    options: { filename: 'images' },
+  });
+  assert.equal((await inspect(image.bytes)).count, 1);
+});
+
+import { generate as paginate } from './text-to-pdf/engine.ts';
+test('Auto PDF paginates sections and enforces character limits', async () => {
+  const s = { title: 'Bagian', content: 'Lunar' };
+  const result = await paginate({ sections: [s, s], filename: 'Catatan saya.pdf' });
+  assert.equal(result.filename, 'Catatan-saya.pdf');
+  assert.equal(result.pages, 2);
+  assert.equal((await PDFDocument.load(result.bytes)).getTitle(), 'Bagian');
+  await assert.rejects(paginate({ sections: [{ ...s, content: 'a'.repeat(80001) }], filename: '' }));
+});

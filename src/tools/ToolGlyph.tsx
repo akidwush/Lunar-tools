@@ -1,0 +1,25 @@
+import { isImplementedTool, type ToolId } from '../../server/tools/manifest';
+
+// Geometry shares the launcher's stroke, viewBox and foreground color.
+const paths: Partial<Record<ToolId, string>> = {
+  'qr-generator': 'M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM13 13h3v3h-3zM20 13v3m-7 4h3m3-1h2v2',
+  'image-to-png': 'M3 7V4h12l6 6v10H3V7m12-3v6h6M4 18l5-6 5 5 2-2 4 4M7 8h.5',
+  morse: 'M3 7h.5M7 7h10m3.5 0h.5M3 12h6m3 0h.5M16 12h5M3 17h.5M7 17h.5M11 17h.5M15 17h6',
+  'password-generator': 'M4 8v8m-3-6 6 4m-6 0 6-4m5-2v8m-3-6 6 4m-6 0 6-4m5-2v8m-3-6 6 4m-6 0 6-4',
+  'placeholder-studio': 'M3 4h18v16H3zM3 4l18 16M3 20 21 4',
+  'pdf-lab': 'M6 4V2h10l4 4v12h-3M16 2v4h4M3 6h10l3 3v13H3zM6 13h7m-7 4h4',
+  'anime-layer-splitter': 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+  'remove-bg-editor': 'M3 9V4h6m6 0h6v5M3 15v5h5m8 0h5M8 14l9-9 5 5-10 10H9l-4-4 3-2m1-1 5 5',
+  'text-to-pdf': 'M5 2h10l5 5v15H5zM15 2v5h5M9 12v-2h7v2m-3.5-2v8m-2 0h4',
+  bmkg: 'M2 14h5l2-6 4 12 3-9 2 3h4M4 9a8.5 8.5 0 0 1 16 0',
+};
+export default function ToolGlyph({ id, name }: { id: string; name: string }) {
+  const glyph = isImplementedTool(id) ? paths[id] : undefined;
+  return glyph ? (
+    <path d={glyph} />
+  ) : (
+    <text x="12" y="16" textAnchor="middle" fontSize="12" fill="currentColor" stroke="none">
+      {name.slice(0, 2).toUpperCase()}
+    </text>
+  );
+}
