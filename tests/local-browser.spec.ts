@@ -431,3 +431,59 @@ test('Smart Cutout uses MagicTouch WASM to select and export a transparent objec
   await page.getByRole('button', { name: 'Urungkan titik' }).click();
   await expect(make).toBeDisabled();
 });
+
+test('Avatar Studio renders and downloads local avatars and round-trips settings', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const outsideRequests: string[] = [];
+  context.on('request', (request) => {
+    if (/^https?:/.test(request.url()) && !request.url().startsWith('http://127.0.0.1:5173/')) {
+      outsideRequests.push(request.url());
+    }
+  });
+  await open(page, 'avatar-studio');
+  await context.setOffline(true);
+  const seed = page.getByRole('textbox', { name: 'Seed', exact: true });
+  const style = page.getByRole('combobox', { name: 'Gaya', exact: true });
+  await seed.fill('Lunar Studio');
+  await style.selectOption('initials');
+  await page.getByRole('combobox', { name: 'Ukuran', exact: true }).selectOption('256');
+  await page.getByRole('checkbox', { name: 'Transparan' }).check();
+  const preview = page.getByAltText('Pratinjau avatar');
+  await expect.poll(() => preview.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBe(256);
+
+  const { readFile } = await import('node:fs/promises');
+  async function download(button: string) {
+    const [file] = await Promise.all([
+      page.waitForEvent('download'), page.getByRole('button', { name: button, exact: true }).click(),
+    ]);
+    return file;
+  }
+  const svg = await download('Unduh SVG');
+  expect(svg.suggestedFilename()).toBe('avatar-lunar.svg');
+  const markup = await readFile(await svg.path(), 'utf8');
+  expect(markup).toMatch(/<svg\b[^>]*width="256"/);
+  const png = await download('Unduh PNG');
+  const pngImage = sharp(await png.path());
+  const info = await pngImage.metadata();
+  expect([info.format, info.width, info.height, info.hasAlpha]).toEqual(['png', 256, 256, true]);
+  const alpha = (await pngImage.stats()).channels[3];
+  expect([alpha.min, alpha.max]).toEqual([0, 255]);
+  const config = await download('Unduh konfigurasi');
+  expect(JSON.parse(await readFile(await config.path(), 'utf8'))).toMatchObject({
+    version: 1, style: 'initials', seed: 'Lunar Studio', size: 256, transparent: true,
+  });
+  await seed.fill('Other seed');
+  const input = page.getByLabel('Impor konfigurasi');
+  await input.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"style":"remote"}') });
+  await expect(page.getByRole('alert')).toContainText('JSON konfigurasi');
+  await expect(seed).toHaveValue('Other seed');
+  await input.setInputFiles(await config.path());
+  await expect(seed).toHaveValue('Lunar Studio');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const restored = await download('Unduh SVG');
+  expect(await readFile(await restored.path(), 'utf8')).toEqual(markup);
+  expect(outsideRequests).toEqual([]);
+  await page.screenshot({ path: 'artifacts/local/avatar-studio-result-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/avatar-studio-result-1440.png', fullPage: true });
+});

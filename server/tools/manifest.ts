@@ -22,6 +22,7 @@ export const implementedTools=[
  {id:'text-to-vector',name:'Text to Vector',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'winrate-calculator',name:'Kalkulator Win Rate',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'smart-cutout',name:'Smart Cutout',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'avatar-studio',name:'Avatar Studio',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'bmkg',name:'BMKG Indonesia',mode:'online',contractVersion:1,registration:registration('tools')},
 ] as const satisfies readonly ToolDefinition[];
 export type ToolId=typeof implementedTools[number]['id'];
