@@ -16,6 +16,7 @@ const paths: Partial<Record<ToolId, string>> = {
   'quote-generator': 'M8 6H5L3 11v6h6v-6H6m12-5h-3l-2 5v6h6v-6h-3',
   'text-to-vector': 'M3 6V4h12v2M9 4v13m-3 0h6m2-4 5-4 3 6-5 6z',
   'winrate-calculator': 'M5 19 19 5M9 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm10 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
+  'smart-cutout': 'M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M8 16l2-6 5-3 2 6-5 4z',
   bmkg: 'M2 14h5l2-6 4 12 3-9 2 3h4M4 9a8.5 8.5 0 0 1 16 0',
 };
 export default function ToolGlyph({ id, name }: { id: string; name: string }) {
