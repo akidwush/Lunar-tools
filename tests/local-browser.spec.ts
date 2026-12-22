@@ -300,7 +300,7 @@ test('SVG → Alight XML previews and exports the selected modes and settings', 
 test('Quote Generator highlights selected text and exports the visible quote as JPG', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, 'quote-generator');
-  const field = page.getByLabel('Kutipan', { exact: true });
+  const field = page.getByRole('textbox', { name: 'Kutipan', exact: true });
   await field.fill('Setiap langkah kecil berarti.');
   await field.evaluate((element) => {
     if (element instanceof HTMLTextAreaElement) element.setSelectionRange(7, 20);
@@ -327,7 +327,7 @@ test('Quote Generator highlights selected text and exports the visible quote as 
 test('Text to Vector loads a real font and exports editable SVG and Alight XML paths', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await open(page, 'text-to-vector');
-  const text = page.getByLabel('Teks', { exact: true });
+  const text = page.getByRole('textbox', { name: 'Teks', exact: true });
   await text.fill('B');
   await page.locator('input[type=file]').setInputFiles({
     name: 'bad.ttf', mimeType: 'font/ttf', buffer: Buffer.alloc(24),
