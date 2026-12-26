@@ -3,7 +3,31 @@ export interface ToolDefinition {
  readonly id:string; readonly name:string; readonly mode:ToolMode; readonly contractVersion:number;
  readonly registration:{readonly categoryId:string;readonly defaultAccess:'member';readonly defaultActive:false};
 }
-export const implementedTools=[{id:'auto-trace',name:'Auto Trace',mode:'hybrid',contractVersion:1,registration:{categoryId:'converter',defaultAccess:'member',defaultActive:false}},{id:'image-upscale',name:'Perbesar Gambar 4x',mode:'online',contractVersion:1,registration:{categoryId:'tools',defaultAccess:'member',defaultActive:false}}] as const satisfies readonly ToolDefinition[];
+const registration = (categoryId:string) => ({categoryId,defaultAccess:'member',defaultActive:false} as const);
+export const implementedTools=[
+ {id:'auto-trace',name:'Auto Trace',mode:'hybrid',contractVersion:1,registration:registration('converter')},
+ {id:'image-upscale',name:'Perbesar Gambar 4x',mode:'online',contractVersion:1,registration:registration('tools')},
+ {id:'qr-generator',name:'QR Generator',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'image-to-png',name:'Image to PNG',mode:'offline',contractVersion:1,registration:registration('converter')},
+ {id:'morse',name:'Morse Code',mode:'offline',contractVersion:1,registration:registration('converter')},
+ {id:'password-generator',name:'Password Generator',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'placeholder-studio',name:'Placeholder Studio',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'pdf-lab',name:'PDF Lab',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'anime-layer-splitter',name:'Anime Layer Splitter',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'remove-bg-editor',name:'Editor latar',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'remove-bg',name:'Remove BG',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'svg-to-alight-xml',name:'SVG → Alight XML',mode:'offline',contractVersion:1,registration:registration('converter')},
+ {id:'text-to-pdf',name:'Auto PDF',mode:'offline',contractVersion:1,registration:registration('converter')},
+ {id:'quote-generator',name:'Quote Generator',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'text-to-vector',name:'Text to Vector',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'winrate-calculator',name:'Kalkulator Win Rate',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'smart-cutout',name:'Smart Cutout',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'avatar-studio',name:'Avatar Studio',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'motion-2d',name:'Motion 2D',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'virus-scan',name:'Virus Scan',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'space-explorer',name:'Space Explorer',mode:'online',contractVersion:1,registration:registration('tools')},
+ {id:'bmkg',name:'BMKG Indonesia',mode:'online',contractVersion:1,registration:registration('tools')},
+] as const satisfies readonly ToolDefinition[];
 export type ToolId=typeof implementedTools[number]['id'];
 export type ServerToolId=Extract<typeof implementedTools[number],{mode:'online'|'hybrid'}>['id'];
 export function isImplementedTool(id:string):id is ToolId{return implementedTools.some(tool=>tool.id===id);}

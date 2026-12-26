@@ -1,0 +1,60 @@
+.alight-preview {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  min-height: 160px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #211a30;
+}
+
+.alight-preview img {
+  width: 100%;
+  min-height: 120px;
+  background: repeating-conic-gradient(#463951 0 25%, #2b2435 0 50%) 0 / 20px 20px;
+}
+
+.alight-preview figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--muted);
+}
+
+.alight-layers summary {
+  display: list-item;
+  min-height: 44px;
+  padding-block: 10px;
+  cursor: pointer;
+}
+
+.alight-layers ul {
+  display: grid;
+  gap: 6px;
+  max-height: 260px;
+  overflow: auto;
+  padding: 8px 4px;
+}
+
+.alight-layers li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.alight-layers input[type='checkbox'] {
+  justify-self: start;
+  width: 20px;
+  margin-inline: 8px;
+}
+
+.alight-layers .pair {
+  margin-block: 8px;
+}
+
+.alight-layer-toggle {
+  min-height: 44px;
+  cursor: pointer;
+  align-items: center;
+}

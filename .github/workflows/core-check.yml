@@ -17,9 +17,9 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: node --experimental-strip-types --test server/*.test.ts
       - run: node --experimental-strip-types --test server/tools/*.test.ts
-      - run: node --experimental-strip-types --test server/tools/auto-trace/*.test.ts
+      - run: node --experimental-strip-types --test server/tools/auto-trace/*.test.ts server/tools/bmkg/*.test.ts server/tools/space-explorer/*.test.ts
       - run: node --experimental-strip-types --test server/tools/image-upscale/*.test.ts server/tools/image-upscale/providers/*.test.ts
-      - run: node --experimental-strip-types --test src/tools/svg-viewport.test.ts
+      - run: node --experimental-strip-types --test src/tools/svg-viewport.test.ts src/tools/local-engines.test.ts src/tools/remove-bg/raster.test.ts src/tools/svg-to-alight-xml/converter.test.ts src/tools/quote-generator/layout.test.ts src/tools/text-to-vector/engine.test.ts src/tools/winrate-calculator/engine.test.ts src/tools/smart-cutout/mask.test.ts src/tools/avatar-studio/engine.test.ts src/tools/motion-2d/engine.test.ts src/tools/virus-scan/engine.test.ts
       - run: docker compose config --quiet
       - run: npx tsc -p tsconfig.tools-server.json
       - run: npx tsc -p tsconfig.server-build.json

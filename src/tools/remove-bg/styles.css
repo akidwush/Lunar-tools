@@ -1,0 +1,8 @@
+.remove-bg-preview {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  padding: 12px;
+  border-radius: 14px;
+  background: repeating-conic-gradient(#463951 0 25%, #2b2435 0 50%) 0 / 20px 20px;
+}

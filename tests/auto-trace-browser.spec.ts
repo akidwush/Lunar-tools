@@ -27,3 +27,13 @@ test('PNG preprocessing retains original bytes for small alpha-capable input',as
  });
  expect(result).toEqual({same:true,width:32,height:24,base64:true});
 });
+test('source metrics count explicit paints without external references',async({page})=>{
+ await page.goto('http://127.0.0.1:5173')
+ const stats=await page.evaluate(async()=>{
+ const path='/src/tools/auto-trace-core.ts'
+ const core=await import(path)
+ const source='<svg xmlns="http://www.w3.org/2000/svg"><g fill="#ABC"><path style="fill:#abc;stroke:red"/><rect fill="url(#a)" stroke="none"/></g></svg>'
+ return {...core.analyzeSvg(source),expected:new TextEncoder().encode(source).length}
+ })
+ expect(stats).toEqual({paths:2,groups:1,colors:2,size:stats.expected,expected:stats.expected})
+})
