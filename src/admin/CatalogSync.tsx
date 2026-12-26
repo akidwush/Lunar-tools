@@ -58,7 +58,7 @@ export default function CatalogSync({categories,onSynced}:{categories:Category[]
   <dialog className="admin-sync-dialog" ref={dialog} aria-labelledby="admin-sync-title" aria-busy={busy}
    onClose={()=>trigger.current?.focus()} onCancel={event=>{if(busy)event.preventDefault();}}>
    <h2 id="admin-sync-title">Sinkronkan Tool</h2>
-   <div className="admin-sync-content">
+   <div className="admin-sync-content" role="region" aria-label="Rincian sinkronisasi" tabIndex={busy?-1:0}>
     {busy&&<p role="status">{view.kind==='saving'?'Mendaftarkan tool…':'Memuat rencana…'}</p>}
     {view.kind==='error'&&<p className="admin-error" role="alert">{view.message}</p>}
     {view.kind==='plan'&&<>

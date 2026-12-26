@@ -97,7 +97,11 @@ for(const width of [360,390,412,768,1024,1440]){
   await expect(dialog.getByText('Nonaktif',{exact:true})).toHaveCount(20);
   await expect(dialog.getByText('Tools · Member',{exact:true}).first()).toBeVisible();
   const kind=width<761?'mobile':'desktop';
-  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth&&document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(await dialog.evaluate(el=>{
+   const bounds=el.getBoundingClientRect();
+   return el.scrollWidth<=el.clientWidth&&document.documentElement.scrollWidth<=innerWidth&&
+    bounds.left>=10&&Math.abs(bounds.left-(innerWidth-bounds.right))<=1&&bounds.top>=10;
+  })).toBe(true);
   await page.screenshot({path:'artifacts/admin/'+kind+'-'+width+'-sync-plan.png'});
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
