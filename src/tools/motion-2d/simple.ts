@@ -130,6 +130,10 @@ export function isPart(key: string): key is keyof Moves {
   return Object.hasOwn(parts, key);
 }
 
+export function isMove(key: keyof Moves, value: unknown): value is NonNullable<Moves[keyof Moves]> {
+  return typeof value === 'string' && Object.hasOwn(parts[key].moves, value);
+}
+
 // Resolve once for the whole frame. Hair gets its own wind settings so a
 // gust never changes a cloth or accessory solver on the same character.
 export function resolveMoves(options: Options, moves: Moves = {}) {

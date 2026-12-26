@@ -1,13 +1,18 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { checkTool } from '../../public/catalog';
 import { save, Studio } from '../shared/Local';
 import { loadProject, MotionRenderer, roles } from './engine.ts';
-import { autoRig } from './rig.ts';
+import { autoRig, clamp } from './rig.ts';
 import { defaults } from './physics.ts';
 import { pngSequence } from './png-sequence.ts';
 import { exportFixed } from './video.ts';
-import { partFor, parts, type Options } from './simple.ts';
+import { isMove, partFor, parts, type Options } from './simple.ts';
 import type { Binding, Moves, Point, Project, Rig, Role } from './types.ts';
+import { MAX_RIG_BYTES, readRig } from './rig-file.ts';
+import { emptyHistory, rigHistory } from './rig-history.ts';
+import { matchesAdvice, recommend } from './assistant.ts';
+import MotionStage, { fittedView, focusView, zoomView } from './MotionStage';
+import { recordCompatible } from './record-compatible.ts';
 import './styles.css';
 
 const presets = {
@@ -48,13 +53,33 @@ async function confirmAccess(signal: AbortSignal) {
 }
 
 type Track = 'pivot' | 'bone' | 'joint' | 'target' | 'eye';
-type Format = 'webm' | 'mp4' | 'png';
-const media = { webm: 'WebM · VP8', mp4: 'MP4 · AVC', png: 'PNG · ZIP' };
+type Format = 'webm' | 'mp4' | 'png' | 'compatible';
+const media = { webm: 'WebM · VP8', mp4: 'MP4 · AVC', png: 'PNG · ZIP', compatible: 'Kompatibel' };
 const extensions = { webm: 'webm', mp4: 'mp4', png: 'zip' };
+const armJoints = ['bahu', 'siku', 'pergelangan'];
+
+function moveRigPoint(rig: Rig, track: Track, layerId: number, boneId: number, eyeId: number,
+  chainId: number, jointId: number, point: Point): Rig {
+  if (track === 'bone') return { ...rig, bones: rig.bones.map((bone, i) => i === boneId ? { ...bone, ...point } : bone) };
+  if (track === 'eye') return { ...rig, eyes: rig.eyes.map((eye, i) => i === eyeId ? {
+    ...eye, dx: Math.max(-4096, Math.min(4096, eye.dx + point.x - eye.x)),
+    dy: Math.max(-4096, Math.min(4096, eye.dy + point.y - eye.y)), ...point,
+  } : eye) };
+  return { ...rig, layers: rig.layers.map((binding) => {
+    if (binding.id !== layerId) return binding;
+    if (track === 'pivot') return { ...binding, pivot: point };
+    if (track === 'joint') return { ...binding, chains: binding.chains.map((path, i) =>
+      i === chainId ? path.map((joint, j) => j === jointId ? point : joint) : path) };
+    return { ...binding, targets: binding.chains.map((_, i) => i === chainId ? point : binding.targets?.[i] ?? null) };
+  }) };
+}
 
 export default function Motion2D() {
   const [project, setProject] = useState<Project>();
-  const [rig, setRig] = useState<Rig>();
+  const [history, dispatch] = useReducer(rigHistory, emptyHistory);
+  const { rig } = history;
+  const baseRig = useRef<Rig>(undefined);
+  const [view, setView] = useState(fittedView);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number>();
   const [error, setError] = useState('');
@@ -79,15 +104,33 @@ export default function Motion2D() {
   const stage = useRef<HTMLDivElement>(null);
   const renderer = useRef<MotionRenderer>(null);
   const job = useRef<AbortController>(null);
-  const drag = useRef<{ id: number; point: Point }>(null);
+  const rangeGesture = useRef<string>(undefined);
   const nowPhase = useRef(0);
   const [draftPoint, setDraftPoint] = useState<Point>();
-  const playback = useRef({ options, playing, rig });
-  playback.current = { options, playing, rig };
-
+  const [placement, setPlacement] = useState<{ id: number; chain: number; points: Point[] }>();
+  const boneIndex = Math.min(boneId, (rig?.bones.length ?? 1) - 1);
+  const eyeIndex = Math.min(eyeId, (rig?.eyes.length ?? 0) - 1);
+  const layer = rig?.layers.find((item) => item.id === selected);
+  const chainIndex = Math.min(chainId, (layer?.chains.length ?? 0) - 1);
+  const chain = layer?.chains[chainIndex];
+  const jointIndex = Math.min(jointId, (chain?.length ?? 0) - 1);
+  const eye = rig?.eyes[eyeIndex];
+  const bone = rig?.bones[boneIndex];
+  const pointTrack = (track === 'target' && (layer?.role !== 'arm' || !chain)) ||
+    (track === 'joint' && !chain) || (track === 'eye' && !eye) ? 'pivot' : track;
+  const part = layer && rig ? partFor(layer, rig) : null;
+  const position = pointTrack === 'pivot' ? layer?.pivot : pointTrack === 'bone' ? bone : pointTrack === 'eye' ? eye :
+    pointTrack === 'joint' ? chain?.[jointIndex] : layer?.targets?.[chainIndex] ?? chain?.[2];
+  const posePoint = draftPoint ?? position;
+  const liveRig = useMemo(() => rig && draftPoint
+    ? moveRigPoint(rig, pointTrack, selected, boneIndex, eyeIndex, chainIndex, jointIndex, draftPoint)
+    : rig, [rig, draftPoint, pointTrack, selected, boneIndex, eyeIndex, chainIndex, jointIndex]);
+  const playback = useRef({ options, playing, rig: liveRig });
+  useLayoutEffect(() => { playback.current = { options, playing, rig: liveRig }; }, [options, playing, liveRig]);
   useEffect(() => () => job.current?.abort(), []);
   useEffect(() => {
     if (!project || !canvas.current || !stage.current) return;
+    const source = project;
     const element = canvas.current, wrapper = stage.current;
     try {
       const instance = new MotionRenderer(element, { adaptivePreview: true });
@@ -98,6 +141,7 @@ export default function Motion2D() {
       let lastRig: Rig | undefined;
       let lastPhase = -1;
       let resizePending = true;
+      let ready = false;
       const resize = () => {
         const scale = Math.min(1, 2048 / Math.max(project.w, project.h),
           (wrapper.clientWidth * Math.min(devicePixelRatio, 2)) / project.w);
@@ -115,11 +159,22 @@ export default function Motion2D() {
         const { playing: moving, options: values, rig: activeRig } = playback.current;
         if (moving) nowPhase.current = (nowPhase.current + Math.min(100, time - prev) / ((values.duration ?? 5) * 1000)) % 1;
         prev = time;
-        if (resizePending || lastOptions !== values || lastRig !== activeRig || lastPhase !== nowPhase.current) {
+        const rigChanged = lastRig !== activeRig;
+        if (rigChanged && activeRig) {
+          // Rebuild before drawing so a paused preview never marks old buffers as current.
+          lastRig = activeRig;
+          try {
+            instance.setProject(source, activeRig);
+            ready = true;
+          } catch (failure) {
+            ready = false;
+            setError(failure instanceof Error ? failure.message : 'Rig tidak dapat ditampilkan.');
+          }
+        }
+        if (ready && (resizePending || lastOptions !== values || rigChanged || lastPhase !== nowPhase.current)) {
           instance.render(nowPhase.current, { ...values, transparent: true });
           resizePending = false;
           lastOptions = values;
-          lastRig = activeRig;
           lastPhase = nowPhase.current;
         }
         frame = requestAnimationFrame(render);
@@ -135,15 +190,6 @@ export default function Motion2D() {
       setError(failure instanceof Error ? failure.message : 'Pratinjau tidak tersedia.');
     }
   }, [project]);
-  useEffect(() => {
-    if (!rig || !project || !renderer.current) return;
-    try {
-      renderer.current.setProject(project, rig);
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Rig tidak dapat ditampilkan.');
-    }
-  }, [project, rig]);
-
   async function importFiles(files: File[]) {
     if (!files.length || busy || job.current) return;
     const controller = new AbortController();
@@ -156,7 +202,11 @@ export default function Motion2D() {
       controller.signal.throwIfAborted();
       const guessed = autoRig(imported);
       setProject(imported);
-      setRig(guessed);
+      baseRig.current = guessed;
+      dispatch({ type: 'load-project', rig: guessed });
+      setView(fittedView);
+      setDraftPoint(undefined);
+      setPlacement(undefined);
       setSelected(guessed.layers.at(-1)?.id ?? 0);
       setBoneId(4);
       setChainId(0);
@@ -171,60 +221,152 @@ export default function Motion2D() {
     }
   }
 
-  const layer = rig?.layers.find((item) => item.id === selected);
-  const chain = layer?.chains[chainId];
-  const eye = rig?.eyes[eyeId];
-  const bone = rig?.bones[boneId];
-  const part = layer && rig ? partFor(layer, rig) : null;
-  const position = track === 'pivot' ? layer?.pivot : track === 'bone' ? bone : track === 'eye' ? eye :
-    track === 'joint' ? chain?.[jointId] : layer?.targets?.[chainId] ?? chain?.[2];
-  const posePoint = draftPoint ?? position;
+  function updateRig(change: (current: Rig) => Rig, group?: string) {
+    dispatch({ type: 'edit', change, group });
+    setResult(undefined);
+  }
+
+  function editLayer(edit: (binding: Binding) => Binding) {
+    updateRig((previous) => ({ ...previous,
+      layers: previous.layers.map((item) => item.id === selected ? edit(item) : item) }));
+  }
 
   function changeOptions(next: Partial<Options>) {
     setOptions((previous) => ({ ...previous, ...next }));
     setPreset('custom');
     setResult(undefined);
   }
-  function editLayer(edit: (binding: Binding) => Binding) {
-    setRig((previous) => previous && ({ ...previous,
-      layers: previous.layers.map((item) => item.id === selected ? edit(item) : item) }));
-    setResult(undefined);
-  }
+
   function chooseMove(key: keyof Moves, value: string) {
-    const moves = { ...rig?.simple };
-    if (!value) delete moves[key];
-    switch (key) {
-      case 'hair': if (value === 'breeze' || value === 'gust' || value === 'still') moves.hair = value; break;
-      case 'head': if (value === 'turn' || value === 'nod' || value === 'tilt' || value === 'still') moves.head = value; break;
-      case 'eye': if (value === 'slow' || value === 'double' || value === 'still') moves.eye = value; break;
-      case 'mouth': if (value === 'speak' || value === 'smile' || value === 'still') moves.mouth = value; break;
-      case 'body': if (value === 'breathe' || value === 'sway' || value === 'still') moves.body = value; break;
-      case 'arm': if (value === 'relax' || value === 'wave' || value === 'still') moves.arm = value; break;
-      case 'cloth': if (value === 'soft' || value === 'flutter' || value === 'still') moves.cloth = value; break;
-      case 'accessory': if (value === 'swing' || value === 'bounce' || value === 'still') moves.accessory = value; break;
-    }
-    setRig((previous) => previous && ({ ...previous, simple: moves }));
-    setResult(undefined);
+    if (value && !isMove(key, value)) return;
+    updateRig((old) => {
+      const simple = { ...old.simple, [key]: value };
+      if (!value) delete simple[key];
+      return { ...old, simple };
+    });
   }
 
   function putPoint(point: Point) {
-    if (!position) return;
-    if (track === 'pivot') editLayer((item) => ({ ...item, pivot: point }));
-    if (track === 'joint' || track === 'target') editLayer((item) => track === 'joint'
-      ? { ...item, chains: item.chains.map((path, i) => i === chainId ? path.map((p, j) => j === jointId ? point : p) : path) }
-      : { ...item, targets: item.chains.map((_, i) => i === chainId ? point : item.targets?.[i] ?? null) });
-    if (track === 'bone') setRig((old) => old && ({ ...old, bones: old.bones.map((b, i) => i === boneId ? { ...b, ...point } : b) }));
-    if (track === 'eye') setRig((old) => old && ({ ...old, eyes: old.eyes.map((e, i) => i === eyeId
-      ? { ...e, dx: e.dx + point.x - e.x, dy: e.dy + point.y - e.y, ...point } : e) }));
-    setResult(undefined);
+    if (!position || (pointTrack !== 'target' && point.x === position.x && point.y === position.y)) return;
+    updateRig((old) => moveRigPoint(old, pointTrack, selected, boneIndex, eyeIndex, chainIndex, jointIndex, point),
+      rangeGesture.current);
   }
 
-  function pointFrom(event: PointerEvent<HTMLDivElement>) {
-    const box = event.currentTarget.getBoundingClientRect();
-    if (!project) return { x: 0, y: 0 };
-    const norm = (n: number) => Math.max(0, Math.min(1, n));
-    return { x: Math.round(norm((event.clientX - box.left) / box.width) * project.w),
-      y: Math.round(norm((event.clientY - box.top) / box.height) * project.h) };
+  function endRangeGesture() {
+    if (rangeGesture.current === undefined) return;
+    rangeGesture.current = undefined;
+    dispatch({ type: 'end-edit' });
+  }
+
+  function chooseLayer(id: number) {
+    setPlacement(undefined);
+    setSelected(id);
+    setChainId(0);
+    setJointId(0);
+  }
+
+  function moveLayer(direction: number) {
+    updateRig((old) => {
+      const layers = [...old.layers];
+      const index = layers.findIndex((item) => item.id === selected);
+      const next = index + direction;
+      if (index < 0 || next < 0 || next >= layers.length) return old;
+      [layers[next], layers[index]] = [layers[index], layers[next]];
+      return { ...old, layers };
+    });
+  }
+
+  function changeRole(role: Role, advice?: ReturnType<typeof recommend>) {
+    if (!project || !rig || !layer) return;
+    setPlacement(undefined);
+    const overrides = project.layers.map((l) => l.id === selected ? role : rig.layers.find((c) => c.id === l.id)?.role);
+    const auto = role !== layer.role ? autoRig(project, overrides) : undefined;
+    const previousAuto = auto && autoRig(project, project.layers.map((l) => rig.layers.find((c) => c.id === l.id)?.role));
+    updateRig((old) => ({
+      ...old,
+      ...(auto && previousAuto ? {
+        body: auto.body, face: auto.face, evidence: auto.evidence,
+        eyes: role === 'eye' || layer.role === 'eye' ? auto.eyes : old.eyes,
+        bones: old.bones.map((bone, i) => i < 5 && JSON.stringify(bone) === JSON.stringify(previousAuto.bones[i])
+          ? auto.bones[i] : bone),
+      } : {}),
+      layers: old.layers.map((item) => {
+        if (item.id !== selected) return item;
+        const binding = auto ? { ...auto.layers[selected], visible: item.visible } : item;
+        return advice ? { ...binding, bind: advice.bind ?? binding.bind, fabric: advice.fabric ?? binding.fabric,
+          followFace: advice.followFace ?? binding.followFace } : binding;
+      }),
+    }));
+    setChainId(0);
+    setJointId(0);
+  }
+
+  async function importRig(file: File) {
+    if (!baseRig.current || busy || job.current) return;
+    const base = baseRig.current;
+    const controller = new AbortController();
+    job.current = controller;
+    setBusy(true);
+    setError('');
+    try {
+      if (file.size > MAX_RIG_BYTES) throw Error('Rig JSON melebihi 1 MiB.');
+      await confirmAccess(controller.signal);
+      const incoming = readRig(await file.text(), base);
+      controller.signal.throwIfAborted();
+      setPlacement(undefined);
+      updateRig(() => incoming);
+    } catch (failure) {
+      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Rig tidak dapat dibaca.');
+    } finally {
+      if (job.current === controller) { job.current = null; setBusy(false); }
+    }
+  }
+
+  const layerOrder = rig?.layers.findIndex((item) => item.id === selected) ?? -1;
+  const originalLayer = baseRig.current?.layers.find((item) => item.id === selected);
+  const advice = useMemo(() => project && rig && manual && originalLayer
+    ? recommend(project.layers[selected], originalLayer, rig) : undefined, [project, rig, manual, originalLayer, selected]);
+
+  function focusJoint(index: number) {
+    if (!rig || !project) return;
+    const joint = rig.bones[index];
+    const spacing = Math.min(...rig.bones.slice(0, 5).filter((bone) => bone !== joint)
+      .map((bone) => Math.hypot(joint.x - bone.x, joint.y - bone.y)));
+    const fit = (stage.current?.clientWidth || project.w) / project.w;
+    setManual(true);
+    setTrack('bone');
+    setBoneId(index);
+    setView(focusView(joint, project, clamp(52 / (fit * Math.max(1, spacing)), 1.5, 12)));
+    stage.current?.scrollIntoView({ block: 'center' });
+  }
+
+  function pickStage(point: Point) {
+    if (!placement || !project) {
+      const hit = renderer.current?.pick(point.x, point.y)[0];
+      if (hit !== undefined) chooseLayer(hit);
+      return;
+    }
+    if (point.x < 0 || point.y < 0 || point.x > project.w || point.y > project.h) {
+      setError('Ketuk di dalam kanvas.');
+      return;
+    }
+    if (placement.points.some((p) => Math.hypot(p.x - point.x, p.y - point.y) < 1)) {
+      setError('Pilih titik sendi yang berbeda.');
+      return;
+    }
+    setError('');
+    const points = [...placement.points, point];
+    if (points.length < 3) {
+      setPlacement({ ...placement, points });
+      return;
+    }
+    updateRig((old) => ({ ...old, layers: old.layers.map((item) => item.id === placement.id && item.role === 'arm' ? {
+      ...item, chains: item.chains.map((path, i) => i === placement.chain ? points : path),
+      targets: item.targets?.map((target, i) => i === placement.chain ? null : target),
+    } : item) }));
+    setPlacement(undefined);
+    setTrack('joint');
+    setJointId(2);
   }
 
   async function exportVideo() {
@@ -248,7 +390,7 @@ export default function Motion2D() {
         throw Error('GPU tidak mendukung resolusi ekspor ini. Pilih ukuran lebih kecil.');
       }
       encoder.setProject(project, rig);
-      const transparent = exportBg === 'clear';
+      const transparent = exportBg === 'clear' && format !== 'compatible';
       const hex = exportBg === 'chroma' ? '00ff00' : color.slice(1);
       const component = (i: number) => parseInt(hex.slice(i, i + 2), 16) / 255;
       const outOptions: Partial<Options> = { ...options, rest: false, transparent,
@@ -256,11 +398,18 @@ export default function Motion2D() {
       const draw = (at: number) => encoder?.render(at, outOptions);
       const update = (done: number, total: number) => setProgress((done + 1) / total);
       const seconds = options.duration ?? 5;
-      const blob = format === 'png'
-        ? await pngSequence(out, draw, seconds, fps, update, signal)
-        : await exportFixed(out, draw, seconds, fps, update, format === 'mp4', transparent, signal);
+      let blob: Blob;
+      let extension: string;
+      if (format === 'compatible') {
+        blob = await recordCompatible(out, draw, seconds, fps, (elapsed, duration) => setProgress(elapsed / duration), signal);
+        extension = blob.type.startsWith('video/mp4') ? 'mp4' : 'webm';
+      } else {
+        blob = format === 'png' ? await pngSequence(out, draw, seconds, fps, update, signal)
+          : await exportFixed(out, draw, seconds, fps, update, format === 'mp4', transparent, signal);
+        extension = extensions[format];
+      }
       signal.throwIfAborted();
-      setResult({ blob, name: 'motion-2d.' + extensions[format] });
+      setResult({ blob, name: 'motion-2d.' + extension });
     } catch (failure) {
       if (!signal.aborted) setError(failure instanceof Error ? failure.message : 'Ekspor gagal.');
     } finally {
@@ -278,47 +427,54 @@ export default function Motion2D() {
   return (
     <Studio title="Motion 2D">
       <label>ZIP layer atau PNG transparan
-        <input type="file" multiple accept=".zip,.png,application/zip,image/png" disabled={busy}
+        <input name="assets" type="file" multiple accept=".zip,.png,application/zip,image/png" disabled={busy}
           onChange={(event) => { void importFiles(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
       </label>
       {project && rig && (
         <>
-          <div ref={stage} className="motion-stage" style={{ aspectRatio: project.w + ' / ' + project.h }}
-            data-editing={manual && options.rest && !!posePoint}
-            onPointerDown={(event) => {
-              if (busy || !manual || !options.rest || !posePoint || event.button !== 0) return;
-              const point = pointFrom(event);
-              event.currentTarget.setPointerCapture(event.pointerId);
-              drag.current = { id: event.pointerId, point };
-              setDraftPoint(point);
-            }}
-            onPointerMove={(event) => {
-              if (drag.current?.id !== event.pointerId) return;
-              const point = pointFrom(event);
-              drag.current.point = point;
-              setDraftPoint(point);
-            }}
-            onPointerUp={(event) => {
-              if (drag.current?.id !== event.pointerId) return;
-              putPoint(drag.current.point);
-              drag.current = null;
-              setDraftPoint(undefined);
-            }}
-            onPointerCancel={() => { drag.current = null; setDraftPoint(undefined); }}>
-            <canvas ref={canvas} aria-label="Pratinjau Motion 2D" />
-            {manual && options.rest && posePoint && (
-              <span aria-hidden="true" className="motion-point"
-                style={{ left: posePoint.x / project.w * 100 + '%', top: posePoint.y / project.h * 100 + '%' }} />
-            )}
+          <MotionStage key={rig.source} project={project} stage={stage} canvas={canvas}
+            view={view} setView={setView} handle={manual && !placement ? posePoint : undefined}
+            markers={placement?.points} disabled={busy} onPreview={setDraftPoint} onCommit={putPoint} onPick={pickStage} />
+          {placement && <div className="pair">
+            <p role="status">Ketuk {armJoints[placement.points.length]} · {placement.points.length + 1}/3</p>
+            <button type="button" onClick={() => { setPlacement(undefined); setError(''); }}>Batal penempatan</button>
+          </div>}
+          <div className="motion-zoom">
+            <button type="button" disabled={busy} onClick={() => setView(zoomView(view, 0.8))} aria-label="Perkecil pratinjau">−</button>
+            <button type="button" disabled={busy} onClick={() => setView(fittedView)} aria-label="Paskan pratinjau">
+              {Math.round(view.scale * 100)}%
+            </button>
+            <button type="button" disabled={busy} onClick={() => setView(zoomView(view, 1.25))} aria-label="Perbesar pratinjau">+</button>
           </div>
           <p>{project.w} × {project.h} px · {project.layers.length} layer</p>
           <fieldset disabled={busy}>
+            <div className="pair">
+              <button type="button" disabled={!history.past.length} onClick={() => {
+                setPlacement(undefined); dispatch({ type: 'undo' }); setResult(undefined);
+              }}>Urungkan</button>
+              <button type="button" disabled={!history.future.length} onClick={() => {
+                setPlacement(undefined); dispatch({ type: 'redo' }); setResult(undefined);
+              }}>Ulangi</button>
+            </div>
+            <details>
+              <summary>File rig</summary>
+              <div className="motion-rig-file">
+                <label>Muat rig JSON
+                  <input name="rig" type="file" accept=".json,application/json" onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (file) void importRig(file);
+                  }} />
+                </label>
+                <button type="button" onClick={() => save(new Blob([JSON.stringify(rig)], { type: 'application/json' }), 'rig.json')}>Simpan rig</button>
+              </div>
+            </details>
             <div className="pair">
               <button type="button" onClick={() => {
                 if (playing) setPhase(nowPhase.current);
                 setPlaying(!playing);
               }}>{playing ? 'Jeda' : 'Putar'}</button>
-              <button type="button" aria-pressed={manual} onClick={() => setManual(!manual)}>Rig manual</button>
+              <button type="button" aria-pressed={manual} onClick={() => { setPlacement(undefined); setManual(!manual); }}>Rig manual</button>
             </div>
             <label>Posisi putar
               <input type="range" min="0" max="1" step="0.01" value={phase} onChange={(event) => {
@@ -342,7 +498,7 @@ export default function Motion2D() {
               </label>
               <label>Layer
                 <select value={selected} onChange={(event) => {
-                  setSelected(Number(event.target.value)); setChainId(0); setJointId(0);
+                  chooseLayer(Number(event.target.value));
                 }}>
                   {[...rig.layers].reverse().map((item) => <option key={item.id} value={item.id}>{project.layers[item.id].name}</option>)}
                 </select>
@@ -350,6 +506,10 @@ export default function Motion2D() {
             </div>
             {layer && (
               <div className="pair">
+                <button type="button" disabled={layerOrder >= rig.layers.length - 1}
+                  onClick={() => moveLayer(1)}>Majukan layer</button>
+                <button type="button" disabled={layerOrder <= 0}
+                  onClick={() => moveLayer(-1)}>Mundurkan layer</button>
                 <label className="check"><input type="checkbox" checked={layer.visible}
                   onChange={(event) => { const visible = event.target.checked; editLayer((item) => ({ ...item, visible })); }} />Tampilkan layer</label>
                 {part && <label>Gerak {parts[part].name.toLowerCase()}
@@ -370,10 +530,7 @@ export default function Motion2D() {
                     <select value={layer.role} onChange={(event) => {
                       const role = event.target.value;
                       if (!isRole(role)) return;
-                      const overrides = project.layers.map((l) => l.id === selected ? role : rig.layers.find((c) => c.id === l.id)?.role);
-                      const updated = autoRig(project, overrides).layers[selected];
-                      editLayer((item) => ({ ...item, ...updated, visible: item.visible }));
-                      setChainId(0); setJointId(0);
+                      if (role !== layer.role) changeRole(role);
                     }}>
                       {roles.map((role) => <option key={role}>{role}</option>)}
                     </select>
@@ -387,7 +544,7 @@ export default function Motion2D() {
                     </select>
                   </label>
                   <label>Titik rig
-                    <select value={track} onChange={(event) => {
+                    <select value={pointTrack} onChange={(event) => {
                       const value = event.target.value;
                       if (value === 'pivot' || value === 'bone' || value === 'joint' || value === 'target' || value === 'eye') setTrack(value);
                     }}>
@@ -398,46 +555,73 @@ export default function Motion2D() {
                     </select>
                   </label>
                 </div>
-                {track === 'bone' && <div className="pair">
+                {pointTrack === 'bone' && <div className="pair">
                   <label>Tulang aktif
-                    <select value={boneId} onChange={(event) => setBoneId(Number(event.target.value))}>
+                    <select value={boneIndex} onChange={(event) => setBoneId(Number(event.target.value))}>
                       {rig.bones.map((b, i) => <option key={i} value={i}>{b.name}</option>)}
                     </select>
                   </label>
                   <button type="button" disabled={!bone || rig.bones.length >= 64} onClick={() => {
                     if (!bone) return;
                     const index = rig.bones.length;
-                    setRig({ ...rig, bones: [...rig.bones, { name: 'Bone ' + (index + 1), parent: boneId,
-                      x: bone.x, y: Math.min(project.h, bone.y + project.h * 0.05) }] });
+                    updateRig((old) => ({ ...old, bones: [...old.bones, { name: 'Bone ' + (index + 1), parent: boneIndex,
+                      x: bone.x, y: Math.min(project.h, bone.y + project.h * 0.05) }] }));
                     setBoneId(index); setResult(undefined);
                   }}>Tambah tulang anak</button>
                 </div>}
-                {(track === 'joint' || track === 'target') && !!layer.chains.length && <div className="pair">
+                {(pointTrack === 'joint' || pointTrack === 'target') && !!layer.chains.length && <div className="pair">
                   <label>Rantai
-                    <select value={chainId} onChange={(event) => { setChainId(Number(event.target.value)); setJointId(track === 'target' ? 2 : 0); }}>
+                    <select value={chainIndex} onChange={(event) => { setChainId(Number(event.target.value)); setJointId(track === 'target' ? 2 : 0); }}>
                       {layer.chains.map((_, i) => <option key={i} value={i}>{i + 1}</option>)}
                     </select>
                   </label>
-                  {track === 'joint' && <label>Sendi
-                    <select value={jointId} onChange={(event) => setJointId(Number(event.target.value))}>
+                  {pointTrack === 'joint' && <label>Sendi
+                    <select value={jointIndex} onChange={(event) => setJointId(Number(event.target.value))}>
                       {chain?.map((_, i) => <option key={i} value={i}>{layer.role === 'arm' ? ['Bahu', 'Siku', 'Pergelangan'][i] : i + 1}</option>)}
                     </select>
                   </label>}
-                  {track === 'target' && <button type="button" disabled={!layer.targets?.[chainId]}
-                    onClick={() => editLayer((item) => ({ ...item, targets: item.chains.map((_, i) => i === chainId ? null : item.targets?.[i] ?? null) }))}>Reset target</button>}
+                  {pointTrack === 'target' && <button type="button" disabled={!layer.targets?.[chainIndex]}
+                    onClick={() => editLayer((item) => ({ ...item, targets: item.chains.map((_, i) => i === chainIndex ? null : item.targets?.[i] ?? null) }))}>Reset target</button>}
                 </div>}
-                {track === 'eye' && <label>Mata
-                  <select value={eyeId} onChange={(event) => setEyeId(Number(event.target.value))}>
+                {pointTrack === 'eye' && <label>Mata
+                  <select value={eyeIndex} onChange={(event) => setEyeId(Number(event.target.value))}>
                     {rig.eyes.map((_, i) => <option key={i} value={i}>{i + 1}</option>)}
                   </select>
                 </label>}
+                {advice && <details>
+                  <summary>Asisten rig</summary>
+                  <div className="motion-advice">
+                    {advice.role && <p>{advice.role} · {rig.bones[advice.bind ?? -1]?.name ?? 'Tubuh otomatis'}
+                      {matchesAdvice(layer, advice) ? ' · Aktif' : advice.uncertain ? ' · Perkiraan' : ' · Saran'}</p>}
+                    <p>{advice.reason}</p>
+                    {advice.role && !matchesAdvice(layer, advice) && <button type="button"
+                      onClick={() => { if (advice.role) changeRole(advice.role, advice); }}>Terapkan saran rig</button>}
+                    {(layer.role === 'body' || layer.role === 'cloth') && (
+                      <div className="motion-zoom">
+                        {(!rig.evidence.neck) && <button type="button" onClick={() => focusJoint(3)}>Koreksi leher</button>}
+                        {(!rig.evidence.chest) && <button type="button" onClick={() => focusJoint(2)}>Koreksi dada</button>}
+                        {(!rig.evidence.hips) && <button type="button" onClick={() => focusJoint(1)}>Koreksi pinggul</button>}
+                      </div>
+                    )}
+                    {layer.role === 'arm' && (!rig.evidence.shoulders || !layer.contact) && <p>Bahu perkiraan.</p>}
+                    {layer.role === 'arm' && chain && <button type="button" onClick={() => {
+                      setPlacement({ id: layer.id, chain: chainIndex, points: [] });
+                      setError('');
+                      stage.current?.scrollIntoView({ block: 'center' });
+                    }}>Pasang ulang lengan</button>}
+                  </div>
+                </details>}
                 {position && <div className="pair">
                   <label>Posisi X · {Math.round(position.x)}
                     <input type="range" min="0" max={project.w} value={position.x}
+                      onPointerDown={() => { rangeGesture.current = 'x'; }} onPointerUp={endRangeGesture}
+                      onPointerCancel={endRangeGesture} onBlur={endRangeGesture}
                       onChange={(event) => putPoint({ x: Number(event.target.value), y: position.y })} />
                   </label>
                   <label>Posisi Y · {Math.round(position.y)}
                     <input type="range" min="0" max={project.h} value={position.y}
+                      onPointerDown={() => { rangeGesture.current = 'y'; }} onPointerUp={endRangeGesture}
+                      onPointerCancel={endRangeGesture} onBlur={endRangeGesture}
                       onChange={(event) => putPoint({ x: position.x, y: Number(event.target.value) })} />
                   </label>
                 </div>}
@@ -468,16 +652,16 @@ export default function Motion2D() {
                 <label>Format
                   <select value={format} onChange={(event) => {
                     const value = event.target.value;
-                    if (value !== 'webm' && value !== 'mp4' && value !== 'png') return;
+                    if (value !== 'webm' && value !== 'mp4' && value !== 'png' && value !== 'compatible') return;
                     setFormat(value); setResult(undefined);
-                    if (value === 'mp4' && exportBg === 'clear') setExportBg('solid');
+                    if ((value === 'mp4' || value === 'compatible') && exportBg === 'clear') setExportBg('solid');
                   }}>
                     {Object.entries(media).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
                   </select>
                 </label>
                 <label>Latar ekspor
                   <select value={exportBg} onChange={(event) => { setExportBg(event.target.value); setResult(undefined); }}>
-                    <option value="clear" disabled={format === 'mp4'}>Transparan</option>
+                    <option value="clear" disabled={format === 'mp4' || format === 'compatible'}>Transparan</option>
                     <option value="solid">Warna pilihan</option><option value="chroma">Hijau · Chroma Key</option>
                   </select>
                 </label>
@@ -507,7 +691,7 @@ export default function Motion2D() {
         </>
       )}
       {busy && <div>
-        <progress value={progress} aria-label={progress === undefined ? 'Membaca layer' : 'Mengekspor frame'} />
+        <progress value={progress} aria-label={progress === undefined ? 'Membaca file' : format === 'compatible' ? 'Merekam video' : 'Mengekspor frame'} />
         <button type="button" onClick={() => job.current?.abort()}>Batalkan</button>
       </div>}
       {result && <button type="button" onClick={() => save(result.blob, result.name)}>Unduh {result.name}</button>}

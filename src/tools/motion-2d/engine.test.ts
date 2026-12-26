@@ -44,3 +44,57 @@ test('manifest rejects untrusted layer descriptors and video uses one frame per 
   assert.equal(samples.at(-1)?.phase, 359 / 360);
   assert.equal(samples.reduce((sum, sample) => sum + sample.duration, 0), 6_000_000);
 });
+
+test('rig JSON preserves the reference layout and rejects bad geometry, layer IDs and cycles', async () => {
+  const { readRig } = await import('./rig-file.ts');
+  const face = { x: 50, y: 45, w: 30, h: 35 };
+  const base = {
+    version: 1,
+    source: '[160,180,["arm",{}],["face",{}]]',
+    evidence: { neck: true, chest: false, hips: true, shoulders: true },
+    bones: ['root', 'hips', 'chest', 'neck', 'head'].map((name, i) => ({ name, parent: i - 1, x: 40, y: 90 - 10 * i })),
+    eyes: [],
+    body: { x: 20, y: 40, w: 100, h: 140 },
+    face,
+    layers: [
+      { id: 0, role: 'arm', visible: true, pivot: face, bind: 2, influence: 1,
+        chains: [[{ x: 12, y: 15 }, { x: 15, y: 24 }, { x: 24, y: 31 }]],
+        targets: [{ x: 27, y: 32 }], contact: false },
+      { id: 1, role: 'face', visible: true, pivot: face, bind: 4, influence: 1, chains: [] },
+    ],
+    simple: { head: 'nod' },
+  } satisfies import('./types.ts').Rig;
+  const saved = { ...base, layers: [...base.layers].reverse() };
+  const restored = readRig(JSON.stringify(saved), base);
+  assert.deepEqual(restored.layers.map(({ id }) => id), [1, 0]);
+  assert.deepEqual(restored.layers[1].targets, [{ x: 27, y: 32 }]);
+  assert.deepEqual(restored.simple, { head: 'nod' });
+  assert.throws(() => readRig(JSON.stringify({ ...saved, source: 'wrong asset' }), base));
+  assert.throws(() => readRig(JSON.stringify({ ...saved, layers: [saved.layers[0], saved.layers[0]] }), base));
+  const cyclic = saved.bones.map((bone, i) => i === 1 ? { ...bone, parent: 2 } : bone);
+  assert.throws(() => readRig(JSON.stringify({ ...saved, bones: cyclic }), base));
+  assert.throws(() => readRig(JSON.stringify({ ...saved, simple: { head: 'invalid' } }), base));
+  assert.throws(() => readRig(JSON.stringify({ ...saved, face: { ...face, w: -5 } }), base));
+  assert.throws(() => readRig(' '.repeat(1024 * 1024 + 1), base));
+});
+
+test('each rig gesture is one undo and an edit after undo discards redo', async () => {
+  const { emptyHistory, rigHistory } = await import('./rig-history.ts');
+  const base: import('./types.ts').Rig = { version: 1, source: 'fixture',
+    evidence: { neck: false, chest: false, hips: false, shoulders: false },
+    bones: [], eyes: [], layers: [], face: { x: 0, y: 0, w: 1, h: 1 }, body: { x: 0, y: 0, w: 10, h: 10 } };
+  let state = rigHistory(emptyHistory, { type: 'load-project', rig: base });
+  for (const x of [2, 4, 6]) {
+    state = rigHistory(state, { type: 'edit', group: 'x', change: (rig) => ({ ...rig, face: { ...rig.face, x } }) });
+  }
+  assert.equal(state.past.length, 1);
+  state = rigHistory(state, { type: 'undo' });
+  assert.equal(state.rig?.face.x, 0);
+  assert.equal(rigHistory(state, { type: 'redo' }).rig?.face.x, 6);
+  state = rigHistory(state, { type: 'edit', change: (rig) => ({ ...rig, face: { ...rig.face, y: 5 } }) });
+  assert.equal(state.future.length, 0);
+  for (let i = 0; i < 63; i++) {
+    state = rigHistory(state, { type: 'edit', change: (rig) => ({ ...rig, face: { ...rig.face, x: i } }) });
+  }
+  assert.equal(state.past.length, 50);
+});

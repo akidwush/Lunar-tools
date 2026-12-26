@@ -645,3 +645,147 @@ test('Space Explorer browses Mars missions through the same-origin NASA archive 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'artifacts/local/space-explorer-result-1440.png', fullPage: true });
 });
+
+test('Motion 2D edits, saves and restores rig history with pinch, pan and compatible recording', async ({ page, context }) => {
+  test.setTimeout(100_000);
+  const { motionFixture } = await import('./motion-2d-fixture');
+  const { readFile } = await import('node:fs/promises');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const session = await context.newCDPSession(page);
+  await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+  await page.addInitScript(() => {
+    const getter = HTMLCanvasElement.prototype.getContext;
+    const getContext = function (this: HTMLCanvasElement, kind: string, attrs?: WebGLContextAttributes) {
+      return getter.call(this, kind, kind === 'webgl' ? { ...attrs, preserveDrawingBuffer: true } : attrs);
+    };
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { value: getContext });
+    Object.defineProperty(globalThis, 'VideoEncoder', { value: undefined, configurable: true });
+  });
+  await open(page, 'motion-2d');
+  await page.locator('input[name=assets]').setInputFiles({
+    name: 'character.zip', mimeType: 'application/zip', buffer: await motionFixture(),
+  });
+  await expect(page.getByText('160 × 180 px · 7 layer')).toBeVisible();
+  await page.getByText('File rig', { exact: true }).click();
+  const saveRig = async () => {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Simpan rig' }).click()]);
+    expect(file.suggestedFilename()).toBe('rig.json');
+    return readFile(await file.path());
+  };
+  const loadRig = async (buffer: Buffer) => {
+    await page.locator('input[name=rig]').setInputFiles({ name: 'rig.json', mimeType: 'application/json', buffer });
+    await expect(page.getByRole('button', { name: 'Simpan rig' })).toBeEnabled();
+  };
+  const baseline = await saveRig();
+  const undo = page.getByRole('button', { name: 'Urungkan', exact: true });
+  const redo = page.getByRole('button', { name: 'Ulangi', exact: true });
+  const layer = page.getByRole('combobox', { name: 'Layer', exact: true });
+  await expect(undo).toBeDisabled();
+  await layer.selectOption({ label: 'arm' });
+  await page.getByRole('button', { name: 'Majukan layer' }).click();
+  const order = () => layer.locator('option').allTextContents();
+  expect((await order()).indexOf('arm')).toBeLessThan((await order()).indexOf('face'));
+  await undo.click();
+  expect((await order()).indexOf('arm')).toBeGreaterThan((await order()).indexOf('face'));
+  await redo.click();
+  expect((await order()).indexOf('arm')).toBeLessThan((await order()).indexOf('face'));
+
+  await page.getByRole('button', { name: 'Rig manual' }).click();
+  await page.getByText('Asisten rig', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Tipe layer' }).selectOption('static');
+  await page.getByRole('button', { name: 'Terapkan saran rig' }).click();
+  await expect(page.getByRole('combobox', { name: 'Tipe layer' })).toHaveValue('arm');
+  await page.getByRole('combobox', { name: 'Titik rig' }).selectOption('target');
+  await page.getByRole('slider', { name: /^Posisi X/ }).fill('103');
+  await page.getByRole('slider', { name: /^Posisi Y/ }).fill('144');
+  await page.getByRole('slider', { name: 'Posisi putar' }).fill('0.35');
+
+  const stage = page.locator('.motion-stage');
+  const canvas = page.getByLabel('Pratinjau Motion 2D');
+  const snapshot = () => canvas.evaluate((node: HTMLCanvasElement) => node.toDataURL());
+  await stage.scrollIntoViewIfNeeded();
+  const coords = await stage.boundingBox();
+  if (!coords) throw Error('Pratinjau tidak terlihat.');
+  const { x, y, width, height } = coords;
+  const center = { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number; id: number }[]) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  const pair = (radius: number) => [{ x: center.x - radius, y: center.y - 40, id: 1 },
+    { x: center.x + radius, y: center.y - 40, id: 2 }];
+  await touch('touchStart', pair(28));
+  await touch('touchMove', pair(48));
+  await touch('touchEnd', []);
+  await expect(stage).toHaveAttribute('data-zoom', '171');
+  const panOffset = () => canvas.evaluate((node) => new DOMMatrixReadOnly(getComputedStyle(node).transform).e);
+  const beforePan = await panOffset();
+  const pan = { x: Math.round(x + 35), y: Math.round(y + 35), id: 3 };
+  await touch('touchStart', [pan]);
+  await touch('touchMove', [{ ...pan, x: pan.x + 25 }]);
+  await touch('touchMove', [{ ...pan, x: pan.x + 60 }]);
+  await touch('touchEnd', []);
+  await expect.poll(panOffset).toBeGreaterThan(beforePan + 10);
+  await page.getByRole('button', { name: 'Paskan pratinjau' }).click();
+  await expect(stage).toHaveAttribute('data-zoom', '100');
+  await stage.scrollIntoViewIfNeeded();
+  const start = await stage.locator('.motion-point').evaluate((marker) => {
+    const bounds = marker.getBoundingClientRect();
+    return { x: Math.round(bounds.x + bounds.width / 2), y: Math.round(bounds.y + bounds.height / 2), id: 4 };
+  });
+  const priorFrame = await snapshot();
+  const priorHandle = await stage.locator('.motion-point').getAttribute('style');
+  await touch('touchStart', [start]);
+  await touch('touchMove', [{ ...start, x: start.x + 52, y: start.y - 90 }]);
+  await expect.poll(() => stage.locator('.motion-point').getAttribute('style')).not.toBe(priorHandle);
+  await expect.poll(async () => await snapshot() !== priorFrame).toBe(true);
+  await touch('touchEnd', []);
+  const edited = await saveRig();
+  const editedX = page.getByRole('slider', { name: /^Posisi X/ });
+  expect(Number(await editedX.inputValue())).toBeGreaterThan(110);
+  await undo.click();
+  await expect(editedX).toHaveValue('103');
+  await redo.click();
+  expect(Number(await editedX.inputValue())).toBeGreaterThan(110);
+
+  await page.getByRole('button', { name: 'Pasang ulang lengan' }).click();
+  await stage.scrollIntoViewIfNeeded();
+  const placementBox = await stage.evaluate((node) => node.getBoundingClientRect().toJSON());
+  for (const [i, joint] of ['bahu', 'siku', 'pergelangan'].entries()) {
+    await expect(page.getByRole('status')).toContainText('Ketuk ' + joint);
+    await touch('touchStart', [{ id: 5, x: Math.round(placementBox.x + placementBox.width * (0.55 + 0.12 * i)),
+      y: Math.round(placementBox.y + placementBox.height * (0.61 + 0.02 * i)) }]);
+    await touch('touchEnd', []);
+  }
+  await expect(page.getByRole('status')).toHaveCount(0);
+  const configured = JSON.parse((await saveRig()).toString());
+  const arm = configured.layers.find((item: { role: string }) => item.role === 'arm');
+  expect(arm.chains[0].map((p: { x: number }) => Math.round(p.x))).toEqual([88, 107, 126]);
+  expect(arm.targets[0]).toBeNull();
+  await undo.click();
+  expect(JSON.parse((await saveRig()).toString())).toEqual(JSON.parse(edited.toString()));
+
+  await loadRig(baseline);
+  expect((await order()).indexOf('arm')).toBeGreaterThan((await order()).indexOf('face'));
+  await loadRig(edited);
+  expect((await order()).indexOf('arm')).toBeLessThan((await order()).indexOf('face'));
+  const invalid = JSON.parse(edited.toString());
+  invalid.bones[1].parent = 2;
+  invalid.bones[2].parent = 1;
+  await loadRig(Buffer.from(JSON.stringify(invalid)));
+  await expect(page.getByRole('alert')).toContainText('Konfigurasi rig rusak');
+  expect((await order()).indexOf('arm')).toBeLessThan((await order()).indexOf('face'));
+
+  await page.getByText('Ekspor', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Format' }).selectOption('compatible');
+  await page.getByRole('combobox', { name: 'Durasi' }).selectOption('4');
+  await page.getByRole('button', { name: 'Buat ekspor' }).click();
+  const result = page.getByRole('button', { name: /Unduh motion-2d\.(?:webm|mp4)/ });
+  await expect(result).toBeVisible({ timeout: 20000 });
+  const [recording] = await Promise.all([page.waitForEvent('download'), result.click()]);
+  const bytes = await readFile(await recording.path());
+  expect(bytes.length).toBeGreaterThan(1024);
+  expect(recording.suggestedFilename().endsWith('.mp4') ? bytes.toString('ascii', 4, 8) : bytes.readUInt32BE(0))
+    .toEqual(recording.suggestedFilename().endsWith('.mp4') ? 'ftyp' : 0x1a45dfa3);
+  await page.screenshot({ path: 'artifacts/local/motion-2d-editor-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/motion-2d-editor-1440.png', fullPage: true });
+});
