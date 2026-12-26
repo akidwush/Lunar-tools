@@ -3,28 +3,35 @@ import type {CatalogStore,NewTool} from './catalog-sync.ts';
 type Transport=ReturnType<typeof createSupabaseTransport>;
 const idOk=(v:unknown):v is string=>typeof v==='string'&&/^[a-z][a-z0-9_-]{0,63}$/.test(v);
 const invalid=()=>new SupabaseError(502,'INVALID_CATALOG_RESPONSE','INVALID_CATALOG_RESPONSE');
-function category(value:unknown):string{
+function category(value:unknown){
  if(!value||typeof value!=='object'||!('id' in value)||!idOk(value.id)||!('active' in value)||typeof value.active!=='boolean')throw invalid();
- return value.id;
+ return {id:value.id,active:value.active};
 }
 function tool(value:unknown):{id:string;category_id:string}{
  if(!value||typeof value!=='object'||!('id' in value)||!idOk(value.id)||!('category_id' in value)||!idOk(value.category_id))throw invalid();
  return {id:value.id,category_id:value.category_id};
 }
-async function pages<T>(transport:Transport,table:string,select:string,parse:(v:unknown)=>T,key:(v:T)=>string):Promise<T[]>{
+async function pages<T>(db:Transport['db'],table:string,select:string,parse:(v:unknown)=>T,key:(v:T)=>string):Promise<T[]>{
  const rows:T[]=[];const seen=new Set<string>();let cursor='';
  for(let page=0;page<1000;page++){
-  const data=await transport.db<unknown>(table+'?select='+select+'&order=id.asc&limit=100'+(cursor?'&id=gt.'+encodeURIComponent(cursor):''));
+  const data=await db<unknown>(table+'?select='+select+'&order=id.asc&limit=100'+(cursor?'&id=gt.'+encodeURIComponent(cursor):''));
   if(!Array.isArray(data)||data.length>100)throw invalid();
   if(!data.length)return rows;
   for(const raw of data){const row=parse(raw);const id=key(row);if(seen.has(id)||id===cursor)throw invalid();seen.add(id);rows.push(row);cursor=id;}
  }
  throw new SupabaseError(502,'CATALOG_PAGE_LIMIT','CATALOG_PAGE_LIMIT');
 }
+export async function readCatalogSnapshot(db:Transport['db']){
+ const [categoryStates,tools]=await Promise.all([
+  pages(db,'categories','id,active',category,v=>v.id),
+  pages(db,'tools','id,category_id',tool,v=>v.id),
+ ]);
+ return {categories:categoryStates.map(row=>row.id),tools,categoryStates};
+}
 function adapter(transport:Transport,authorize:((row:NewTool)=>boolean)|undefined,sleep:(ms:number)=>Promise<void>=ms=>new Promise(resolve=>setTimeout(resolve,ms)),random= Math.random,clock=()=>performance.now()):CatalogStore{
  return {
   async read(){
-   const [categories,tools]=await Promise.all([pages(transport,'categories','id,active',category,v=>v),pages(transport,'tools','id,category_id',tool,v=>v.id)]);
+   const {categories,tools}=await readCatalogSnapshot(transport.db);
    return {categories,tools};
   },
   async insert(row:NewTool){

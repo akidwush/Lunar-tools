@@ -1,20 +1,36 @@
 import {test,expect,type Page} from '@playwright/test';
+import {implementedTools} from '../server/tools/manifest.ts';
 
 const owner='11111111-2222-4333-8444-555555555555';
 const member='66666666-7777-4888-8999-000000000000';
 
-async function mockAdmin(page:Page){
+async function mockAdmin(page:Page,{canSync=false}:{canSync?:boolean}={}){
  const users=[
   {id:owner,email:'owner@example.invalid',role:'vvip',authority:'super_admin',suspended:false,vvip_until:null},
   {id:member,email:'member@example.invalid',role:'member',authority:null,suspended:false,vvip_until:null}
  ];
- const tools=[{id:'auto-trace',name:'Auto Trace',category_id:'converter',access_policy:'member',active:true,sort_order:1,version:1,maintenance:false,maintenance_message:''}];
- const categories=[{id:'converter',name:'Converter',sort_order:1,active:true,version:1}];
+ const tools=[
+  {id:'auto-trace',name:'Auto Trace',category_id:'tools',access_policy:'vvip',active:true,sort_order:0,version:1,maintenance:false,maintenance_message:''},
+  {id:'image-upscale',name:'Perbesar Gambar 4x',category_id:'tools',access_policy:'member',active:true,sort_order:1,version:3,maintenance:false,maintenance_message:''},
+ ];
+ const categories=[{id:'converter',name:'Converter',sort_order:1,active:true,version:1},{id:'tools',name:'Tools',sort_order:2,active:true,version:1}];
+ const approval={fingerprint:'0'.repeat(64),confirmation:'1'.repeat(64),expiresAt:Date.now()+5*60_000};
+ const pending=()=>implementedTools.filter(tool=>!tools.some(row=>row.id===tool.id)).map(tool=>({
+  id:tool.id,name:tool.name,category_id:tool.registration.categoryId,access_policy:tool.registration.defaultAccess,
+  active:tool.registration.defaultActive,maintenance:false,maintenance_message:'',sort_order:0,version:1,
+ }));
  await page.route('**/api/**',async route=>{
   const url=new URL(route.request().url());
   const send=(data:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
   if(url.pathname==='/api/session')return send({role:'vvip',admin:true,authority:'super_admin',user:{id:owner,email:'owner@example.invalid'}});
-  if(url.pathname==='/api/admin/catalog')return send({tools,categories,implementations:[{id:'auto-trace',name:'Auto Trace'}]});
+  if(url.pathname==='/api/admin/catalog')return send({tools,categories,canSync,implementations:[{id:'auto-trace',name:'Auto Trace'}]});
+  if(url.pathname==='/api/admin/catalog-sync'&&canSync){
+   const registrations=pending();
+   if(route.request().method()==='GET')return send({registrations,blockers:[],approval:registrations.length?approval:null});
+   expect(route.request().postDataJSON()).toEqual(approval);
+   tools.push(...registrations);
+   return send({results:registrations.map(({id})=>({id,status:'inserted'}))});
+  }
   if(url.pathname==='/api/admin/users'&&route.request().method()==='GET'){
    const term=(url.searchParams.get('q')||'').trim().toLowerCase();
    const pageNumber=Number(url.searchParams.get('page')||1);
@@ -54,6 +70,7 @@ test('admin tools retain Auto Trace, edit existing entry and provide no manual-c
  await mockAdmin(page);
  await navigate(page,'Management Tools');
  await expect(page.getByRole('button',{name:/Tambah tool/i})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Sinkronkan Tool'})).toHaveCount(0);
  await expect(page.getByRole('button',{name:/Auto Trace/})).toBeVisible();
  await page.getByRole('button',{name:/Auto Trace/}).click();
  await expect(page.getByRole('heading',{name:'Edit tool'})).toBeVisible();
@@ -64,6 +81,48 @@ test('admin tools retain Auto Trace, edit existing entry and provide no manual-c
  await page.getByRole('searchbox',{name:'Cari tools'}).fill('trace');
  await expect(page.getByRole('button',{name:/Auto Trace/})).toBeVisible();
 });
+
+for(const width of [360,390,412,768,1024,1440]){
+ test('owner previews and confirms catalog registration at '+width+'px',async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await mockAdmin(page,{canSync:true});
+  await navigate(page,'Management Tools');
+  const open=page.getByRole('button',{name:'Sinkronkan Tool'});
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const dialog=page.getByRole('dialog',{name:'Sinkronkan Tool'});
+  await expect(dialog.getByRole('listitem')).toHaveCount(20);
+  await expect(dialog.getByText('Motion 2D',{exact:true})).toHaveCount(1);
+  await expect(dialog.getByText('Nonaktif',{exact:true})).toHaveCount(20);
+  await expect(dialog.getByText('Tools · Member',{exact:true}).first()).toBeVisible();
+  const kind=width<761?'mobile':'desktop';
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth&&document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:'artifacts/admin/'+kind+'-'+width+'-sync-plan.png'});
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(open).toBeFocused();
+  if(width!==390)return;
+
+  await open.click();
+  await dialog.getByRole('button',{name:'Daftarkan 20 tool nonaktif'}).click();
+  await expect(dialog.getByRole('status')).toHaveText('20 tool terdaftar.');
+  await expect(dialog.getByText('Terdaftar',{exact:true})).toHaveCount(20);
+  await page.screenshot({path:'artifacts/admin/mobile-390-sync-result.png'});
+  await dialog.getByRole('button',{name:'Tutup'}).click();
+  await expect(page.getByRole('button',{name:/Motion 2D.*Nonaktif/i})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Management Pengguna',level:1})).toBeVisible();
+  await navigate(page,'Management Tools');
+  await expect(page.getByRole('button',{name:/Auto Trace.*VIP.*Aktif/i})).toBeVisible();
+  await page.getByRole('button',{name:/Motion 2D.*Nonaktif/i}).click();
+  await page.getByRole('checkbox',{name:'Aktif',exact:true}).check();
+  await page.getByRole('button',{name:'Simpan perubahan'}).click();
+  await expect(page.getByRole('button',{name:/Motion 2D.*Member.*Aktif/i})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Motion 2D.*Nonaktif/i})).toHaveCount(0);
+  await page.screenshot({path:'artifacts/admin/mobile-390-sync-activated.png',fullPage:true});
+ });
+}
 
 test('user search supports actual email and UUID fields, owner cannot be edited',async({page})=>{
  await mockAdmin(page);

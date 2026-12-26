@@ -20,7 +20,12 @@ const otherId='66666666-7777-4888-8999-000000000000';
 let tool={id:'auto-trace',name:'Auto Trace',category_id:'converter',access_policy:'member',active:true,maintenance:false};
 let category={id:'converter',name:'Converter',active:true};
 let catalogRows: (typeof tool)[] | undefined;
+type ManagedTool=typeof tool&{sort_order:number;version:number;maintenance_message:string};
+let syncFixture:{tools:ManagedTool[];categories:(typeof category)[];audited:string[];failId?:string;
+ beforeSave?:(id:string)=>Promise<void>}|undefined;
 let adminActive=false;
+let authority='super_admin';
+let ownerCount=1;
 let profile:{id:string;suspended:boolean;vvip_until:string|null}={id,suspended:false,vvip_until:null};
 const otherProfile={id:otherId,suspended:false,vvip_until:null};
 async function listen(server:Server,requestedPort=0):Promise<number>{
@@ -35,7 +40,7 @@ before(async()=>{
  tlsDir=mkdtempSync(join(tmpdir(),'lunar-test-tls-'));
  const key=join(tlsDir,'key.pem'),cert=join(tlsDir,'cert.pem');
  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1','-keyout',key,'-out',cert],{stdio:'ignore'});
- upstream=createTlsServer({key:readFileSync(key),cert:readFileSync(cert)},(req,res)=>{
+ upstream=createTlsServer({key:readFileSync(key),cert:readFileSync(cert)},async(req,res)=>{
   const url=new URL(req.url||'/','http://127.0.0.1');
   if(url.pathname==='/auth/v1/user'){
    if(req.headers.authorization!=='Bearer session-member')return json(res,401,{error:'invalid_session'});
@@ -48,16 +53,43 @@ before(async()=>{
    return json(res,200,{users:all.slice((page-1)*size,page*size)});
   }
   if(url.pathname==='/rest/v1/profiles')return json(res,200,url.searchParams.get('id')?.startsWith('in.')?[profile,otherProfile]:[profile]);
-  if(url.pathname==='/rest/v1/admin_users')return json(res,200,adminActive?[{user_id:id,active:true,authority:'super_admin'}]:[]);
+  if(url.pathname==='/rest/v1/admin_users'){
+   const admins=adminActive?[{user_id:id,active:true,authority}]:[];
+   if(url.searchParams.get('authority')==='eq.super_admin'&&ownerCount===2)admins.push({user_id:otherId,active:true,authority:'super_admin'});
+   return json(res,200,admins);
+  }
   if(url.pathname==='/rest/v1/tools'){
    const selectedId=url.searchParams.get('id');
    const activeOnly=url.searchParams.get('active')==='eq.true';
-   const rows=catalogRows??[tool];
-   return json(res,200,rows.filter(row=>(!selectedId||selectedId==='eq.'+row.id)&&(!activeOnly||row.active)));
+   const rows=syncFixture?.tools??catalogRows??[tool];
+   return json(res,200,[...rows].sort((a,b)=>a.id.localeCompare(b.id)).filter(row=>
+    (!selectedId||selectedId==='eq.'+row.id||(selectedId.startsWith('gt.')&&row.id>selectedId.slice(3)))&&(!activeOnly||row.active)));
   }
-  if(url.pathname==='/rest/v1/rpc/save_tool')return json(res,200,{ok:true});
+  if(url.pathname==='/rest/v1/rpc/save_tool'){
+   const fixture=syncFixture;
+   if(!fixture)return json(res,200,{ok:true});
+   const chunks:Buffer[]=[];
+   for await(const chunk of req)chunks.push(chunk);
+   const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+   if(input.p_actor!==id||!adminActive)return json(res,403,{code:'42501'});
+   await fixture.beforeSave?.(input.p_id);
+   if(fixture.failId===input.p_id)return json(res,400,{code:'22023'});
+   const index=fixture.tools.findIndex(row=>row.id===input.p_id);
+   if((fixture.tools[index]?.version??0)!==input.p_version)return json(res,409,{code:'40001'});
+   const row={id:input.p_id,name:input.p_name,category_id:input.p_category,access_policy:input.p_policy,
+    active:input.p_active,maintenance:input.p_maintenance,maintenance_message:input.p_message,sort_order:input.p_order,version:input.p_version+1};
+   if(index===-1)fixture.tools.push(row);
+   else fixture.tools[index]=row;
+   fixture.audited.push(row.id);
+   return json(res,200,row);
+  }
   if(url.pathname==='/rest/v1/rpc/manage_user')return json(res,200,{ok:true});
-  if(url.pathname==='/rest/v1/categories')return json(res,200,[category]);
+  if(url.pathname==='/rest/v1/categories'){
+   const selectedId=url.searchParams.get('id');
+   const rows=syncFixture?.categories??[category];
+   return json(res,200,[...rows].sort((a,b)=>a.id.localeCompare(b.id)).filter(row=>
+    (!selectedId||selectedId==='eq.'+row.id||(selectedId.startsWith('gt.')&&row.id>selectedId.slice(3)))));
+  }
   return json(res,404,{error:'unknown'});
  });
  upstreamPort=await listen(upstream);
@@ -142,12 +174,153 @@ test('registry rejects unknown tools and exposes implemented IDs to admin',async
   const response=await call('/api/admin/catalog',{member:true});
   assert.equal(response.status,200);
   assert.deepEqual((await response.json()).implementations,implementedTools.map(({id,name})=>({id,name})));
-  const save=(id:string)=>fetch('http://127.0.0.1:'+port+'/api/admin/tools',{method:'POST',headers:{cookie:'__Host-lunar=session-member','content-type':'application/json',origin:'http://127.0.0.1:'+port},body:JSON.stringify({id,name:'Tool',category_id:'converter',access_policy:'guest',active:true,maintenance:false,maintenance_message:'',sort_order:10,version:0})});
+  const save=(id:string,version=1)=>fetch('http://127.0.0.1:'+port+'/api/admin/tools',{method:'POST',headers:{cookie:'__Host-lunar=session-member','content-type':'application/json',origin:'http://127.0.0.1:'+port},body:JSON.stringify({id,name:'Tool',category_id:'converter',access_policy:'guest',active:true,maintenance:false,maintenance_message:'',sort_order:10,version})});
   const denied=await save('missing-engine');
   assert.equal(denied.status,400);
   assert.equal((await denied.json()).error,'TOOL_NOT_IMPLEMENTED');
+  assert.equal((await save('auto-trace',0)).status,400);
   assert.equal((await save('auto-trace')).status,200);
  }finally{tool=original;adminActive=false;}
+});
+
+const liveLikeTools:ManagedTool[]=[
+ {id:'auto-trace',name:'Auto Trace',category_id:'tools',access_policy:'vvip',active:true,maintenance:false,maintenance_message:'',sort_order:0,version:1},
+ {id:'image-upscale',name:'Perbesar Gambar 4x',category_id:'eksternal',access_policy:'member',active:true,maintenance:false,maintenance_message:'',sort_order:1,version:3},
+];
+function startSyncFixture(){
+ adminActive=true;
+ syncFixture={
+  tools:structuredClone(liveLikeTools),
+  categories:[{id:'tools',name:'Tools',active:true},{id:'converter',name:'Converter',active:true},{id:'eksternal',name:'Eksternal',active:true}],
+  audited:[],
+ };
+ return syncFixture;
+}
+function stopSyncFixture(){
+ syncFixture=undefined;
+ authority='super_admin';
+ ownerCount=1;
+ adminActive=false;
+}
+const appOrigin=()=> 'http://127.0.0.1:'+port;
+const syncPath='/api/admin/catalog-sync';
+function confirmSync(body:unknown,origin:string|null=appOrigin(),member=true){
+ return fetch(appOrigin()+syncPath,{method:'POST',headers:{
+  ...(member?{cookie:'__Host-lunar=session-member'}:{}),
+  ...(origin?{origin}:{}),'content-type':'application/json',
+ },body:JSON.stringify(body)});
+}
+
+test('catalog sync requires the unique owner and permits same-origin confirmations only',async()=>{
+ const fixture=startSyncFixture();
+ try{
+  assert.equal((await call(syncPath)).status,401);
+  assert.equal((await confirmSync({},appOrigin(),false)).status,401);
+  adminActive=false;
+  assert.equal((await call(syncPath,{member:true})).status,403);
+  adminActive=true;
+  authority='admin';
+  assert.equal((await call(syncPath,{member:true})).status,403);
+  assert.equal((await confirmSync({})).status,403);
+  authority='super_admin';
+  ownerCount=2;
+  assert.equal((await call(syncPath,{member:true})).status,403);
+  ownerCount=1;
+  profile={...profile,suspended:true};
+  assert.equal((await confirmSync({})).status,403);
+  profile={...profile,suspended:false};
+  const preview=await call(syncPath,{member:true});
+  assert.equal(preview.status,200);
+  const {approval}=await preview.json();
+  for(const origin of [null,'https://outside.example.invalid']){
+   const denied=await confirmSync(approval,origin);
+   assert.equal(denied.status,403);
+   assert.equal((await denied.json()).error,'ORIGIN_REJECTED');
+  }
+  assert.equal((await confirmSync({...approval,id:'arbitrary'})).status,400);
+  const forged=await confirmSync({...approval,confirmation:'0'.repeat(64)});
+  assert.equal(forged.status,409);
+  assert.deepEqual(fixture.audited,[]);
+ }finally{profile={...profile,suspended:false};stopSyncFixture();}
+});
+
+test('owner previews and registers only missing inactive tools with audit, rejects stale and replayed plans',async()=>{
+ const fixture=startSyncFixture();
+ try{
+  const preview=async()=> (await call(syncPath,{member:true})).json();
+  const initial=await preview();
+  assert.equal(initial.registrations.length,implementedTools.length-2);
+  assert.deepEqual(initial.blockers,[]);
+  assert.deepEqual(fixture.tools,liveLikeTools);
+  assert.deepEqual(fixture.audited,[]);
+  fixture.categories[0].active=false;
+  const stale=await confirmSync(initial.approval);
+  assert.equal(stale.status,409);
+  assert.equal((await stale.json()).error,'CATALOG_PLAN_STALE');
+  assert.deepEqual(fixture.tools,liveLikeTools);
+  const updated=await preview();
+  const confirmed=await confirmSync(updated.approval);
+  assert.equal(confirmed.status,200);
+  const ids=implementedTools.filter(tool=>!liveLikeTools.some(row=>row.id===tool.id)).map(tool=>tool.id);
+  assert.deepEqual((await confirmed.json()).results,ids.map(id=>({id,status:'inserted'})));
+  assert.deepEqual(fixture.tools.slice(0,2),liveLikeTools);
+  assert.equal(fixture.tools.length,implementedTools.length);
+  assert.ok(fixture.tools.slice(2).every(row=>!row.active&&row.access_policy==='member'&&row.version===1));
+  assert.deepEqual(fixture.audited,ids);
+  assert.equal((await confirmSync(updated.approval)).status,409);
+  const refreshed=await preview();
+  assert.equal(refreshed.approval,null);
+  assert.deepEqual(refreshed.registrations,[]);
+  assert.equal((await call('/api/tools/motion-2d',{member:true})).status,403);
+ }finally{stopSyncFixture();}
+});
+
+test('parallel confirmations preserve the winner and audit exactly one insert per ID',async()=>{
+ const fixture=startSyncFixture();
+ try{
+  const {approval,registrations}=await (await call(syncPath,{member:true})).json();
+  let reached=0;
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  fixture.beforeSave=async id=>{
+   if(id!==registrations[0].id)return;
+   if(++reached===2)release();
+   await gate;
+  };
+  const runs=await Promise.all([confirmSync(approval),confirmSync(approval)]);
+  assert.deepEqual(runs.map(r=>r.status),[200,200]);
+  assert.equal(reached,2);
+  const results=(await Promise.all(runs.map(r=>r.json()))).flatMap(r=>r.results);
+  assert.equal(results.filter(row=>row.status==='present').length,registrations.length);
+  assert.equal(new Set(fixture.audited).size,registrations.length);
+  assert.equal(fixture.audited.length,registrations.length);
+  assert.deepEqual(fixture.tools.slice(0,2),liveLikeTools);
+ }finally{stopSyncFixture();}
+});
+
+test('missing categories block the owner plan and partial failure leaves a retryable remainder',async()=>{
+ const fixture=startSyncFixture();
+ try{
+  const preview=async()=> (await call(syncPath,{member:true})).json();
+  const removed=fixture.categories.splice(1,1)[0];
+  const blocked=await preview();
+  assert.equal(blocked.approval,null);
+  assert.ok(blocked.blockers.includes('image-to-png:CATEGORY_MISSING'));
+  fixture.categories.push(removed);
+  const initial=await preview();
+  fixture.failId=initial.registrations[1].id;
+  const partial=await confirmSync(initial.approval);
+  const {results}=await partial.json();
+  assert.deepEqual(results.map((row:{status:string})=>row.status),
+   ['inserted','failed',...initial.registrations.slice(2).map(()=> 'not_attempted')]);
+  assert.deepEqual(fixture.audited,[initial.registrations[0].id]);
+  fixture.failId=undefined;
+  const retry=await preview();
+  assert.deepEqual(retry.registrations,initial.registrations.slice(1));
+  assert.equal((await confirmSync(retry.approval)).status,200);
+  assert.equal(fixture.tools.length,implementedTools.length);
+  assert.equal(fixture.audited.length,implementedTools.length-2);
+ }finally{stopSyncFixture();}
 });
 
 test('only authenticated admin receives real Auth email and UUID fields, with global search',async()=>{
