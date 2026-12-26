@@ -10,6 +10,7 @@ export default function Layers() {
   const [file, load] = useState<File>(),
     [layers, list] = useState<Metadata[]>([]),
     [thumbs, preview] = useState<Record<number, Blob>>({});
+  const [failures, recordFailures] = useState<Extract<Update, { type: 'layer-error' }>['failure'][]>([]);
   const [indices, choose] = useState<number[]>([]),
     [full, canvas] = useState(false),
     [size, dimensions] = useState('');
@@ -19,6 +20,9 @@ export default function Layers() {
   const url = useUrl(zip),
     worker = useRef<Worker | null>(null);
   const busy = progress !== undefined;
+  const failedIndices = new Set(failures.map(({ index }) => index));
+  const available = layers.filter(({ index }) => !failedIndices.has(index));
+  const selectedCount = indices.filter((index) => !failedIndices.has(index)).length;
   function stop() {
     worker.current?.terminate();
     worker.current = null;
@@ -33,6 +37,7 @@ export default function Layers() {
       load(file);
       list([]);
       preview({});
+      recordFailures([]);
       choose([]);
       dimensions('');
     }
@@ -62,6 +67,9 @@ export default function Layers() {
         case 'progress':
           tell(data.done / data.total);
           break;
+        case 'layer-error':
+          recordFailures((old) => [...old.filter(({ index }) => index !== data.failure.index), data.failure]);
+          break;
         case 'error':
           stop();
           fail(data.message);
@@ -71,7 +79,7 @@ export default function Layers() {
           output(data.blob);
       }
     };
-    w.postMessage({ file, options: { preview: inspect, full, indices } });
+    w.postMessage({ file, options: { preview: inspect, full, indices: [...new Set([...indices, ...failedIndices])] } });
   }
   function select(next: number[]) {
     output(undefined);
@@ -95,15 +103,16 @@ export default function Layers() {
       {!!layers.length && (
         <fieldset disabled={busy}>
           <p>
-            {size} · {indices.length} / {layers.length} layer
+            {size} · {selectedCount} / {available.length} layer
           </p>
           <div className="pair">
             <button
-              onClick={() => select(indices.length === layers.length ? [] : layers.map((l) => l.index))}
+              disabled={!available.length}
+              onClick={() => select(selectedCount === available.length ? [] : available.map((l) => l.index))}
             >
-              {indices.length === layers.length ? 'Hapus pilihan' : 'Pilih semua'}
+              {selectedCount > 0 && selectedCount === available.length ? 'Hapus pilihan' : 'Pilih semua'}
             </button>
-            <button onClick={() => select(layers.filter((l) => !l.effectiveHidden).map((l) => l.index))}>
+            <button onClick={() => select(available.filter((l) => !l.effectiveHidden).map((l) => l.index))}>
               Pilih yang tampil
             </button>
           </div>
@@ -112,7 +121,8 @@ export default function Layers() {
               <label className="check" key={l.index} style={{ overflowWrap: 'anywhere', paddingBlock: 6 }}>
                 <input
                   type="checkbox"
-                  checked={indices.includes(l.index)}
+                  checked={!failedIndices.has(l.index) && indices.includes(l.index)}
+                  disabled={failedIndices.has(l.index)}
                   onChange={(e) =>
                     select(e.target.checked ? [...indices, l.index] : indices.filter((i) => i !== l.index))
                   }
@@ -124,6 +134,7 @@ export default function Layers() {
                   {l.width} × {l.height} · {l.blend}
                   {l.effectiveHidden ? ' · Tersembunyi' : ''}
                   {l.maskStatus === 'unsupported' ? ' · Mask tidak didukung' : ''}
+                  {failedIndices.has(l.index) ? ' · Gagal dipulihkan' : ''}
                 </span>
               </label>
             ))}
@@ -142,7 +153,7 @@ export default function Layers() {
             </select>
           </label>
           {!busy && (
-            <button disabled={!indices.length} className="primary" onClick={() => file && start(file, false)}>
+            <button disabled={!selectedCount} className="primary" onClick={() => file && start(file, false)}>
               Ekspor layer
             </button>
           )}
@@ -158,6 +169,20 @@ export default function Layers() {
         <a download="layers.zip" href={url}>
           Unduh ZIP
         </a>
+      )}
+      {!!failures.length && (
+        <details>
+          <summary>Lihat laporan ({failures.length} layer gagal)</summary>
+          <ul>
+            {failures.map(({ index, name, message, channel, byteOffset }) => (
+              <li key={index} style={{ overflowWrap: 'anywhere' }}>
+                {index + 1}. {name} · {message}
+                {channel === undefined ? '' : ` · channel ${channel}`}
+                {byteOffset === undefined ? '' : ` · byte ${byteOffset}`}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       {error && <p role="alert">{error}</p>}
     </Studio>

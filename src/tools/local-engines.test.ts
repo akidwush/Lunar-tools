@@ -104,6 +104,33 @@ test('PSD mixed RAW, RLE, ZIP, prediction and nested groups', async () => {
   assert.match(await zip.text(), /manifest.json/);
   await assert.rejects(runJob(file, { preview: false, indices: [], full: false }, () => {}));
 });
+
+test('PSD recovery exports intact layer pixels across known boundaries and reports failed layers', async () => {
+  const { unzip } = await import('./motion-2d/core.ts');
+  for (const damage of ['codec', 'metadata', 'offset', 'truncated'] as const) {
+    const file = new File([Uint8Array.from(psdFixture(damage))], 'recovery.psd');
+    const failed: number[] = [];
+    const blob = await runJob(file, { preview: false, indices: [2, 3], full: false }, (event) => {
+      if (event.type === 'layer-error') failed.push(event.failure.index);
+    });
+    assert.ok(blob);
+    const archive = await unzip(blob);
+    const json = (key: string) => JSON.parse(new TextDecoder().decode(archive.get(key)));
+    const report = json('extraction-report.json');
+    const manifest = json('manifest.json');
+    const goodIndex = damage === 'codec' || damage === 'metadata' ? 3 : 2;
+    assert.deepEqual(failed, [5 - goodIndex]);
+    assert.deepEqual([report.status, report.extracted, report.failed], ['PARTIAL_SUCCESS', 1, 1]);
+    assert.equal(manifest.layers[0].index, goodIndex);
+    assert.equal(manifest.layers.length, 1);
+    assert.match(await blob.text(), /extraction-report.txt/);
+    const pixels = archive.get(manifest.layers[0].file);
+    assert.ok(pixels);
+    assert.deepEqual([...await sharp(Buffer.from(pixels)).raw().toBuffer()], [255, 0, 10, 0, 20, 40, 60, 128]);
+  }
+  const broken = new File([Uint8Array.from(psdFixture().subarray(0, 180))], 'unsafe.psd');
+  await assert.rejects(runJob(broken, { preview: true, indices: [], full: false }, () => {}), /terpotong|Offset/);
+});
 test('PDF Lab round trips every mode', async () => {
   const doc = await PDFDocument.create();
   const first = doc.addPage();

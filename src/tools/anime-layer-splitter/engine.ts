@@ -1,7 +1,8 @@
 type Bytes = Uint8Array<ArrayBuffer>;
 type Pixels = Uint8ClampedArray<ArrayBuffer>;
 type Entry = { name: string; bytes: Bytes };
-type Channel = { id: number; len: number; data?: Bytes };
+type Channel = { id: number; len: number; data?: Bytes; offset?: number };
+type LayerFailure = { index: number; name: string; message: string; channel?: number; byteOffset?: number };
 type Layer = {
   index: number;
   name: string;
@@ -21,12 +22,14 @@ type Layer = {
   ch: Channel[];
   groupPath: string[];
   effectiveHidden: boolean;
+  problem?: string;
 };
 export type Metadata = ReturnType<typeof layerMetadata>;
 export type Options = { preview: boolean; indices: number[]; full: boolean; fallback?: boolean };
 export type Update =
   | { type: 'info'; width: number; height: number; layers: Metadata[] }
   | { type: 'thumbnail'; index: number; blob: Blob }
+  | { type: 'layer-error'; failure: LayerFailure }
   | { type: 'progress'; done: number; total: number }
   | { type: 'done'; blob?: Blob }
   | { type: 'error'; message: string };
@@ -124,6 +127,7 @@ function readRasterMask(bytes: Bytes) {
     width,
     height,
     background,
+    relative: !!(flags & 1),
     disabled: !!(flags & 2),
     supported:
       bytes.length === 20 &&
@@ -132,6 +136,45 @@ function readRasterMask(bytes: Bytes) {
       height <= MAX_DIM &&
       (background === 0 || background === 255),
   };
+}
+
+function readLayerExtra(extra: Bytes, top: number, left: number) {
+  const r = reader(extra), end = extra.length;
+  if (end < 12) throw Error('Metadata layer tidak valid.');
+  const maskLen = r.u32();
+  if (r.pos + maskLen + 5 > end) throw Error('Mask PSD terpotong.');
+  const mask = readRasterMask(r.bytes(maskLen));
+  const ranges = r.u32();
+  if (r.pos + ranges + 1 > end) throw Error('Blending ranges PSD terpotong.');
+  r.skip(ranges);
+  const len = r.u8();
+  if (r.pos + len + ((4 - ((len + 1) % 4)) % 4) > end) throw Error('Nama layer PSD terpotong.');
+  let name = new TextDecoder('macintosh').decode(r.bytes(len));
+  r.skip((4 - ((len + 1) % 4)) % 4);
+  let group = 0,
+    vectorMask = false;
+  while (r.pos + 12 <= end) {
+    const sig = r.str(4),
+      key = r.str(4),
+      size = r.u32(),
+      next = r.pos + size;
+    if (!['8BIM', '8B64'].includes(sig) || next > end) throw Error('Blok tambahan layer PSD tidak valid.');
+    if (key === 'luni' && size >= 4) {
+      const num = r.u32();
+      if (num < 4096 && num * 2 <= next - r.pos) {
+        let chars = '';
+        for (let k = 0; k < num; k++) chars += String.fromCharCode(r.u16());
+        name = chars.replace(/\0/g, '');
+      }
+    } else if ((key === 'lsct' || key === 'lsdk') && size >= 4) group = r.u32();
+    else if (key === 'vmsk' || key === 'vsms') vectorMask = true;
+    r.seek(next + (size % 2 && next < end ? 1 : 0));
+  }
+  if (mask?.relative) {
+    mask.top += top;
+    mask.left += left;
+  }
+  return { mask, name, group, vectorMask };
 }
 
 function parsePSD(input: Bytes | ArrayBuffer) {
@@ -159,11 +202,11 @@ function parsePSD(input: Bytes | ArrayBuffer) {
   const profile = readICC(r.bytes(r.u32()));
   const sectionLen = r.u32(),
     sectionEnd = r.pos + sectionLen;
-  if (!sectionLen || sectionEnd > r.b.length) throw Error('PSD tidak memiliki informasi layer yang valid.');
   if (sectionLen < 4) throw Error('Bagian layer PSD terpotong.');
   const infoLen = r.u32(),
-    infoEnd = r.pos + infoLen;
-  if (infoLen < 2 || infoEnd > sectionEnd) throw Error('PSD tidak memiliki layer terpisah.');
+    availableEnd = Math.min(r.pos + infoLen, r.b.length);
+  if (infoLen < 2 || r.pos + infoLen > sectionEnd) throw Error('PSD tidak memiliki layer terpisah.');
+  const infoEnd = availableEnd;
   const count = Math.abs(r.i16());
   if (!count || count > MAX_LAYERS) throw Error('Jumlah layer harus 1–100.');
   const records: Layer[] = [];
@@ -182,7 +225,7 @@ function parsePSD(input: Bytes | ArrayBuffer) {
     if (r.pos + n * 6 + 16 > infoEnd) throw Error('Daftar channel PSD terpotong.');
     const ch: Channel[] = [];
     for (let j = 0; j < n; j++) ch.push({ id: r.i16(), len: r.u32() });
-    if (r.str(4) !== '8BIM') throw Error('Blend signature PSD tidak valid.');
+    let problem = r.str(4) === '8BIM' ? undefined : 'Blend signature PSD tidak valid.';
     const blend = r.str(4),
       opacity = r.u8(),
       clipping = r.u8(),
@@ -190,39 +233,17 @@ function parsePSD(input: Bytes | ArrayBuffer) {
     r.skip(1);
     const extraLen = r.u32(),
       end = r.pos + extraLen;
-    if (end > infoEnd || extraLen < 12) throw Error('Metadata layer tidak valid.');
-    const maskLen = r.u32();
-    if (r.pos + maskLen + 5 > end) throw Error('Mask PSD terpotong.');
-    const mask = readRasterMask(r.bytes(maskLen));
-    const ranges = r.u32();
-    if (r.pos + ranges + 1 > end) throw Error('Blending ranges PSD terpotong.');
-    r.skip(ranges);
-    const len = r.u8();
-    if (r.pos + len + ((4 - ((len + 1) % 4)) % 4) > end) throw Error('Nama layer PSD terpotong.');
-    let name = new TextDecoder('macintosh').decode(r.bytes(len));
-    r.skip((4 - ((len + 1) % 4)) % 4);
-    let group = 0,
-      vectorMask = false;
-    while (r.pos + 12 <= end) {
-      const sig = r.str(4),
-        key = r.str(4),
-        size = r.u32(),
-        next = r.pos + size;
-      if (!['8BIM', '8B64'].includes(sig) || next > end) throw Error('Blok tambahan layer PSD tidak valid.');
-      if (key === 'luni' && size >= 4) {
-        const num = r.u32();
-        if (num < 4096 && num * 2 <= next - r.pos) {
-          let chars = '';
-          for (let k = 0; k < num; k++) chars += String.fromCharCode(r.u16());
-          name = chars.replace(/\0/g, '');
-        }
-      } else if ((key === 'lsct' || key === 'lsdk') && size >= 4) group = r.u32();
-      else if (key === 'vmsk' || key === 'vsms') vectorMask = true;
-      r.seek(next + (size % 2 && next < end ? 1 : 0));
+    if (end > infoEnd) throw Error('Tabel metadata PSD terpotong. Offset channel tidak dapat dipastikan.');
+    let mask: Layer['mask'] = null;
+    let name = '', group = 0, vectorMask = false;
+    const extra = r.bytes(extraLen);
+    try {
+      ({ mask, name, group, vectorMask } = readLayerExtra(extra, top, left));
+    } catch (error) {
+      problem ??= error instanceof Error ? error.message : 'Metadata layer tidak valid.';
     }
-    r.seek(end);
     const ids = new Set(ch.map((c) => c.id));
-    if (ids.size !== ch.length) throw Error('Channel layer PSD duplikat.');
+    if (ids.size !== ch.length) problem ??= 'Channel layer PSD duplikat.';
     const pixel = !!(w && h && !group && ids.has(0) && ids.has(1) && ids.has(2));
     const hasMask = !!mask || ids.has(-2) || ids.has(-3) || vectorMask;
     let maskStatus = 'none';
@@ -256,11 +277,18 @@ function parsePSD(input: Bytes | ArrayBuffer) {
       ch,
       groupPath: [],
       effectiveHidden: false,
+      problem,
     });
   }
+  let offsetsKnown = true;
   for (const layer of records)
     for (const c of layer.ch) {
-      if (c.len < 2 || r.pos + c.len > infoEnd) throw Error('Data channel layer tidak valid.');
+      if (!offsetsKnown) continue;
+      c.offset = r.pos;
+      if (r.pos + c.len > infoEnd) {
+        offsetsKnown = false;
+        continue;
+      }
       c.data = r.bytes(c.len);
     }
   const groups: Layer[] = [];
@@ -299,7 +327,7 @@ async function decodeChannel(c: Channel | undefined, w: number, h: number) {
   const size = w * h;
   if (!Number.isSafeInteger(size) || w < 1 || h < 1 || w > MAX_DIM || h > MAX_DIM)
     throw Error('Dimensi channel tidak valid.');
-  if (!c?.data) throw Error('Channel hilang.');
+  if (!c?.data) throw Error('Posisi channel tidak tersedia di bagian layer PSD.');
   const r = reader(c.data),
     kind = r.u16();
   if (kind === 0) {
@@ -341,6 +369,26 @@ async function decodeChannel(c: Channel | undefined, w: number, h: number) {
   }
   return out;
 }
+
+class ChannelError extends Error {
+  readonly channel: number;
+  readonly byteOffset?: number;
+
+  constructor(message: string, channel: number, byteOffset?: number) {
+    super(message);
+    this.channel = channel;
+    this.byteOffset = byteOffset;
+  }
+}
+
+async function decodeLayerChannel(id: number, channel: Channel | undefined, width: number, height: number) {
+  try {
+    return await decodeChannel(channel, width, height);
+  } catch (error) {
+    throw new ChannelError(error instanceof Error ? error.message : 'Channel tidak dapat didekode.', id, channel?.offset);
+  }
+}
+
 async function rgba(layer: Layer) {
   const { width: w, height: h } = layer,
     data = new Uint8ClampedArray(w * h * 4);
@@ -348,14 +396,14 @@ async function rgba(layer: Layer) {
   for (const channel of layer.ch) {
     const offset = channel.id === -1 ? 3 : channel.id;
     if (offset < 0 || offset > 3 || channel.id === 3) continue;
-    const decoded = await decodeChannel(channel, w, h);
+    const decoded = await decodeLayerChannel(channel.id, channel, w, h);
     for (let i = 0; i < decoded.length; i++) data[i * 4 + offset] = decoded[i];
   }
   if (layer.maskStatus === 'applied' && layer.mask) {
     const { mask, left, top } = layer;
     const maskChannel = layer.ch.find((channel) => channel.id === -2);
     const maskPixels =
-      mask.width && mask.height ? await decodeChannel(maskChannel, mask.width, mask.height) : null;
+      mask.width && mask.height ? await decodeLayerChannel(-2, maskChannel, mask.width, mask.height) : null;
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const mx = x + left - mask.left,
@@ -675,6 +723,7 @@ export async function runJob(
       })),
   };
   const files = [];
+  const errors: LayerFailure[] = [];
   const profileChunk = options.preview ? null : await pngColorProfile(psd.profile);
   let total = 0;
   if (options.preview)
@@ -682,7 +731,22 @@ export async function runJob(
   for (const [i, layer] of layers.entries()) {
     await yieldUI();
     check();
-    const data = await rgba(layer);
+    let data: Pixels;
+    try {
+      if (layer.problem) throw Error(layer.problem);
+      data = await rgba(layer);
+    } catch (error) {
+      const failure = {
+        index: layer.index,
+        name: layer.name,
+        message: error instanceof Error ? error.message : 'Layer tidak dapat didekode.',
+        ...(error instanceof ChannelError ? { channel: error.channel, byteOffset: error.byteOffset } : {}),
+      };
+      errors.push(failure);
+      report({ type: 'layer-error', failure });
+      report({ type: 'progress', done: i + 1, total: layers.length });
+      continue;
+    }
     check();
     if (options.preview) {
       report({
@@ -714,7 +778,22 @@ export async function runJob(
     }
     report({ type: 'progress', done: i + 1, total: layers.length });
   }
+  if (errors.length === layers.length) throw Error('Tidak ada layer yang berhasil dipulihkan.');
   if (options.preview) return;
-  files.push({ name: 'manifest.json', bytes: new TextEncoder().encode(JSON.stringify(manifest, null, 2)) });
+  for (const failure of errors) {
+    manifest.skipped.push({ index: failure.index, name: failure.name, reason: 'decode failed',
+      groupPath: psd.records[failure.index].groupPath });
+  }
+  const encoder = new TextEncoder();
+  const reportData = { status: errors.length ? 'PARTIAL_SUCCESS' : 'SUCCESS',
+    detected: raster.length, selected: layers.length, extracted: files.length, failed: errors.length, errors };
+  const details = errors.map(({ index, name, message, channel, byteOffset }) =>
+    `${index + 1}. ${name.replace(/[\x00-\x1f\x7f]/g, ' ')}${channel === undefined ? '' : ` · channel ${channel}`}${byteOffset === undefined ? '' : ` · byte ${byteOffset}`} · ${message}`);
+  files.push(
+    { name: 'manifest.json', bytes: encoder.encode(JSON.stringify(manifest, null, 2)) },
+    { name: 'extraction-report.json', bytes: encoder.encode(JSON.stringify(reportData, null, 2)) },
+    { name: 'extraction-report.txt', bytes: encoder.encode([reportData.status,
+      `${reportData.extracted}/${reportData.selected} layer dipulihkan`, ...details].join('\n')) },
+  );
   return zipStore(files);
 }
