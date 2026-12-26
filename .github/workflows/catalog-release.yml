@@ -103,6 +103,8 @@ jobs:
           node --experimental-strip-types scripts/catalog-release.ts --target "$LUNAR_RELEASE_TARGET" --dry-run --json > "$bundle/plan.json" || status=$?
           {
             printf '## Rencana registrasi katalog\n\n'
+            printf '%s\n\n' 'Kartu baru akan terdaftar sebagai Member dan nonaktif setelah apply disetujui. Owner mengaktifkan kartu yang siap melalui Lunar Control.'
+            printf '%s\n\n' '[Panduan pengecekan, registrasi, dan aktivasi](https://github.com/akidwush/Lunar-tools/blob/main/docs/CATALOG_RELEASE_MOBILE.md)'
             printf '\140\140\140json\n'
             jq '{target,commit,artifact,fingerprint,registrations,existing,orphaned,blockers,error} | with_entries(select(.value != null))' "$bundle/plan.json"
             printf '\140\140\140\n'
