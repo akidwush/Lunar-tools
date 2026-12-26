@@ -10,13 +10,18 @@ type Tool={
  active:boolean;sort_order:number;version:number;maintenance:boolean;maintenance_message:string;
 };
 type Status='loading'|'login'|'denied'|'ready';
+type Implementation={id:string;name:string;category_id:string};
+const statuses={active:'Aktif',inactive:'Nonaktif',maintenance:'Maintenance',unregistered:'Belum terdaftar'} as const;
+type ToolStatus=keyof typeof statuses;
 const accessLabel:Record<Tool['access_policy'],string>={guest:'Publik',member:'Member',vvip:'VIP'};
+const statusOf=(tool:Tool):ToolStatus=>!tool.active?'inactive':tool.maintenance?'maintenance':'active';
 
 export default function Admin(){
  const [panel,setPanel]=useState<'users'|'tools'|'categories'>('users');
  const [drawer,setDrawer]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null);
  const menu=useRef<HTMLButtonElement>(null);
+ const editorTitle=useRef<HTMLHeadingElement>(null);
  const sections=[{id:'users',label:'Management Pengguna',Icon:UsersIcon},{id:'tools',label:'Management Tools',Icon:Wrench},{id:'categories',label:'Management Kategori',Icon:Layers}] as const;
  const title=sections.find(section=>section.id===panel)?.label;
  useEffect(()=>{
@@ -35,17 +40,20 @@ export default function Admin(){
  const [error,setError]=useState('');
  const [busy,setBusy]=useState(false);
  const [tools,setTools]=useState<Tool[]>([]);
+ const [implementations,setImplementations]=useState<Implementation[]>([]);
  const [cats,setCats]=useState<Category[]>([]);
  const [canSync,setCanSync]=useState(false);
  const [edit,setEdit]=useState<Tool|null>(null);
  const [query,setQuery]=useState('');
  const [filter,setFilter]=useState('all');
+ const [statusFilter,setStatusFilter]=useState('all');
+ const [notice,setNotice]=useState('');
 
  async function load(){
   const session=await api('session');
   if(!session.admin){setStatus(session.user?'denied':'login');return;}
   const catalog=await api('admin/catalog');
-  setTools(catalog.tools);setCats(catalog.categories);setCanSync(catalog.canSync===true);setStatus('ready');
+  setTools(catalog.tools);setImplementations(catalog.implementations);setCats(catalog.categories);setCanSync(catalog.canSync===true);setStatus('ready');
  }
  useEffect(()=>{
   document.title='Lunar Control';
@@ -55,10 +63,24 @@ export default function Admin(){
   return()=>meta.remove();
  },[]);
 
- const shown=useMemo(()=>tools.filter(tool=>
-  (filter==='all'||tool.category_id===filter)&&
-  (tool.name.toLowerCase().includes(query.trim().toLowerCase())||tool.id.toLowerCase().includes(query.trim().toLowerCase()))
- ),[tools,filter,query]);
+ const rows=useMemo(()=>{
+  const registeredIds=new Set(tools.map(tool=>tool.id));
+  return [
+   ...tools.map(tool=>({id:tool.id,name:tool.name,category_id:tool.category_id,status:statusOf(tool),tool})),
+   ...implementations.filter(tool=>!registeredIds.has(tool.id)).map(tool=>({...tool,status:'unregistered' as const,tool:null})),
+  ];
+ },[tools,implementations]);
+ const search=query.trim().toLowerCase();
+ const shown=rows.filter(row=>(filter==='all'||row.category_id===filter)&&
+  (statusFilter==='all'||row.status===statusFilter)&&
+  (row.name.toLowerCase().includes(search)||row.id.toLowerCase().includes(search)));
+ const editId=edit?.id;
+ useEffect(()=>{
+  if(panel==='tools'&&editId){
+   editorTitle.current?.focus({preventScroll:true});
+   editorTitle.current?.scrollIntoView({block:'nearest'});
+  }
+ },[editId,panel]);
 
  async function action(work:()=>Promise<void>){
   setBusy(true);setError('');
@@ -73,10 +95,10 @@ export default function Admin(){
  function save(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
   if(!edit||edit.version<1)return;
-  void action(async()=>{await api('admin/tools',edit);setEdit(null);await load()});
+  void action(async()=>{await api('admin/tools',edit);setEdit(null);await load();setNotice(edit.name+' disimpan.');});
  }
  function logout(){
-  void action(async()=>{await api('auth/logout',{});setTools([]);setEdit(null);setStatus('login')});
+  void action(async()=>{await api('auth/logout',{});setTools([]);setImplementations([]);setEdit(null);setNotice('');setStatus('login')});
  }
 
  return <div className={"admin-core"+(status==='ready'?" admin-workspace":"")}>
@@ -102,9 +124,9 @@ export default function Admin(){
     <section className="vision-glass admin-panel" aria-labelledby="admin-tools-title">
      <div className="admin-section-heading">
       <h2 id="admin-tools-title">Management Tools</h2>
-      <span className="admin-count">{tools.length} tools</span>
+      <span className="admin-count" role="status">{shown.length} dari {rows.length} tool</span>
      </div>
-     <div className="admin-toolbar">
+     <div className="admin-toolbar admin-tools-toolbar">
       <label className="admin-search">
        <Search size={18} aria-hidden="true"/>
        <span className="admin-visually-hidden">Cari tools</span>
@@ -118,27 +140,34 @@ export default function Admin(){
        </select>
        <ChevronDown size={17} aria-hidden="true"/>
       </label>
+      <label className="admin-select-wrap">
+       <span className="admin-visually-hidden">Filter status</span>
+       <select aria-label="Filter status" value={statusFilter} onChange={event=>setStatusFilter(event.target.value)}>
+        <option value="all">Semua status</option>
+        {Object.entries(statuses).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+       </select>
+       <ChevronDown size={17} aria-hidden="true"/>
+      </label>
      </div>
      {canSync&&<div className="admin-sync-toolbar"><CatalogSync categories={cats} onSynced={load}/></div>}
+     {notice&&<p className="admin-tool-notice" role="status">{notice}</p>}
      <div className="admin-tool-list">
-      {shown.length===0?<p className="admin-empty">{tools.length===0?'Belum ada tools':'Tools tidak ditemukan'}</p>:shown.map(tool=>
-       <button type="button" className={'admin-tool admin-tool-row'+(edit?.id===tool.id?' admin-tool-selected':'')} key={tool.id} onClick={()=>setEdit(tool)}>
-        <span className="admin-person">
-         <strong>{tool.name}</strong>
-         <span className="admin-person-id">{tool.id}</span>
-        </span>
+      {shown.length===0?<p className="admin-empty">{rows.length===0?'Belum ada tools':'Tools tidak ditemukan'}</p>:shown.map(({id,name,category_id,status,tool})=>{
+       const details=<>
+        <span className="admin-person"><strong>{name}</strong><span className="admin-person-id">{id}</span></span>
         <span className="admin-tool-meta">
-         <span className="admin-tool-access">{cats.find(category=>category.id===tool.category_id)?.name||tool.category_id} · {accessLabel[tool.access_policy]}</span>
-         <span className={'admin-status'+(!tool.active||tool.maintenance?' admin-status-warning':'')}>
-          {!tool.active?'Nonaktif':tool.maintenance?'Maintenance':'Aktif'}
-         </span>
+         <span className="admin-tool-access">{cats.find(category=>category.id===category_id)?.name||category_id}{tool&&' · '+accessLabel[tool.access_policy]}</span>
+         <span className={'admin-status'+(status==='active'?'':' admin-status-warning')}>{statuses[status]}</span>
         </span>
-       </button>
-      )}
+       </>;
+       return tool
+        ? <button type="button" className={'admin-tool admin-tool-row'+(edit?.id===id?' admin-tool-selected':'')} key={id} onClick={()=>{setNotice('');setEdit(tool);}}>{details}</button>
+        : <div className="admin-tool-unregistered admin-tool-row" key={id}>{details}</div>;
+      })}
      </div>
     </section>
     {edit&&<form className="vision-glass admin-panel admin-editor" onSubmit={save}>
-     <div className="admin-section-heading"><h2>Edit tool</h2><span className="admin-person-id">{edit.id}</span></div>
+     <div className="admin-section-heading"><h2 ref={editorTitle} tabIndex={-1}>Edit tool</h2><span className="admin-person-id">{edit.id}</span></div>
      <label>Nama<input required maxLength={80} value={edit.name} onChange={event=>setEdit({...edit,name:event.target.value})}/></label>
      <div className="admin-form-grid">
       <label>Kategori<select required value={edit.category_id} onChange={event=>setEdit({...edit,category_id:event.target.value})}>

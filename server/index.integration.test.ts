@@ -173,7 +173,7 @@ test('registry rejects unknown tools and exposes implemented IDs to admin',async
   adminActive=true;
   const response=await call('/api/admin/catalog',{member:true});
   assert.equal(response.status,200);
-  assert.deepEqual((await response.json()).implementations,implementedTools.map(({id,name})=>({id,name})));
+  assert.deepEqual((await response.json()).implementations,implementedTools.map(({id,name,registration})=>({id,name,category_id:registration.categoryId})));
   const save=(id:string,version=1)=>fetch('http://127.0.0.1:'+port+'/api/admin/tools',{method:'POST',headers:{cookie:'__Host-lunar=session-member','content-type':'application/json',origin:'http://127.0.0.1:'+port},body:JSON.stringify({id,name:'Tool',category_id:'converter',access_policy:'guest',active:true,maintenance:false,maintenance_message:'',sort_order:10,version})});
   const denied=await save('missing-engine');
   assert.equal(denied.status,400);
