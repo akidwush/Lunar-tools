@@ -109,6 +109,19 @@ test('anonymous cannot read admin API',async()=>{
  assert.equal(response.status,401);
 });
 
+test('Space Explorer uses the same HTTP entitlement and validates before NASA requests',async()=>{
+ const original=tool;
+ try{
+  tool={...tool,id:'space-explorer',active:true,access_policy:'member',maintenance:false};
+  const url='/api/tools/space-explorer/execute';
+  assert.equal((await call(url,{post:true})).status,403);
+  assert.equal((await call(url,{member:true,post:true})).status,400);
+  const config=await call('/api/tools/space-explorer/config',{member:true});
+  assert.equal(config.status,200);
+  assert.equal((await config.json()).provider,'NASA Image and Video Library');
+ }finally{tool=original;}
+});
+
 test('registry rejects unknown tools and exposes implemented IDs to admin',async()=>{
  const original=tool;
  tool={...tool,id:'missing-engine',active:true};

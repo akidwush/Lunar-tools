@@ -1,4 +1,5 @@
 import {runBmkg} from './bmkg/route.ts';
+import {runSpaceExplorer} from './space-explorer/route.ts';
 import {runImageUpscale,MAX_UPSCALE_JSON_BYTES,upscaleAvailable} from './image-upscale/route.ts';
 import {runAutoTrace,MAX_UPLOAD_JSON_BYTES} from './auto-trace/route.ts';
 import {isColorProviderEnabled} from './auto-trace/engine.ts';
@@ -8,6 +9,7 @@ export interface ServerImplementation {
  maxBodyBytes:number;rateScope:string;config:()=>unknown;
 }
 export const toolRegistry:Partial<Record<ToolId,ServerImplementation>> & Record<ServerToolId,ServerImplementation> = {
+ 'space-explorer':{execute:runSpaceExplorer,maxBodyBytes:1024,rateScope:'space-explorer',config:()=>({provider:'NASA Image and Video Library'})},
  'bmkg':{execute:runBmkg,maxBodyBytes:1024,rateScope:'bmkg',config:()=>({provider:'BMKG'})},
  'auto-trace':{execute:runAutoTrace,maxBodyBytes:MAX_UPLOAD_JSON_BYTES,rateScope:'trace',config:()=>({colorEnabled:isColorProviderEnabled()})},
  'image-upscale':{execute:runImageUpscale,maxBodyBytes:MAX_UPSCALE_JSON_BYTES,rateScope:'image-upscale',config:()=>({available:upscaleAvailable()})}

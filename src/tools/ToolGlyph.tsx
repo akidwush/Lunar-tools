@@ -20,6 +20,7 @@ const paths: Partial<Record<ToolId, string>> = {
   'avatar-studio': 'M3 7V4h18v16H3V7m5 9c0-2 2-3 4-3s4 1 4 3m-2-7a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
   'motion-2d': 'M12 5v5m0 0-5 2-3-3m8 1 5 2 3-3m-8 1v5m0 0-4 5m4-5 4 5M12 2a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z',
   'virus-scan': 'M4 8V3h6m4 0h6v5M4 16v5h6m4 0h6v-5M3 12h18M8 8h4m-4 8h8',
+  'space-explorer': 'M6 12a6 6 0 1 0 12 0 6 6 0 0 0-12 0zm-2 5c-2-2 1-6 6-9s11-4 12-2-2 6-7 9-10 4-11 2z',
   bmkg: 'M2 14h5l2-6 4 12 3-9 2 3h4M4 9a8.5 8.5 0 0 1 16 0',
 };
 export default function ToolGlyph({ id, name }: { id: string; name: string }) {

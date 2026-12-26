@@ -25,6 +25,7 @@ export const implementedTools=[
  {id:'avatar-studio',name:'Avatar Studio',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'motion-2d',name:'Motion 2D',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'virus-scan',name:'Virus Scan',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'space-explorer',name:'Space Explorer',mode:'online',contractVersion:1,registration:registration('tools')},
  {id:'bmkg',name:'BMKG Indonesia',mode:'online',contractVersion:1,registration:registration('tools')},
 ] as const satisfies readonly ToolDefinition[];
 export type ToolId=typeof implementedTools[number]['id'];

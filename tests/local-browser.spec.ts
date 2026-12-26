@@ -35,7 +35,7 @@ test.beforeEach(async ({ page }) => {
 for (const width of [360, 390, 412, 768, 1024, 1440])
   test('local tools fit ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
-    for (const t of implementedTools.filter((t) => t.mode === 'offline' || t.id === 'bmkg')) {
+    for (const t of implementedTools.filter((t) => t.mode === 'offline' || t.id === 'bmkg' || t.id === 'space-explorer')) {
       await open(page, t.id);
       await page.keyboard.press('Tab');
       const section = page.locator('.local-tool');
@@ -613,4 +613,35 @@ test('Virus Scan reports local file and URL findings without making remote reque
   await page.screenshot({ path: 'artifacts/local/virus-scan-result-390.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'artifacts/local/virus-scan-result-1440.png', fullPage: true });
+});
+
+test('Space Explorer browses Mars missions through the same-origin NASA archive adapter', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const requestBody: unknown[] = [];
+  const testImage = await sharp({ create: { width: 24, height: 16, channels: 3, background: '#a05d4e' } }).jpeg().toBuffer();
+  await page.route('https://images-assets.nasa.gov/**', (route) =>
+    route.fulfill({ body: testImage, contentType: 'image/jpeg' }));
+  await page.route('**/api/tools/space-explorer/execute', (route) => {
+    const body = route.request().postDataJSON();
+    requestBody.push(body);
+    const key = 'Mars-' + String(body.page);
+    return route.fulfill({ json: { section: 'mars', total: 30, stale: body.page === 2, items: [{
+      nasaId: key, title: 'Dokumentasi misi ' + key, dateCreated: '2025-08-01',
+      description: 'Dokumentasi dari arsip misi Mars.', center: 'JPL', photographer: 'NASA/JPL',
+      image: 'https://images-assets.nasa.gov/image/' + key + '/thumbnail.jpg',
+      detailsUrl: 'https://images.nasa.gov/details/' + key,
+    }] } });
+  });
+  await open(page, 'space-explorer');
+  await page.getByRole('combobox', { name: 'Misi Mars' }).selectOption('ingenuity');
+  await page.getByRole('button', { name: 'Buka arsip NASA' }).click();
+  await expect(page.getByRole('heading', { name: 'Dokumentasi misi Mars-1' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Lihat di NASA' })).toHaveAttribute('href', 'https://images.nasa.gov/details/Mars-1');
+  await page.getByRole('button', { name: 'Halaman berikutnya' }).click();
+  await expect(page.getByRole('status')).toContainText('Data tersimpan');
+  await expect(page.getByRole('heading', { name: 'Dokumentasi misi Mars-2' })).toBeVisible();
+  expect(requestBody).toEqual([{ section: 'mars', mission: 'ingenuity', page: 1 }, { section: 'mars', mission: 'ingenuity', page: 2 }]);
+  await page.screenshot({ path: 'artifacts/local/space-explorer-result-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/space-explorer-result-1440.png', fullPage: true });
 });
