@@ -45,6 +45,14 @@ async function mockAdmin(page:Page,{canSync=false}:{canSync?:boolean}={}){
    if(tool)Object.assign(tool,change,{version:tool.version+1});
    return send({ok:true});
   }
+  if(url.pathname==='/api/admin/categories'&&route.request().method()==='POST'){
+   const change=route.request().postDataJSON();
+   if(change.name==='Konflik')return send({error:'UPSTREAM_REJECTED'},409);
+   const category=categories.find(item=>item.id===change.id);
+   if(category)Object.assign(category,change,{version:category.version+1});
+   else categories.push({...change,version:1});
+   return send({ok:true});
+  }
   if(url.pathname==='/api/admin/users'&&route.request().method()==='POST'){
    const change=route.request().postDataJSON();
    const user=users.find(item=>item.id===change.id);
@@ -82,6 +90,31 @@ test('admin tools retain Auto Trace, edit existing entry and provide no manual-c
  await expect(page.getByText('Tools tidak ditemukan')).toBeVisible();
  await page.getByRole('searchbox',{name:'Cari tools'}).fill('trace');
  await expect(page.getByRole('button',{name:/Auto Trace/})).toBeVisible();
+});
+
+test('mobile categories link to their filtered tools and report a retried save',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await mockAdmin(page,{canSync:true});
+ await navigate(page,'Management Kategori');
+ await page.getByRole('button',{name:/Lihat \d+ tool di Converter/}).click();
+ await expect(page.getByRole('heading',{name:'Management Tools',level:2})).toBeFocused();
+ await expect(page.getByRole('combobox',{name:'Filter kategori'})).toHaveValue('converter');
+ await expect(page.getByText('Image to PNG',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/Auto Trace/})).toHaveCount(0);
+
+ await navigate(page,'Management Kategori');
+ await page.getByRole('button',{name:'Edit kategori Converter'}).click();
+ await expect(page.getByRole('heading',{name:'Edit kategori'})).toBeFocused();
+ const name=page.getByRole('textbox',{name:'Nama',exact:true});
+ await name.fill('Konflik');
+ await page.getByRole('button',{name:'Simpan',exact:true}).click();
+ await expect(page.getByRole('alert')).toContainText('Kategori belum tersimpan');
+ await expect(name).toHaveValue('Konflik');
+ await name.fill('Konverter');
+ await page.getByRole('button',{name:'Simpan',exact:true}).click();
+ await expect(page.getByText('Konverter disimpan.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Edit kategori Konverter'})).toBeVisible();
+ await page.screenshot({path:'artifacts/admin/mobile-390-category-navigation.png'});
 });
 
 test('mobile catalog filters registration and status with a focused editor and save feedback',async({page})=>{

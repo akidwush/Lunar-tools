@@ -22,6 +22,7 @@ export default function Admin(){
  const dialog=useRef<HTMLDialogElement>(null);
  const menu=useRef<HTMLButtonElement>(null);
  const editorTitle=useRef<HTMLHeadingElement>(null);
+ const toolsTitle=useRef<HTMLHeadingElement>(null);
  const sections=[{id:'users',label:'Management Pengguna',Icon:UsersIcon},{id:'tools',label:'Management Tools',Icon:Wrench},{id:'categories',label:'Management Kategori',Icon:Layers}] as const;
  const title=sections.find(section=>section.id===panel)?.label;
  useEffect(()=>{
@@ -71,6 +72,11 @@ export default function Admin(){
   ];
  },[tools,implementations]);
  const search=query.trim().toLowerCase();
+ const categoryCounts=useMemo(()=>{
+  const counts=new Map<string,number>();
+  for(const row of rows)counts.set(row.category_id,(counts.get(row.category_id)??0)+1);
+  return counts;
+ },[rows]);
  const shown=rows.filter(row=>(filter==='all'||row.category_id===filter)&&
   (statusFilter==='all'||row.status===statusFilter)&&
   (row.name.toLowerCase().includes(search)||row.id.toLowerCase().includes(search)));
@@ -100,6 +106,10 @@ export default function Admin(){
  function logout(){
   void action(async()=>{await api('auth/logout',{});setTools([]);setImplementations([]);setEdit(null);setNotice('');setStatus('login')});
  }
+ function viewCategoryTools(id:string){
+  setQuery('');setFilter(id);setStatusFilter('all');setPanel('tools');
+  requestAnimationFrame(()=>toolsTitle.current?.focus());
+ }
 
  return <div className={"admin-core"+(status==='ready'?" admin-workspace":"")}>
   {status==='ready'&&<><aside className="admin-sidebar"><strong>Lunar Control</strong>{navigation()}</aside><dialog id="admin-mobile-drawer" ref={dialog} className="admin-drawer" aria-label="Navigasi admin mobile" onCancel={event=>{event.preventDefault();setDrawer(false)}} onClick={event=>{if(event.target===event.currentTarget)setDrawer(false)}}><div className="admin-drawer-head"><strong>Lunar Control</strong><button type="button" aria-label="Tutup menu" onClick={()=>setDrawer(false)}><X size={20}/></button></div>{navigation(true)}</dialog></>}
@@ -119,11 +129,11 @@ export default function Admin(){
    status==='denied'?<section className="vision-glass admin-panel"><p>Akun bukan admin aktif.</p><button disabled={busy} onClick={logout}>Keluar</button></section>:
    <>
     <div hidden={panel!=='users'}><Users/></div>
-    <div hidden={panel!=='categories'}><Categories categories={cats} onSaved={load}/></div>
+    <div hidden={panel!=='categories'}><Categories categories={cats} toolCounts={categoryCounts} onSaved={load} onViewTools={viewCategoryTools}/></div>
     <div hidden={panel!=='tools'} className="admin-tools-workspace">
     <section className="vision-glass admin-panel" aria-labelledby="admin-tools-title">
      <div className="admin-section-heading">
-      <h2 id="admin-tools-title">Management Tools</h2>
+      <h2 id="admin-tools-title" tabIndex={-1} ref={toolsTitle}>Management Tools</h2>
       <span className="admin-count" role="status">{shown.length} dari {rows.length} tool</span>
      </div>
      <div className="admin-toolbar admin-tools-toolbar">
