@@ -14,6 +14,7 @@ function catalog(role: string) {
     categories: [
       { id: 'tools', name: 'Tools' },
       { id: 'converter', name: 'Converter' },
+      { id: 'eksternal', name: 'Eksternal' },
     ],
     tools: implementedTools.map((t) => ({
       id: t.id,
@@ -31,6 +32,39 @@ test.beforeEach(async ({ page }) => {
       json: route.request().url().endsWith('/catalog') ? catalog('member') : { allowed: true },
     }),
   );
+});
+test('Motion Control filters the local directory and opens only the selected external site',async({page,context})=>{
+  await page.setViewportSize({width:390,height:844});
+  let opened=0;
+  const target='https://huggingface.co/spaces/neksjgg/wan22-animate-character-replace';
+  await context.route(target,route=>{
+    opened++;
+    return route.fulfill({contentType:'text/html',body:'<title>External fixture</title>'});
+  });
+  await page.goto('http://127.0.0.1:5173/');
+  await page.getByPlaceholder('Cari tools').fill('Motion Control');
+  await page.getByRole('button',{name:/Motion Control/}).click();
+  await expect(page.locator('.local-tool')).toBeVisible();
+  const list=page.getByRole('list',{name:'Layanan Motion Control'});
+  await expect(list.getByRole('listitem')).toHaveCount(6);
+  await page.getByRole('button',{name:'Transfer gerakan'}).click();
+  await expect(list.getByRole('listitem')).toHaveCount(3);
+  await page.getByRole('button',{name:'Animasi karakter'}).click();
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  const replace=page.getByRole('button',{name:'Ganti karakter'});
+  await replace.click();
+  await expect(replace).toHaveAttribute('aria-pressed','true');
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  expect(opened).toBe(0);
+  const link=list.getByRole('link',{name:'Buka Wan Character Replace di tab baru'});
+  await expect(link).toHaveAttribute('href',target);
+  await expect(link).toHaveAttribute('rel','noopener noreferrer');
+  await page.screenshot({path:'artifacts/local/motion-control-filter-mobile.png'});
+  const popup=page.waitForEvent('popup');
+  await link.click();
+  const external=await popup;
+  await expect(external).toHaveTitle('External fixture');
+  expect(opened).toBe(1);
 });
 for (const width of [360, 390, 412, 768, 1024, 1440])
   test('local tools fit ' + width, async ({ page }) => {

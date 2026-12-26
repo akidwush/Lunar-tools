@@ -20,6 +20,7 @@ export const toolPages = {
  'smart-cutout':lazy(()=>import('./smart-cutout/ToolPage')),
  'avatar-studio':lazy(()=>import('./avatar-studio/ToolPage')),
  'motion-2d':lazy(()=>import('./motion-2d/ToolPage')),
+ 'motion-control':lazy(()=>import('./motion-control/ToolPage')),
  'virus-scan':lazy(()=>import('./virus-scan/ToolPage')),
  'space-explorer':lazy(()=>import('./space-explorer/ToolPage')),
  'bmkg':lazy(()=>import('./bmkg/ToolPage')),
