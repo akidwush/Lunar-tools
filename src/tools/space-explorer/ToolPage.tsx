@@ -69,17 +69,15 @@ export default function SpaceExplorer() {
   return (
     <Studio title="Space Explorer">
       <form onSubmit={(event) => { event.preventDefault(); void load(1); }}>
-        <div className="pair">
-          <label>Misi Mars
-            <select value={mission} onChange={(event) => {
-              const value = event.target.value;
-              if (isMission(value)) { cancel(); setMission(value); setGallery(undefined); setError(''); }
-            }}>
-              {Object.entries(missions).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-            </select>
-          </label>
-          {pending ? <button type="button" onClick={cancel}>Batalkan</button> : <button className="primary" type="submit">Buka arsip NASA</button>}
-        </div>
+        <label>Misi Mars
+          <select value={mission} onChange={(event) => {
+            const value = event.target.value;
+            if (isMission(value)) { cancel(); setMission(value); setGallery(undefined); setError(''); }
+          }}>
+            {Object.entries(missions).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+          </select>
+        </label>
+        {pending ? <button type="button" onClick={cancel}>Batalkan</button> : <button className="primary" type="submit">Buka arsip NASA</button>}
       </form>
       {error && <p role="alert">{error}</p>}
       {gallery && (

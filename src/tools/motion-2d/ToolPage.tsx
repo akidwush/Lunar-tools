@@ -49,7 +49,7 @@ async function confirmAccess(signal: AbortSignal) {
 
 type Track = 'pivot' | 'bone' | 'joint' | 'target' | 'eye';
 type Format = 'webm' | 'mp4' | 'png';
-const media = { webm: 'WebM · VP8', mp4: 'MP4 · AVC', png: 'Urutan PNG · ZIP' };
+const media = { webm: 'WebM · VP8', mp4: 'MP4 · AVC', png: 'PNG · ZIP' };
 const extensions = { webm: 'webm', mp4: 'mp4', png: 'zip' };
 
 export default function Motion2D() {
@@ -393,7 +393,7 @@ export default function Motion2D() {
                     }}>
                       <option value="pivot">Pivot layer</option><option value="bone">Tulang</option>
                       <option value="joint" disabled={!layer.chains.length}>Sendi rantai</option>
-                      <option value="target" disabled={layer.role !== 'arm' || !chain}>Target pergelangan IK</option>
+                      <option value="target" disabled={layer.role !== 'arm' || !chain}>Pergelangan IK</option>
                       <option value="eye" disabled={!rig.eyes.length}>Titik mata</option>
                     </select>
                   </label>
@@ -496,8 +496,8 @@ export default function Motion2D() {
                 </label>
                 <label>Resolusi ekspor
                   <select value={limit} onChange={(event) => { setLimit(Number(event.target.value)); setResult(undefined); }}>
-                    <option value={4096}>Ukuran dokumen</option><option value={2048}>Sisi terpanjang 2048 px</option>
-                    <option value={1080}>Sisi terpanjang 1080 px</option>
+                    <option value={4096}>Ukuran asli</option><option value={2048}>Maks. 2048 px</option>
+                    <option value={1080}>Maks. 1080 px</option>
                   </select>
                 </label>
               </div>
