@@ -18,6 +18,7 @@ const paths: Partial<Record<ToolId, string>> = {
   'winrate-calculator': 'M5 19 19 5M9 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm10 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
   'smart-cutout': 'M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M8 16l2-6 5-3 2 6-5 4z',
   'avatar-studio': 'M3 7V4h18v16H3V7m5 9c0-2 2-3 4-3s4 1 4 3m-2-7a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
+  'motion-2d': 'M12 5v5m0 0-5 2-3-3m8 1 5 2 3-3m-8 1v5m0 0-4 5m4-5 4 5M12 2a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z',
   bmkg: 'M2 14h5l2-6 4 12 3-9 2 3h4M4 9a8.5 8.5 0 0 1 16 0',
 };
 export default function ToolGlyph({ id, name }: { id: string; name: string }) {

@@ -19,5 +19,6 @@ export const toolPages = {
  'winrate-calculator':lazy(()=>import('./winrate-calculator/ToolPage')),
  'smart-cutout':lazy(()=>import('./smart-cutout/ToolPage')),
  'avatar-studio':lazy(()=>import('./avatar-studio/ToolPage')),
+ 'motion-2d':lazy(()=>import('./motion-2d/ToolPage')),
  'bmkg':lazy(()=>import('./bmkg/ToolPage')),
 } satisfies Record<ToolId,React.LazyExoticComponent<React.ComponentType>>;
