@@ -97,7 +97,7 @@ test('production apply requires signed current plan and exact-commit CI, then in
    return Response.json([row]);
   }
   assert.equal(init?.method,'GET');
-  return Response.json(url.searchParams.has('id')?[]:url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'tools',active:true}]:stored);
+  return Response.json(url.searchParams.has('id')?[]:url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'eksternal',active:true},{id:'tools',active:true}]:stored);
  };
  try{
   const candidate=makeReleasePlan({commit:deps.commit(),target:'production',artifact:deps.artifact(),originHash:targetIdentity('production',releaseEnv)},await planCatalogRegistration(releaseEnv));

@@ -25,7 +25,7 @@ for(const count of [2,10,50])test('concurrent registration: '+count+' independen
    rows.set(String(row.id),row);return Response.json([row]);
   }
   const filter=url.searchParams.get('id');
-  const data=url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'tools',active:true}]:[...rows.values()];
+  const data=url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'eksternal',active:true},{id:'tools',active:true}]:[...rows.values()];
   return Response.json([...data].sort((a,b)=>String(a.id).localeCompare(String(b.id))).filter(r=>!filter||(filter.startsWith('gt.')?String(r.id)>filter.slice(3):r.id===filter.slice(3))));
  };
  const stores=Array.from({length:count},()=>createMockCatalogStore(request));

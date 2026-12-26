@@ -10,12 +10,13 @@ test('preview projection requires authenticated owner and exact Vercel preview e
  for(const ctx of [{...owner,admin:false},{...owner,authority:'admin'},{...owner,user:null},{...owner,role:'suspended'}])assert.equal(previewOwnerEnabled(env,ctx),false);
 });
 test('only missing implemented IDs in active existing categories appear in preview',()=>{
- const categories=[{id:'tools',active:true},{id:'converter',active:true}];
+ const categories=[{id:'tools',active:true},{id:'converter',active:true},{id:'eksternal',active:true}];
  const rows=previewEntries([{id:'auto-trace'}],categories);
  assert.deepEqual(rows.map(t=>t.id),implementedTools.slice(1).map(t=>t.id));
  assert.equal(rows[0].preview_only,true);
  assert.equal(rows[0].access_policy,'member');
  assert.deepEqual(previewEntries(implementedTools,categories),[]);
+ assert.equal(previewEntries([],categories.filter(category=>category.id!=='eksternal')).some(tool=>tool.id==='motion-control'),false);
  assert.deepEqual(previewEntries([{id:'auto-trace'}],[{id:'tools',active:false}]),[]);
 });
 
