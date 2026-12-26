@@ -1,0 +1,6 @@
+.local-tool .avatar-studio-preview {
+  width: min(100%, 270px);
+  aspect-ratio: 1;
+  border: 1px solid #ffffff29;
+  background: repeating-conic-gradient(#463951 0 25%, #2b2435 0 50%) 0 / 18px 18px;
+}

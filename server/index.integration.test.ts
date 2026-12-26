@@ -1,3 +1,4 @@
+import {implementedTools} from './tools/manifest.ts';
 import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -108,6 +109,19 @@ test('anonymous cannot read admin API',async()=>{
  assert.equal(response.status,401);
 });
 
+test('Space Explorer uses the same HTTP entitlement and validates before NASA requests',async()=>{
+ const original=tool;
+ try{
+  tool={...tool,id:'space-explorer',active:true,access_policy:'member',maintenance:false};
+  const url='/api/tools/space-explorer/execute';
+  assert.equal((await call(url,{post:true})).status,403);
+  assert.equal((await call(url,{member:true,post:true})).status,400);
+  const config=await call('/api/tools/space-explorer/config',{member:true});
+  assert.equal(config.status,200);
+  assert.equal((await config.json()).provider,'NASA Image and Video Library');
+ }finally{tool=original;}
+});
+
 test('registry rejects unknown tools and exposes implemented IDs to admin',async()=>{
  const original=tool;
  tool={...tool,id:'missing-engine',active:true};
@@ -121,7 +135,7 @@ test('registry rejects unknown tools and exposes implemented IDs to admin',async
   adminActive=true;
   const response=await call('/api/admin/catalog',{member:true});
   assert.equal(response.status,200);
-  assert.deepEqual((await response.json()).implementations,[{id:'auto-trace',name:'Auto Trace'},{id:'image-upscale',name:'Perbesar Gambar 4x'}]);
+  assert.deepEqual((await response.json()).implementations,implementedTools.map(({id,name})=>({id,name})));
   const save=(id:string)=>fetch('http://127.0.0.1:'+port+'/api/admin/tools',{method:'POST',headers:{cookie:'__Host-lunar=session-member','content-type':'application/json',origin:'http://127.0.0.1:'+port},body:JSON.stringify({id,name:'Tool',category_id:'converter',access_policy:'guest',active:true,maintenance:false,maintenance_message:'',sort_order:10,version:0})});
   const denied=await save('missing-engine');
   assert.equal(denied.status,400);

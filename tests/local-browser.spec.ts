@@ -1,0 +1,791 @@
+import { test, expect, type Page } from '@playwright/test';
+import { psdFixture } from '../src/tools/anime-layer-splitter/fixture';
+import { PDFDocument } from 'pdf-lib';
+import sharp from 'sharp';
+import { implementedTools } from '../server/tools/manifest';
+test.use({ reducedMotion: 'reduce' });
+async function open(page: Page, id: string) {
+  await page.goto('http://127.0.0.1:5173/#/tools/' + id);
+  await expect(page.locator('.local-tool')).toBeVisible();
+}
+function catalog(role: string) {
+  return {
+    role,
+    categories: [
+      { id: 'tools', name: 'Tools' },
+      { id: 'converter', name: 'Converter' },
+    ],
+    tools: implementedTools.map((t) => ({
+      id: t.id,
+      name: t.name,
+      category_id: t.registration.categoryId,
+      access_policy: 'member',
+      allowed: role !== 'guest',
+      maintenance: false,
+    })),
+  };
+}
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/**', (route) =>
+    route.fulfill({
+      json: route.request().url().endsWith('/catalog') ? catalog('member') : { allowed: true },
+    }),
+  );
+});
+for (const width of [360, 390, 412, 768, 1024, 1440])
+  test('local tools fit ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    for (const t of implementedTools.filter((t) => t.mode === 'offline' || t.id === 'bmkg' || t.id === 'space-explorer')) {
+      await open(page, t.id);
+      await page.keyboard.press('Tab');
+      const section = page.locator('.local-tool');
+      await expect(section.locator('h2')).toHaveText(t.name);
+      if (t.id === 'qr-generator') {
+        await page.locator('input[name=url]').fill('lunar.tools');
+        await page.getByText('Buat QR').click();
+        await expect(section.locator('img')).toBeVisible();
+      }
+      expect(
+        await section.evaluate(
+          (el) => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth,
+        ),
+        t.id,
+      ).toBe(true);
+      if (width === 360 || width === 1440)
+        await page.screenshot({ path: 'artifacts/local/' + t.id + '-' + width + '.png', fullPage: true });
+    }
+  });
+test('local export and text actions', async ({ page }) => {
+  async function download(title: string) {
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByText(title, { exact: true }).click(),
+    ]);
+    expect(await file.failure()).toBeNull();
+    return file.suggestedFilename();
+  }
+  await open(page, 'password-generator');
+  await page.getByText('Buat kata sandi').click();
+  expect(await page.locator('output').innerText()).toHaveLength(14);
+  await open(page, 'morse');
+  await page.locator('textarea').fill('SOS');
+  await expect(page.locator('output')).toHaveText('... --- ...');
+  await page.getByText('Putar suara').click();
+  await page.getByText('Hentikan').click();
+  await open(page, 'qr-generator');
+  await page.locator('input[name=url]').fill('example.org');
+  await page.getByText('Buat QR').click();
+  expect(await download('Unduh PNG')).toBe('qr.png');
+  expect(await download('Unduh SVG')).toBe('qr.svg');
+  await open(page, 'placeholder-studio');
+  await page.locator('textarea').fill('Lunar');
+  expect(await download('Unduh PNG')).toMatch(/png$/);
+  await open(page, 'image-to-png');
+  const input = page.locator('input[type=file]');
+  await input.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.alloc(20) });
+  await expect(page.getByRole('alert')).toBeVisible();
+  await input.setInputFiles({
+    name: 'source.png',
+    mimeType: 'image/png',
+    buffer: await sharp({ create: { width: 32, height: 32, channels: 4, background: '#135790' } })
+      .png()
+      .toBuffer(),
+  });
+  await page.getByText('Proses PNG').click();
+  expect(await download('Unduh PNG')).toBe('source.png');
+  await open(page, 'anime-layer-splitter');
+  await input.setInputFiles({
+    name: 'layers.psd',
+    mimeType: 'image/vnd.adobe.photoshop',
+    buffer: psdFixture(),
+  });
+  await page.getByText('Ekspor layer').click();
+  expect(await download('Unduh ZIP')).toBe('layers.zip');
+  await open(page, 'pdf-lab');
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  const file = { name: 'one.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) };
+  await input.setInputFiles([file, file]);
+  await page.getByText('Proses PDF').click();
+  expect(await download('Unduh lunar-merge.pdf')).toBe('lunar-merge.pdf');
+});
+
+test('editor removes and restores the connected area', async ({ page }) => {
+  await open(page, 'remove-bg-editor');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'solid.png',
+    mimeType: 'image/png',
+    buffer: await sharp({ create: { width: 50, height: 50, channels: 4, background: '#fdfdfd' } })
+      .png()
+      .toBuffer(),
+  });
+  const canvas = page.locator('canvas');
+  const alpha = () =>
+    canvas.evaluate((c) => (c as HTMLCanvasElement).getContext('2d')!.getImageData(25, 25, 1, 1).data[3]);
+  await canvas.click();
+  await expect.poll(alpha).toBe(0);
+  await page.getByText('Urungkan').click();
+  await expect.poll(alpha).toBe(255);
+});
+test('denied access keeps the local engine closed', async ({ page }) => {
+  await page.route('**/api/tools/morse', (route) =>
+    route.fulfill({ status: 403, json: { error: 'TOOL_ACCESS_DENIED' } }),
+  );
+  await page.goto('http://127.0.0.1:5173/#/tools/morse');
+  await expect(page.getByText('Akses tidak diizinkan untuk akun ini.')).toBeVisible();
+  await expect(page.locator('.local-tool')).toHaveCount(0);
+});
+
+test('Auto PDF generates a two-section preview and download', async ({ page }) => {
+  await open(page, 'text-to-pdf');
+  await page.locator('textarea').fill('Lunar');
+  await page.getByText('Tambah bagian').click();
+  await page.locator('textarea').last().fill('Kedua');
+  await page.getByText('Buat PDF').click();
+  await expect(page.getByText('2 halaman')).toBeVisible();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByText('Unduh PDF').click()]);
+  expect(file.suggestedFilename()).toBe('lunar-document.pdf');
+});
+test('BMKG uses same-origin execution and displays forecast', async ({ page }) => {
+  await page.route('**/api/tools/bmkg/execute', (route) => {
+    expect(route.request().postDataJSON()).toEqual({ section: 'weather', adm4: '31.71.03.1001' });
+    return route.fulfill({
+      json: {
+        section: 'weather',
+        location: { village: 'Kemayoran' },
+        forecasts: [{ temperatureC: 28, weather: 'Cerah' }],
+      },
+    });
+  });
+  await open(page, 'bmkg');
+  await page.locator('select').selectOption('weather');
+  await page.locator('input').fill('31.71.03.1001');
+  await page.getByText('Lihat data').click();
+  await expect(page.getByText('28 °C · Cerah')).toBeVisible();
+});
+test('catalog shows the same IDs before and after login', async ({ page }) => {
+  for (const role of ['guest', 'member', 'vvip']) {
+    await page.route('**/api/catalog', (route) => route.fulfill({ json: catalog(role) }));
+    await page.goto('http://127.0.0.1:5173/');
+    await page.getByRole('button', { name: 'Lainnya' }).click();
+    const icons = page.locator('[data-tool-icon]');
+    await expect(icons).toHaveCount(implementedTools.length);
+    expect(await icons.evaluateAll((items) => items.map((i) => i.getAttribute('data-tool-icon')))).toEqual(
+      implementedTools.map((t) => t.id),
+    );
+    await page.unroute('**/api/catalog');
+  }
+});
+
+test('Remove BG uses real local inference and hands the original and matte to the editor', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const externalAssetRequests: string[] = [];
+  const uploads: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST') uploads.push(request.url());
+    if (/\.(onnx|wasm|mjs)(?:\?|$)/.test(request.url()) && !request.url().startsWith('http://127.0.0.1:5173/')) {
+      externalAssetRequests.push(request.url());
+    }
+  });
+  await open(page, 'remove-bg');
+  const input = page.locator('input[type=file]');
+  await input.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('bad') });
+  await expect(page.getByRole('alert')).toContainText('Pilih JPG');
+  const photo = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="192">
+    <rect width="256" height="192" fill="#80c4e6"/>
+    <path d="M130 183Q112 129 132 82" stroke="#146d3c" stroke-width="9" fill="none"/>
+    <path d="M127 148Q85 147 73 115Q118 109 127 148M126 165Q160 129 183 133Q176 167 126 165" fill="#1a934e"/>
+    <g fill="#d02147"><circle cx="109" cy="63" r="26"/><circle cx="155" cy="63" r="26"/>
+    <circle cx="132" cy="41" r="26"/><circle cx="131" cy="84" r="26"/></g>
+    <circle cx="132" cy="62" r="17" fill="#ffc629"/></svg>`)).png().toBuffer();
+  await input.setInputFiles({ name: 'flower.png', mimeType: 'image/png', buffer: photo });
+  await page.getByRole('button', { name: 'Hapus latar' }).click();
+  await expect(page.getByRole('button', { name: 'Unduh PNG' })).toBeVisible({ timeout: 70_000 });
+  await expect(page.getByAltText('Hasil tanpa latar')).toBeVisible();
+  await page.getByRole('button', { name: 'Lihat asli' }).click();
+  await expect(page.getByAltText('Gambar asli')).toBeVisible();
+  await page.getByRole('button', { name: 'Lihat hasil' }).click();
+
+  // With the active worker and weights loaded, a second inference runs offline.
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Hapus latar' }).click();
+  await expect(page.getByRole('button', { name: 'Unduh PNG' })).toBeVisible({ timeout: 30_000 });
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Unduh PNG' }).click(),
+  ]);
+  const downloaded = await download.path();
+  const { data, info } = await sharp(downloaded).raw().toBuffer({ resolveWithObject: true });
+  expect(download.suggestedFilename()).toBe('flower-tanpa-latar.png');
+  expect([info.width, info.height, info.channels]).toEqual([256, 192, 4]);
+  const alpha = (x: number, y: number) => data[(y * 256 + x) * 4 + 3];
+  expect(alpha(10, 10)).toBeLessThan(40);
+  expect(alpha(132, 62)).toBeGreaterThan(180);
+  expect(externalAssetRequests).toEqual([]);
+  expect(uploads).toEqual([]);
+  await page.screenshot({ path: 'artifacts/local/remove-bg-result-390.png', fullPage: true });
+
+  await context.setOffline(false);
+  await page.getByRole('button', { name: 'Buka editor latar' }).click();
+  await expect(page).toHaveURL(/#\/tools\/remove-bg-editor$/);
+  const canvas = page.getByLabel('Kanvas gambar');
+  await expect(canvas).toBeVisible();
+  const pixel = () => canvas.evaluate((element) => {
+    if (!(element instanceof HTMLCanvasElement)) return [];
+    return Array.from(element.getContext('2d')?.getImageData(10, 10, 1, 1).data ?? []);
+  });
+  await expect.poll(async () => (await pixel())[3]).toBeLessThan(40);
+  const bounds = await canvas.boundingBox();
+  if (!bounds) throw Error('Editor canvas has no bounds');
+  await page.getByLabel('Alat').selectOption('restore');
+  await canvas.click({ position: { x: 10 * bounds.width / 256, y: 10 * bounds.height / 192 } });
+  await expect.poll(pixel).toEqual([128, 196, 230, 255]);
+  await page.getByRole('button', { name: 'Urungkan' }).click();
+  await expect.poll(async () => (await pixel())[3]).toBeLessThan(40);
+  await page.screenshot({ path: 'artifacts/local/remove-bg-editor-result-390.png', fullPage: true });
+});
+
+test('SVG → Alight XML previews and exports the selected modes and settings', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await open(page, 'svg-to-alight-xml');
+  const input = page.locator('input[type=file]');
+  async function choose(svg: string) {
+    await input.setInputFiles({ name: 'badge.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
+  }
+  await choose('<svg><script>throw Error(1)</script></svg>');
+  await expect(page.getByRole('alert')).toContainText('konten aktif');
+  await choose(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100">
+    <rect id="Left" x="15" y="15" width="42" height="70" rx="8" fill="#cc326f"/>
+    <path id="Moon" d="M92 10 C31 13 31 87 92 90 C65 72 65 26 92 10 Z" fill="#6d52c4"/>
+    <rect id="Right" x="116" y="17" width="30" height="66" rx="5" fill="#cc326f"/>
+    <path id="Patch" d="M154 90h1v1h-1z" fill="#cc326f"/>
+  </svg>`);
+  await expect(page.getByAltText('Pratinjau layer Alight XML')).toBeVisible();
+  await expect(page.getByText('4 bentuk')).toBeVisible();
+  const mode = page.getByLabel('Mode konversi');
+  await mode.selectOption('small-patch-cleanup');
+  await page.getByRole('button', { name: 'Buat XML' }).click();
+  await expect(page.getByText('1 patch dihapus')).toBeVisible();
+  await expect(page.getByText('3 bentuk')).toBeVisible();
+  await mode.selectOption('color-groups');
+  await page.getByLabel('Lebar kanvas (px)').fill('320');
+  await page.getByLabel('Tinggi kanvas (px)').fill('200');
+  await page.getByLabel('FPS').fill('60');
+  await page.getByLabel('Durasi (ms)').fill('3000');
+  await page.locator('summary').click();
+  await page.getByLabel('Nama layer 2').fill('Bulan');
+  await page.getByLabel('Sertakan layer 4').uncheck();
+  await expect(page.getByRole('button', { name: 'Unduh XML' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Buat XML' }).click();
+  await expect(page.getByAltText('Pratinjau layer Alight XML')).toBeVisible();
+  await expect(page.getByText('2 grup warna')).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Unduh XML' }).click(),
+  ]);
+  const { readFile } = await import('node:fs/promises');
+  const xml = await readFile(await download.path(), 'utf8');
+  expect(download.suggestedFilename()).toBe('badge.xml');
+  expect(xml).toContain('width="320" height="200"');
+  expect(xml).toContain('totalTime="3000" fps="60"');
+  expect(xml).toContain('embedScene');
+  expect(xml).toContain('label="Bulan"');
+  expect(xml).not.toContain('label="Patch"');
+  await page.screenshot({ path: 'artifacts/local/svg-to-alight-xml-result-1440.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'artifacts/local/svg-to-alight-xml-result-390.png', fullPage: true });
+});
+
+test('Quote Generator highlights selected text and exports the visible quote as JPG', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'quote-generator');
+  const field = page.getByRole('textbox', { name: 'Kutipan', exact: true });
+  await field.fill('Setiap langkah kecil berarti.');
+  await field.evaluate((element) => {
+    if (element instanceof HTMLTextAreaElement) element.setSelectionRange(7, 20);
+  });
+  await page.getByRole('button', { name: 'Sorot pilihan' }).click();
+  await expect(field).toHaveValue('Setiap [langkah kecil] berarti.');
+  const author = page.getByLabel('Penulis atau sumber');
+  await author.fill('Lunar');
+  await page.getByRole('button', { name: 'Buat gambar' }).click();
+  const preview = page.getByLabel('Pratinjau gambar kutipan');
+  await expect(preview).toBeVisible();
+  await page.screenshot({ path: 'artifacts/local/quote-generator-result-390.png', fullPage: true });
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Unduh JPG' }).click(),
+  ]);
+  const info = await sharp(await download.path()).metadata();
+  expect(download.suggestedFilename()).toBe('kutipan-lunar.jpg');
+  expect([info.format, info.width, info.height]).toEqual(['jpeg', 1080, 1350]);
+  await author.fill('Dika');
+  await expect(page.getByRole('button', { name: 'Unduh JPG' })).toHaveCount(0);
+});
+
+test('Text to Vector loads a real font and exports editable SVG and Alight XML paths', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await open(page, 'text-to-vector');
+  const text = page.getByRole('textbox', { name: 'Teks', exact: true });
+  await text.fill('B');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'bad.ttf', mimeType: 'font/ttf', buffer: Buffer.alloc(24),
+  });
+  await page.getByRole('button', { name: 'Buat vektor' }).click();
+  await expect(page.getByRole('alert')).toContainText('TTF atau OTF');
+  await page.getByLabel('Font lokal').selectOption('serif');
+  await text.fill('BULAN TOOLS');
+  await page.getByRole('combobox', { name: 'Layer', exact: true }).selectOption('word');
+  await page.getByLabel('Gaya vektor').selectOption('both');
+  await page.getByLabel('FPS').fill('60');
+  await page.getByRole('button', { name: 'Buat vektor' }).click();
+  await expect(page.getByAltText('Pratinjau teks vektor')).toBeVisible();
+  await expect(page.getByText('2 layer')).toBeVisible();
+  const { readFile } = await import('node:fs/promises');
+  for (const format of ['SVG', 'XML']) {
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Unduh ' + format }).click(),
+    ]);
+    const contents = await readFile(await file.path(), 'utf8');
+    expect(contents).toContain('<path');
+    expect(contents).not.toContain('<text');
+    if (format === 'XML') {
+      expect(contents).toContain('fps="60"');
+      expect(contents).toContain('<path-stroke');
+      expect(contents).toContain('exclude="true"');
+    }
+  }
+  await page.screenshot({ path: 'artifacts/local/text-to-vector-result-1440.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'artifacts/local/text-to-vector-result-390.png', fullPage: true });
+});
+
+test('Kalkulator Win Rate handles the FF and ML input variants offline', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'winrate-calculator');
+  await page.getByRole('textbox', { name: 'Jumlah pertandingan' }).fill('100');
+  await page.getByRole('textbox', { name: 'Jumlah kemenangan' }).fill('50');
+  const target = page.getByRole('spinbutton', { name: 'Target win rate (%)' });
+  await target.fill('60');
+  const calculate = page.getByRole('button', { name: 'Hitung kemenangan' });
+  await calculate.click();
+  await expect(page.getByRole('status')).toContainText('25 kemenangan beruntun');
+  await page.screenshot({ path: 'artifacts/local/winrate-calculator-result-390.png', fullPage: true });
+  await page.getByRole('combobox', { name: 'Data awal' }).selectOption('rate');
+  await page.getByRole('spinbutton', { name: 'Win rate saat ini (%)' }).fill('54.5');
+  await target.fill('60');
+  await calculate.click();
+  await expect(page.getByRole('status')).toContainText('14 kemenangan beruntun');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/winrate-calculator-result-1440.png', fullPage: true });
+  await target.fill('100');
+  await calculate.click();
+  await expect(page.getByRole('status')).toContainText('Target 100% tidak dapat dicapai');
+});
+
+test('Smart Cutout uses MagicTouch WASM to select and export a transparent object', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const outgoing: string[] = [];
+  context.on('request', (request) => {
+    if (/^https?:/.test(request.url()) && (!request.url().startsWith('http://127.0.0.1:5173/') || request.method() === 'POST')) outgoing.push(request.url());
+  });
+  await open(page, 'smart-cutout');
+  const image = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="288" height="216">
+    <defs><radialGradient id="fruit" cx=".33" cy=".22"><stop stop-color="#ff8c58"/><stop offset="1" stop-color="#b92719"/></radialGradient></defs>
+    <rect width="288" height="216" fill="#9bcce1"/>
+    <ellipse cx="144" cy="181" rx="71" ry="12" fill="#75b7d4"/>
+    <path d="M144 89 Q140 57 154 48" stroke="#5c3625" stroke-width="6" fill="none"/>
+    <path d="M149 69 Q168 49 190 60 Q183 85 149 69" fill="#49884a"/>
+    <path d="M144 94 C100 62 64 107 90 158 C104 194 128 188 144 178 C161 188 183 194 199 153 C222 104 181 67 144 94Z" fill="url(#fruit)"/>
+  </svg>`)).png().toBuffer();
+  const input = page.locator('input[type=file]');
+  await input.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('bad') });
+  await expect(page.getByRole('alert')).toContainText('Pilih JPG');
+  await input.setInputFiles({ name: 'apple.png', mimeType: 'image/png', buffer: image });
+  const stage = page.getByRole('button', { name: 'Pilih objek pada gambar' });
+  await expect(stage).toBeEnabled({ timeout: 55_000 });
+  await stage.press('Enter');
+  const make = page.getByRole('button', { name: 'Buat PNG' });
+  await expect(make).toBeEnabled({ timeout: 25_000 });
+  await make.click();
+  await expect(page.getByAltText('Hasil potong objek')).toBeVisible({ timeout: 25_000 });
+  const png = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh PNG' }).click(),
+  ]).then(([file]) => file);
+  const { data, info } = await sharp(await png.path()).raw().toBuffer({ resolveWithObject: true });
+  expect([info.width, info.height, info.channels]).toEqual([288, 216, 4]);
+  expect(data[3]).toBe(0);
+  expect(data[(120 * info.width + 144) * 4 + 3]).toBeGreaterThan(200);
+  const mask = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh mask' }).click(),
+  ]).then(([file]) => file);
+  expect(mask.suggestedFilename()).toBe('apple-mask.png');
+  expect((await sharp(await mask.path()).metadata()).width).toBe(288);
+  expect(outgoing).toEqual([]);
+  await page.screenshot({ path: 'artifacts/local/smart-cutout-result-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/smart-cutout-result-1440.png', fullPage: true });
+  await page.getByRole('button', { name: 'Urungkan titik' }).click();
+  await expect(make).toBeDisabled();
+});
+
+test('Avatar Studio renders and downloads local avatars and round-trips settings', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const outsideRequests: string[] = [];
+  context.on('request', (request) => {
+    if (/^https?:/.test(request.url()) && !request.url().startsWith('http://127.0.0.1:5173/')) {
+      outsideRequests.push(request.url());
+    }
+  });
+  await open(page, 'avatar-studio');
+  await context.setOffline(true);
+  const seed = page.getByRole('textbox', { name: 'Seed', exact: true });
+  const style = page.getByRole('combobox', { name: 'Gaya', exact: true });
+  await seed.fill('Lunar Studio');
+  await style.selectOption('initials');
+  await page.getByRole('combobox', { name: 'Ukuran', exact: true }).selectOption('256');
+  await page.getByRole('checkbox', { name: 'Transparan' }).check();
+  const preview = page.getByAltText('Pratinjau avatar');
+  await expect.poll(() => preview.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBe(256);
+
+  const { readFile } = await import('node:fs/promises');
+  async function download(button: string) {
+    const [file] = await Promise.all([
+      page.waitForEvent('download'), page.getByRole('button', { name: button, exact: true }).click(),
+    ]);
+    return file;
+  }
+  const svg = await download('Unduh SVG');
+  expect(svg.suggestedFilename()).toBe('avatar-lunar.svg');
+  const markup = await readFile(await svg.path(), 'utf8');
+  expect(markup).toMatch(/<svg\b[^>]*width="256"/);
+  const png = await download('Unduh PNG');
+  const pngImage = sharp(await png.path());
+  const info = await pngImage.metadata();
+  expect([info.format, info.width, info.height, info.hasAlpha]).toEqual(['png', 256, 256, true]);
+  const alpha = (await pngImage.stats()).channels[3];
+  expect([alpha.min, alpha.max]).toEqual([0, 255]);
+  const config = await download('Unduh konfigurasi');
+  expect(JSON.parse(await readFile(await config.path(), 'utf8'))).toMatchObject({
+    version: 1, style: 'initials', seed: 'Lunar Studio', size: 256, transparent: true,
+  });
+  await seed.fill('Other seed');
+  const input = page.getByLabel('Impor konfigurasi');
+  await input.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"style":"remote"}') });
+  await expect(page.getByRole('alert')).toContainText('JSON konfigurasi');
+  await expect(seed).toHaveValue('Other seed');
+  await input.setInputFiles(await config.path());
+  await expect(seed).toHaveValue('Lunar Studio');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const restored = await download('Unduh SVG');
+  expect(await readFile(await restored.path(), 'utf8')).toEqual(markup);
+  expect(outsideRequests).toEqual([]);
+  await page.screenshot({ path: 'artifacts/local/avatar-studio-result-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/avatar-studio-result-1440.png', fullPage: true });
+});
+
+test('Motion 2D imports a sparse PNG ZIP, edits the rig and exports a transparent loop', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const { motionFixture } = await import('./motion-2d-fixture');
+  const { unzip } = await import('../src/tools/motion-2d/core');
+  const { readFile } = await import('node:fs/promises');
+  const outgoing: string[] = [];
+  context.on('request', (request) => {
+    if (/^https?:/.test(request.url()) && (!request.url().startsWith('http://127.0.0.1:5173/') || request.method() === 'POST')) outgoing.push(request.url());
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'motion-2d');
+  await page.evaluate(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    const wrapped = function (this: HTMLCanvasElement, type: string, attrs?: WebGLContextAttributes) {
+      if (type === 'webgl') return original.call(this, type, { ...attrs, preserveDrawingBuffer: true });
+      return original.call(this, type, attrs);
+    };
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { value: wrapped });
+  });
+  const input = page.locator('input[type=file]');
+  await input.setInputFiles({ name: 'bad.zip', mimeType: 'application/zip', buffer: Buffer.from('bad zip') });
+  await expect(page.getByRole('alert')).toContainText('ZIP');
+  await input.setInputFiles({ name: 'character.zip', mimeType: 'application/zip', buffer: await motionFixture() });
+  await expect(page.getByText('160 × 180 px · 7 layer')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const stage = page.getByLabel('Pratinjau Motion 2D');
+  const snapshot = () => stage.evaluate((node: HTMLCanvasElement) => node.toDataURL());
+  const initial = await snapshot();
+  await page.getByRole('button', { name: 'Rig manual' }).click();
+  await page.getByRole('combobox', { name: 'Layer', exact: true }).selectOption({ label: 'arm' });
+  await page.getByRole('combobox', { name: 'Titik rig' }).selectOption('target');
+  const x = page.getByRole('slider', { name: /^Posisi X/ });
+  await expect(x).toBeVisible();
+  await x.fill('96');
+  await page.getByRole('slider', { name: /^Posisi Y/ }).fill('143');
+  await page.getByRole('slider', { name: 'Posisi putar' }).fill('0.54');
+  await expect.poll(snapshot).not.toBe(initial);
+  await page.getByText('Ekspor', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Durasi' }).selectOption('4');
+  await page.getByRole('combobox', { name: 'Format' }).selectOption('png');
+  const make = page.getByRole('button', { name: 'Buat ekspor' });
+  await make.click();
+  const zipButton = page.getByRole('button', { name: 'Unduh motion-2d.zip' });
+  await expect(zipButton).toBeVisible({ timeout: 45000 });
+  const [zip] = await Promise.all([page.waitForEvent('download'), zipButton.click()]);
+  const imageFiles = await unzip(new Blob([new Uint8Array(await readFile(await zip.path()))]));
+  expect(imageFiles.size).toBe(120);
+  const first = imageFiles.get('frame-0000.png');
+  const middle = imageFiles.get('frame-0065.png');
+  expect(first).toBeDefined();
+  expect(middle).toBeDefined();
+  expect(first).not.toEqual(middle);
+  const decoded = sharp(first);
+  expect(await decoded.metadata()).toMatchObject({ width: 160, height: 180, hasAlpha: true });
+  const alpha = (await decoded.stats()).channels[3];
+  expect([alpha.min, alpha.max]).toEqual([0, 255]);
+  expect(outgoing).toEqual([]);
+  await page.screenshot({ path: 'artifacts/local/motion-2d-result-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/motion-2d-result-1440.png', fullPage: true });
+  await page.route('**/api/tools/motion-2d', (route) => route.fulfill({ status: 403, json: { error: 'TOOL_ACCESS_DENIED' } }));
+  await make.click();
+  await expect(page.getByRole('alert')).toContainText('Akses Motion 2D tidak diizinkan');
+  await expect(zipButton).toHaveCount(0);
+});
+
+test('Anime Layer Splitter recovers an intact PNG from a damaged PSD and Motion 2D opens the ZIP', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'anime-layer-splitter');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'damaged.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: psdFixture('codec'),
+  });
+  await expect(page.getByText('1 / 1 layer')).toBeVisible();
+  await page.getByText('Lihat laporan (1 layer gagal)').click();
+  await expect(page.getByText(/Kompresi PSD tidak didukung: 9/)).toBeVisible();
+  await page.getByRole('button', { name: 'Ekspor layer' }).click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Unduh ZIP' }).click()]);
+  const { readFile } = await import('node:fs/promises');
+  const { unzip } = await import('../src/tools/motion-2d/core');
+  const buffer = await readFile(await file.path());
+  const entries = await unzip(new Blob([new Uint8Array(buffer)]));
+  const report = JSON.parse(new TextDecoder().decode(entries.get('extraction-report.json')));
+  expect(report).toMatchObject({ status: 'PARTIAL_SUCCESS', extracted: 1, failed: 1,
+    errors: [{ index: 2, channel: 0, byteOffset: expect.any(Number) }] });
+  await page.screenshot({ path: 'artifacts/local/psd-recovery-result-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/psd-recovery-result-1440.png', fullPage: true });
+  await open(page, 'motion-2d');
+  await page.locator('input[type=file]').setInputFiles({ name: 'recovered.zip', mimeType: 'application/zip', buffer });
+  await expect(page.getByText('4 × 4 px · 1 layer')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('Virus Scan reports local file and URL findings without making remote requests', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const outgoing: string[] = [];
+  context.on('request', (request) => {
+    if (/^https?:/.test(request.url()) && (!request.url().startsWith('http://127.0.0.1:5173/') || request.method() === 'POST')) outgoing.push(request.url());
+  });
+  await open(page, 'virus-scan');
+  const run = page.getByRole('button', { name: 'Periksa lokal' });
+  const address = page.getByRole('textbox', { name: 'URL', exact: true });
+  await address.fill('file:///private');
+  await run.click();
+  await expect(page.getByRole('alert')).toContainText('HTTP atau HTTPS');
+  await address.fill('http://fixture-user@192.0.2.10:8989/setup.exe');
+  await run.click();
+  await expect(page.getByRole('status')).toContainText('Tinggi · Skor 9');
+  await expect(page.getByText('http://192.0.2.10:8989')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Jenis pemeriksaan' }).selectOption('file');
+  const bytes = Buffer.from([0x4d, 0x5a, 0, 1]);
+  await page.locator('input[type=file]').setInputFiles({ name: 'cover.jpg.pdf', mimeType: 'application/pdf', buffer: bytes });
+  await run.click();
+  await expect(page.getByRole('status')).toContainText('Sedang · Skor 3');
+  await expect(page.getByRole('definition').filter({ hasText: /^MZ Executable$/ })).toBeVisible();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh laporan' }).click()]);
+  const { readFile } = await import('node:fs/promises');
+  const { createHash } = await import('node:crypto');
+  const report = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(report.facts).toMatchObject({ detectedType: 'MZ Executable', sha256: createHash('sha256').update(bytes).digest('hex') });
+  expect(outgoing).toEqual([]);
+  await page.getByText('Temuan', { exact: true }).click();
+  await page.screenshot({ path: 'artifacts/local/virus-scan-result-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/virus-scan-result-1440.png', fullPage: true });
+});
+
+test('Space Explorer browses Mars missions through the same-origin NASA archive adapter', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const requestBody: unknown[] = [];
+  const testImage = await sharp({ create: { width: 24, height: 16, channels: 3, background: '#a05d4e' } }).jpeg().toBuffer();
+  await page.route('https://images-assets.nasa.gov/**', (route) =>
+    route.fulfill({ body: testImage, contentType: 'image/jpeg' }));
+  await page.route('**/api/tools/space-explorer/execute', (route) => {
+    const body = route.request().postDataJSON();
+    requestBody.push(body);
+    const key = 'Mars-' + String(body.page);
+    return route.fulfill({ json: { section: 'mars', total: 30, stale: body.page === 2, items: [{
+      nasaId: key, title: 'Dokumentasi misi ' + key, dateCreated: '2025-08-01',
+      description: 'Dokumentasi dari arsip misi Mars.', center: 'JPL', photographer: 'NASA/JPL',
+      image: 'https://images-assets.nasa.gov/image/' + key + '/thumbnail.jpg',
+      detailsUrl: 'https://images.nasa.gov/details/' + key,
+    }] } });
+  });
+  await open(page, 'space-explorer');
+  await page.getByRole('combobox', { name: 'Misi Mars' }).selectOption('ingenuity');
+  await page.getByRole('button', { name: 'Buka arsip NASA' }).click();
+  await expect(page.getByRole('heading', { name: 'Dokumentasi misi Mars-1' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Lihat di NASA' })).toHaveAttribute('href', 'https://images.nasa.gov/details/Mars-1');
+  await page.getByRole('button', { name: 'Halaman berikutnya' }).click();
+  await expect(page.getByRole('status')).toContainText('Data tersimpan');
+  await expect(page.getByRole('heading', { name: 'Dokumentasi misi Mars-2' })).toBeVisible();
+  expect(requestBody).toEqual([{ section: 'mars', mission: 'ingenuity', page: 1 }, { section: 'mars', mission: 'ingenuity', page: 2 }]);
+  await page.screenshot({ path: 'artifacts/local/space-explorer-result-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/space-explorer-result-1440.png', fullPage: true });
+});
+
+test('Motion 2D edits, saves and restores rig history with pinch, pan and compatible recording', async ({ page, context }) => {
+  test.setTimeout(100_000);
+  const { motionFixture } = await import('./motion-2d-fixture');
+  const { readFile } = await import('node:fs/promises');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const session = await context.newCDPSession(page);
+  await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+  await page.addInitScript(() => {
+    const getter = HTMLCanvasElement.prototype.getContext;
+    const getContext = function (this: HTMLCanvasElement, kind: string, attrs?: WebGLContextAttributes) {
+      return getter.call(this, kind, kind === 'webgl' ? { ...attrs, preserveDrawingBuffer: true } : attrs);
+    };
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { value: getContext });
+    Object.defineProperty(globalThis, 'VideoEncoder', { value: undefined, configurable: true });
+  });
+  await open(page, 'motion-2d');
+  await page.locator('input[name=assets]').setInputFiles({
+    name: 'character.zip', mimeType: 'application/zip', buffer: await motionFixture(),
+  });
+  await expect(page.getByText('160 × 180 px · 7 layer')).toBeVisible();
+  await page.getByText('File rig', { exact: true }).click();
+  const saveRig = async () => {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Simpan rig' }).click()]);
+    expect(file.suggestedFilename()).toBe('rig.json');
+    return readFile(await file.path());
+  };
+  const loadRig = async (buffer: Buffer) => {
+    await page.locator('input[name=rig]').setInputFiles({ name: 'rig.json', mimeType: 'application/json', buffer });
+    await expect(page.getByRole('button', { name: 'Simpan rig' })).toBeEnabled();
+  };
+  const baseline = await saveRig();
+  const undo = page.getByRole('button', { name: 'Urungkan', exact: true });
+  const redo = page.getByRole('button', { name: 'Ulangi', exact: true });
+  const layer = page.getByRole('combobox', { name: 'Layer', exact: true });
+  await expect(undo).toBeDisabled();
+  await layer.selectOption({ label: 'arm' });
+  await page.getByRole('button', { name: 'Majukan layer' }).click();
+  const order = () => layer.locator('option').allTextContents();
+  expect((await order()).indexOf('arm')).toBeLessThan((await order()).indexOf('face'));
+  await undo.click();
+  expect((await order()).indexOf('arm')).toBeGreaterThan((await order()).indexOf('face'));
+  await redo.click();
+  expect((await order()).indexOf('arm')).toBeLessThan((await order()).indexOf('face'));
+
+  await page.getByRole('button', { name: 'Rig manual' }).click();
+  await page.getByText('Asisten rig', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Tipe layer' }).selectOption('static');
+  await page.getByRole('button', { name: 'Terapkan saran rig' }).click();
+  await expect(page.getByRole('combobox', { name: 'Tipe layer' })).toHaveValue('arm');
+  await page.getByRole('combobox', { name: 'Titik rig' }).selectOption('target');
+  await page.getByRole('slider', { name: /^Posisi X/ }).fill('103');
+  await page.getByRole('slider', { name: /^Posisi Y/ }).fill('144');
+  await page.getByRole('slider', { name: 'Posisi putar' }).fill('0.35');
+
+  const stage = page.locator('.motion-stage');
+  const canvas = page.getByLabel('Pratinjau Motion 2D');
+  const snapshot = () => canvas.evaluate((node: HTMLCanvasElement) => node.toDataURL());
+  await stage.scrollIntoViewIfNeeded();
+  const coords = await stage.boundingBox();
+  if (!coords) throw Error('Pratinjau tidak terlihat.');
+  const { x, y, width, height } = coords;
+  const center = { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number; id: number }[]) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  const pair = (radius: number) => [{ x: center.x - radius, y: center.y - 40, id: 1 },
+    { x: center.x + radius, y: center.y - 40, id: 2 }];
+  await touch('touchStart', pair(28));
+  await touch('touchMove', pair(48));
+  await touch('touchEnd', []);
+  await expect(stage).toHaveAttribute('data-zoom', '171');
+  const panOffset = () => canvas.evaluate((node) => new DOMMatrixReadOnly(getComputedStyle(node).transform).e);
+  const beforePan = await panOffset();
+  const pan = { x: Math.round(x + 35), y: Math.round(y + 35), id: 3 };
+  await touch('touchStart', [pan]);
+  await touch('touchMove', [{ ...pan, x: pan.x + 25 }]);
+  await touch('touchMove', [{ ...pan, x: pan.x + 60 }]);
+  await touch('touchEnd', []);
+  await expect.poll(panOffset).toBeGreaterThan(beforePan + 10);
+  await page.getByRole('button', { name: 'Paskan pratinjau' }).click();
+  await expect(stage).toHaveAttribute('data-zoom', '100');
+  await stage.scrollIntoViewIfNeeded();
+  const start = await stage.locator('.motion-point').evaluate((marker) => {
+    const bounds = marker.getBoundingClientRect();
+    return { x: Math.round(bounds.x + bounds.width / 2), y: Math.round(bounds.y + bounds.height / 2), id: 4 };
+  });
+  const priorFrame = await snapshot();
+  const priorHandle = await stage.locator('.motion-point').getAttribute('style');
+  await touch('touchStart', [start]);
+  await touch('touchMove', [{ ...start, x: start.x + 52, y: start.y - 90 }]);
+  await expect.poll(() => stage.locator('.motion-point').getAttribute('style')).not.toBe(priorHandle);
+  await expect.poll(async () => await snapshot() !== priorFrame).toBe(true);
+  await touch('touchEnd', []);
+  const edited = await saveRig();
+  const editedX = page.getByRole('slider', { name: /^Posisi X/ });
+  expect(Number(await editedX.inputValue())).toBeGreaterThan(110);
+  await undo.click();
+  await expect(editedX).toHaveValue('103');
+  await redo.click();
+  expect(Number(await editedX.inputValue())).toBeGreaterThan(110);
+
+  await page.getByRole('button', { name: 'Pasang ulang lengan' }).click();
+  await stage.scrollIntoViewIfNeeded();
+  const placementBox = await stage.evaluate((node) => node.getBoundingClientRect().toJSON());
+  for (const [i, joint] of ['bahu', 'siku', 'pergelangan'].entries()) {
+    await expect(page.getByRole('status')).toContainText('Ketuk ' + joint);
+    await touch('touchStart', [{ id: 5, x: Math.round(placementBox.x + placementBox.width * (0.55 + 0.12 * i)),
+      y: Math.round(placementBox.y + placementBox.height * (0.61 + 0.02 * i)) }]);
+    await touch('touchEnd', []);
+  }
+  await expect(page.getByRole('status')).toHaveCount(0);
+  const configured = JSON.parse((await saveRig()).toString());
+  const arm = configured.layers.find((item: { role: string }) => item.role === 'arm');
+  expect(arm.chains[0].map((p: { x: number }) => Math.round(p.x))).toEqual([88, 107, 126]);
+  expect(arm.targets[0]).toBeNull();
+  await undo.click();
+  expect(JSON.parse((await saveRig()).toString())).toEqual(JSON.parse(edited.toString()));
+
+  await loadRig(baseline);
+  expect((await order()).indexOf('arm')).toBeGreaterThan((await order()).indexOf('face'));
+  await loadRig(edited);
+  expect((await order()).indexOf('arm')).toBeLessThan((await order()).indexOf('face'));
+  const invalid = JSON.parse(edited.toString());
+  invalid.bones[1].parent = 2;
+  invalid.bones[2].parent = 1;
+  await loadRig(Buffer.from(JSON.stringify(invalid)));
+  await expect(page.getByRole('alert')).toContainText('Konfigurasi rig rusak');
+  expect((await order()).indexOf('arm')).toBeLessThan((await order()).indexOf('face'));
+
+  await page.getByText('Ekspor', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Format' }).selectOption('compatible');
+  await page.getByRole('combobox', { name: 'Durasi' }).selectOption('4');
+  await page.getByRole('button', { name: 'Buat ekspor' }).click();
+  const result = page.getByRole('button', { name: /Unduh motion-2d\.(?:webm|mp4)/ });
+  await expect(result).toBeVisible({ timeout: 20000 });
+  const [recording] = await Promise.all([page.waitForEvent('download'), result.click()]);
+  const bytes = await readFile(await recording.path());
+  expect(bytes.length).toBeGreaterThan(1024);
+  expect(recording.suggestedFilename().endsWith('.mp4') ? bytes.toString('ascii', 4, 8) : bytes.readUInt32BE(0))
+    .toEqual(recording.suggestedFilename().endsWith('.mp4') ? 'ftyp' : 0x1a45dfa3);
+  await page.screenshot({ path: 'artifacts/local/motion-2d-editor-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/motion-2d-editor-1440.png', fullPage: true });
+});

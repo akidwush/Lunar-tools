@@ -1,3 +1,4 @@
+import {implementedTools} from './manifest.ts';
 import {test} from 'node:test';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
@@ -74,7 +75,7 @@ test('production apply requires signed current plan and exact-commit CI, then in
  const releaseDeps={...deps,plan:planCatalogRegistration};
  const args=['--target','production','--apply',approvalPath,'--ci-run','1','--ci-run','2'];
  const existing={id:'auto-trace',category_id:'converter',active:true,access_policy:'vvip'};
- const stored:Record<string,unknown>[]=[existing];
+ const stored:Record<string,unknown>[]=[existing,...implementedTools.slice(2).map(t=>({id:t.id,category_id:t.registration.categoryId}))];
  const writes:unknown[]=[];
  let ciSuccess=false;
  let changeDuringCi=false;

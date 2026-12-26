@@ -1,0 +1,7 @@
+DiceBear SDK 10.7.2, MIT.
+DiceBear style definitions from @dicebear/styles 10.6.0.
+Shapes, Initials, Identicon and Pixel Art by DiceBear, CC0 1.0.
+Lorelei by Lisa Wischofsky, CC0 1.0.
+Source and author metadata are retained in the unchanged package definitions.
+https://www.dicebear.com/licenses/
+https://creativecommons.org/publicdomain/zero/1.0/

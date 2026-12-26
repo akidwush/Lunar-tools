@@ -1,0 +1,6 @@
+.quote-preview {
+  width: min(100%, 300px);
+  height: auto;
+  margin-inline: auto;
+  border-radius: 8px;
+}

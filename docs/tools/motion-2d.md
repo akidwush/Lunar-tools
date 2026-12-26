@@ -1,0 +1,66 @@
+# Motion 2D
+
+`motion-2d` · tools · offline · kontrak v1
+
+Impor ZIP berisi PNG berlayer dengan manifest PSD to ZIP, ZIP PNG sejajar,
+atau beberapa PNG. Manifest mempertahankan posisi crop, urutan, opasitas dan
+visibilitas. Engine memindai alfa untuk menyusun landasan rig. Pengguna dapat
+mengubah jenis dan visibilitas layer, pivot, ikatan, tulang anak, sendi, mata dan
+target IK pergelangan. Preset Santai, Angin, Kuat dan Tenang serta gerak per bagian
+mengikuti sumber. Slider Gerak berlaku pada pratinjau tanpa impor ulang.
+Posisi titik bisa diubah lewat drag atau dengan kontrol keyboard. Pratinjau
+mengikuti drag sebelum dilepas. Geser area kosong untuk pan, cubit untuk zoom,
+atau gunakan roda mouse. Kontrol pembesaran juga tersedia melalui tombol.
+Ketuk artwork untuk memilih layer di bawah titik. Urutan layer bisa diubah
+dengan Majukan atau Mundurkan layer. Perubahan rig dapat diurungkan dan
+diulangi hingga 50 langkah, dengan satu langkah untuk setiap drag.
+
+Simpan rig mengunduh JSON v1 kompatibel dengan sumber. Muat rig memeriksa
+fingerprint nama dan batas layer aset, ID, tipe layer, rentang titik, serta
+graf tulang tanpa siklus. JSON dibatasi 1 MiB. Rig memuat urutan, binding,
+titik, dan pilihan gerak per bagian. Berkas ini tidak memuat piksel atau
+pengaturan ekspor. Impor rig menjadi satu langkah riwayat. Asisten lokal
+menyarankan role dan ikatan dari kontur layer serta menandai landmark yang
+masih diperkirakan. Pengguna dapat menerapkan saran, fokus ke titik leher,
+dada, dan pinggul, atau pasang ulang lengan lewat tiga ketukan bahu → siku →
+pergelangan. Ketiga titik dicatat sebagai satu langkah riwayat.
+
+Port TypeScript mengambil algoritma engine first-party dari
+[Asu-memek-work-bangsat d7ebeee](https://github.com/akidwush/Asu-memek-work-bangsat/tree/d7ebeee/assets/apps/nexora-motion-2d)
+atas arahan pemilik kedua repositori. File yang dipindahkan memuat renderer
+WebGL, mesh berbobot, estimasi sendi, kedip, IK analitik, simulasi rambut
+Verlet 60 Hz, pembacaan ZIP, dan muxer WebM/MP4/PNG. Port tidak membawa aset
+karakter, kode akses akun Nexora, font atau runtime pihak ketiga. Form Lunar
+dan validasi input baru dipisah dari engine. Registry memakai kategori tools,
+default Member dan nonaktif. Kebijakan akses katalog Lunar tetap mengatur
+tool ini dan dapat dikelola owner setelah review. Impor dan ekspor mengecek
+ulang akses dengan GET same-origin sebelum memproses file.
+
+Batas ZIP 257 MiB, data hasil ekstraksi 256 MiB, tiap PNG 72 MiB, maksimal
+96 layer dan 4096 px per sisi. Anggaran sebelum crop 256 juta piksel dan
+tekstur maksimal 48 juta piksel setelah crop. WebGL diperlukan untuk preview
+dan ekspor. Buffer preview mengikuti viewport dan dibatasi 2048 px.
+Pemindaian memakai strip alfa dan satu bitmap per iterasi; ekspor memakai
+kanvas terpisah dengan resolusi dokumen atau batas 2048/1080 px. Semua gambar
+dan file jadi tetap di browser. Untuk ZIP manifest, entri PNG diperiksa CRC
+dan dimensi sebelum decode.
+
+Ekspor menyediakan 4–6 detik dan 30/60 FPS. Mode frame tetap mencakup WebM VP8
+mendukung alfa, MP4 AVC mendukung warna solid atau chroma green, dan urutan
+PNG mendukung transparansi hingga 128 MiB per arsip. WebM dan MP4 memerlukan
+dukungan WebCodecs/codec pada browser. Format Video kompatibel mengikuti
+pilihan AVC/WebM MediaRecorder pada browser dan memakai latar solid atau
+chroma. Jumlah frame aktual mengikuti kecepatan perekaman perangkat. Tombol
+Batalkan menghentikan pekerjaan di batas layer atau frame berikutnya dan
+menghentikan track saat membatalkan perekaman. Gagal memuat berkas baru
+mempertahankan proyek yang sedang dibuka.
+
+Tes unit meliputi IK, siklus rambut, blink, manifest, serta jadwal frame. Tes
+Chromium meliputi ZIP sintetis dengan tujuh layer, perubahan target IK,
+urutan layer, undo/redo, simpan/muat rig, validasi file rusak, pan/pinch lewat
+emulasi sentuh, ekspor 120 PNG, dan MediaRecorder ketika WebCodecs dimatikan.
+Uji build menghasilkan WebM 960 × 1080 dengan 120 frame, 30 FPS dan durasi
+empat detik dari arsip 1120 × 1260. Ponsel fisik, Safari/Firefox, pengukuran
+performa perangkat, dan impor langsung di editor pihak ketiga belum diuji.
+
+Preset Head Pop tidak ditemukan pada engine rujukan.

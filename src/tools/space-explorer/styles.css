@@ -1,0 +1,29 @@
+.space-archive,
+.space-photos {
+  display: grid;
+  gap: 16px;
+}
+.space-photos {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+.space-photos article {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding-block: 10px;
+  border-top: 1px solid #ffffff29;
+  overflow-wrap: anywhere;
+}
+.local-tool .space-photos img {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+.space-photos summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.space-photos a {
+  display: block;
+}

@@ -1,3 +1,4 @@
+import {implementedTools} from './manifest.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {syncCatalog} from '../../scripts/catalog-sync.ts';
@@ -10,7 +11,7 @@ test('default dry-run performs only GET and reports registration plan',async()=>
  return Response.json(url.searchParams.has('id')?[]:url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'tools',active:true}]:[]);
  });
  const result=await syncCatalog(store);
- assert.equal(result.mode,'dry-run');assert.deepEqual(result.pending,['auto-trace','image-upscale']);assert.deepEqual(result.blockers,[]);assert.ok(methods.length>0);assert.ok(methods.every(m=>m==='GET'));
+ assert.equal(result.mode,'dry-run');assert.deepEqual(result.pending,implementedTools.map(t=>t.id));assert.deepEqual(result.blockers,[]);assert.ok(methods.length>0);assert.ok(methods.every(m=>m==='GET'));
 });
 test('read failure prevents every insert',async()=>{
  let writes=0;const store:CatalogStore={read:async()=>{throw Error('fixture read failure')},insert:async()=>{writes++;return 'inserted'}};

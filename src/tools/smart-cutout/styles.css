@@ -1,0 +1,27 @@
+.smart-cutout-viewport { max-height: 420px; overflow: auto; border-radius: 12px; background: var(--field); }
+.local-tool .smart-cutout-stage { display: block; max-width: none; position: relative; padding: 0; border: 0; border-radius: 0; line-height: 0; }
+.local-tool .smart-cutout-stage img, .smart-cutout-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  object-fit: fill;
+  pointer-events: none;
+}
+.smart-cutout-stage span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 5px;
+  line-height: 1;
+  border: 1px solid #faf7ff;
+  border-radius: 50%;
+  color: #faf7ff;
+  background: #44305f;
+  pointer-events: none;
+}
+.smart-cutout-stage .remove { background: #ad435a; }
+.smart-cutout-stage .smart-cutout-cursor { display: none; }
+.smart-cutout-stage:focus-visible .smart-cutout-cursor { display: inline; }
+.smart-cutout-output { background: repeating-conic-gradient(#463951 0 25%, #2b2435 0 50%) 0 / 20px 20px; }

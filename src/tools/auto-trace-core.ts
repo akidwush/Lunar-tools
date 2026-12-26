@@ -253,3 +253,20 @@
 
 
 export {sanitizeSvg,ungroupSvgString,preprocessColor};
+
+// Nexora source metrics. The viewport renders a blob URL, so count explicit paints.
+export function analyzeSvg(source:string){
+ const doc=new DOMParser().parseFromString(source,'image/svg+xml')
+ const colors=new Set<string>()
+ for(const el of Array.from(doc.querySelectorAll('*'))){
+  const styles=parseStyle(el.getAttribute('style'))
+  for(const attr of ['fill','stroke']){
+   for(const raw of [el.getAttribute(attr),styles[attr]]){
+    const value=raw?.trim().toLowerCase()
+    if(value&&value!=='none'&&!value.startsWith('url('))colors.add(value)
+   }
+  }
+ }
+ return {paths:doc.querySelectorAll('path,rect,circle,ellipse,polygon,polyline,line').length,
+  groups:doc.querySelectorAll('g').length,colors:colors.size,size:new Blob([source]).size}
+}

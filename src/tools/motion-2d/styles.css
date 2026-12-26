@@ -1,0 +1,63 @@
+.local-tool .motion-stage {
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+  border: 1px solid #ffffff29;
+  border-radius: 10px;
+  width: min(100%, 58vh);
+  margin-inline: auto;
+  touch-action: none;
+  background: repeating-conic-gradient(#40334d 0 25%, #2b2233 0 50%) 0 / 18px 18px;
+}
+.motion-stage { cursor: grab; }
+.motion-stage[data-editing='true'] {
+  cursor: crosshair;
+}
+.motion-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.motion-stage .motion-point {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  border: 2px solid #20162c;
+  outline: 2px solid #faf7ff;
+  border-radius: 50%;
+  background: #cfadff;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.motion-stage .motion-point[data-placement='true'] {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: #20162c;
+  font-weight: 650;
+}
+.local-tool:has(.motion-stage) details > summary {
+  min-height: 44px;
+  cursor: pointer;
+  align-content: center;
+}
+.local-tool:has(.motion-stage) details > .pair {
+  margin-top: 8px;
+}
+.motion-zoom {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.local-tool .motion-zoom button {
+  width: auto;
+  min-width: 44px;
+}
+.motion-advice,
+.motion-rig-file {
+  display: grid;
+  gap: 8px;
+  padding-block: 8px;
+}
