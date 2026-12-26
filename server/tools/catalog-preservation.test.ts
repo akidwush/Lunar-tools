@@ -23,7 +23,7 @@ function fixture(initial:Record<string,unknown>[]=[]){
    if(rows.some(r=>r.id===target.id))return Response.json({code:'23505'},{status:409});
    const inserted={...target,updated_at:'2026-01-02T00:00:00Z'};rows.push(inserted);return Response.json([inserted]);
   }
-  const source=url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'tools',active:true}]:rows;
+  const source=url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'eksternal',active:true},{id:'tools',active:true}]:rows;
   const filter=url.searchParams.get('id');
   return Response.json([...source].sort((a,b)=>String(a.id).localeCompare(String(b.id))).filter(r=>!filter||(filter.startsWith('gt.')?String(r.id)>filter.slice(3):r.id===filter.slice(3))));
  });
@@ -49,4 +49,27 @@ test('duplicate reconciliation confirms existing row without changing any admin 
 });
 test('production adapter refuses registration',async()=>{
  await assert.rejects(createSupabaseCatalogStore().insert({...expected,active:false,access_policy:'member',maintenance:false,maintenance_message:'',sort_order:0,version:1}),{code:'PRODUCTION_WRITE_BLOCKED'});
+});
+
+test('an existing two-tool catalog gets only missing rows and keeps owner configuration',async()=>{
+ const autoTrace={...existing,name:'Auto Trace',maintenance:false,maintenance_message:'',sort_order:0,version:1};
+ const upscale={...expectedRows[1],category_id:'eksternal',active:true,sort_order:1,version:3};
+ const original=[autoTrace,upscale];
+ const f=fixture(original);
+ const missing=ids.filter(id=>!original.some(row=>row.id===id));
+ const dry=await syncCatalog(f.store);
+ assert.deepEqual(dry.existing,['auto-trace','image-upscale']);
+ assert.deepEqual(dry.pending,missing);
+ assert.deepEqual(dry.registrations.find(row=>row.id==='motion-2d'),{
+  id:'motion-2d',name:'Motion 2D',category_id:'tools',active:false,access_policy:'member',
+  maintenance:false,maintenance_message:'',sort_order:0,version:1,
+ });
+ assert.deepEqual(f.rows,original);
+ const first=await syncCatalog(f.store,true);
+ assert.deepEqual(first.blockers,[]);
+ assert.deepEqual(first.inserted,missing);
+ assert.deepEqual(f.rows.slice(0,2),original);
+ assert.ok(f.rows.slice(2).every(row=>row.active===false&&row.access_policy==='member'));
+ assert.deepEqual((await syncCatalog(f.store,true)).inserted,[]);
+ assert.equal(f.calls.filter(call=>call.method==='POST').length,missing.length);
 });

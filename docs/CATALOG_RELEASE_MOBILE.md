@@ -2,6 +2,16 @@
 
 Gunakan GitHub lewat browser HP. Aktifkan tampilan desktop jika menu **Settings**, **Run workflow**, atau **Review deployments** tidak muncul. Workflow **Catalog release** dapat dijalankan setelah tersedia di branch default `main`.
 
+## Jika deployment sukses tetapi kartu belum tampil
+
+Vercel merilis implementasi, sedangkan Supabase menyimpan konfigurasi kartu. Workflow **Catalog release** hanya berjalan lewat **Run workflow**. Status deployment **READY** dan CI hijau bisa tercapai sebelum registrasi dijalankan. Lihat [riwayat Catalog release](https://github.com/akidwush/Lunar-tools/actions/workflows/catalog-release.yml) terlebih dahulu.
+
+1. Buka `GET /api/catalog` pada domain produksi dari sesi guest dan cari ID yang dimaksud. Katalog menampilkan tool aktif dalam kategori aktif. `allowed: false` berarti kartu tampil, tetapi sesi itu belum boleh membuka tool.
+2. Periksa `GET /api/tools/<id>` dan jalankan dry-run untuk ID yang ada di manifest. `TOOL_NOT_FOUND` (404) bersama ID dalam `registrations` mengonfirmasi baris belum terdaftar. Jika ID sudah ada dalam `existing` tetapi kartunya hilang, periksa status tool dan kategorinya di Lunar Control. `TOOL_ACCESS_DENIED` (403) sendiri juga bisa berarti peran sesi tidak memenuhi kebijakan.
+3. Tinjau `registrations` sebelum memberi persetujuan apply. Daftar ini berisi calon baris yang akan dibuat sebagai Member dan nonaktif. `existing` berisi baris yang dipertahankan dengan konfigurasi owner saat ini. Bila ada `blockers`, selesaikan temuan tersebut sebelum apply.
+
+Auto Trace (`auto-trace`) adalah contoh baris lama yang sudah aktif di kategori `tools` dengan akses VIP (`vvip`). Admin versi lama dapat membuat kartu langsung melalui Lunar Control. Untuk registrasi baru, gunakan workflow ini dan kelola setelan baris melalui Lunar Control setelah apply. Contohnya, Motion 2D (`motion-2d`) direncanakan di kategori `tools` sebagai Member. Perbedaan nilai default manifest dengan konfigurasi tool lama tidak perlu diperbaiki melalui sinkronisasi.
+
 ## Siapkan environment sekali
 
 Repositori ini publik. GitHub mendukung **Required reviewers** dan pembatasan branch untuk repositori publik, termasuk GitHub Free. Periksa ketersediaannya di **Settings → Environments**. Jika salah satu kontrol tidak tersedia, hentikan setup apply. Workflow menolak konfigurasi tanpa proteksi yang diperlukan. [Dokumentasi GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
@@ -46,5 +56,11 @@ Dry-run memakai kontrak baca CLI yang ada dan membutuhkan kredensial server. Bat
 
 4. Owner membuka run, memilih **Review deployments**, lalu menyetujui environment target. Approve di GitHub dan tanda tangan Ed25519 sama-sama diperlukan. Apply mengambil artefak dari dry-run pada run yang sama, memeriksa dua CI dan membaca ulang rencana. Jika rencana berubah atau persetujuan kedaluwarsa, jalankan ulang dan tanda tangani rencana baru.
 5. Tinjau hasil di job apply dan hapus `CATALOG_APPROVAL_JSON` setelah selesai. Tool baru terdaftar sebagai Member dan nonaktif. Perubahan aktivasi tetap dikelola melalui Lunar Control. Workflow ini tidak mengaktifkan provider.
+
+## Aktifkan kartu yang telah disetujui
+
+1. Di **Lunar Control**, cari kartu yang baru terdaftar. Periksa kategori aktif, kebijakan akses, dan kesiapan tool. Untuk Motion 2D, gunakan kategori `tools` dan akses Member bila itu konfigurasi yang disetujui. Aktifkan lalu simpan hanya kartu yang sudah disetujui owner. Untuk tool online atau yang memerlukan provider, periksa konfigurasi dan izin provider sebelum aktivasi.
+2. Muat ulang halaman Lunar dan cek `GET /api/catalog`. ID yang diaktifkan harus terlihat sebagai guest maupun Member. Untuk kartu Member, guest akan melihat `allowed: false`, sedangkan Member aktif akan dapat membuka kartu.
+3. Uji dari kartu memakai akun yang berhak. Untuk Motion 2D, buka dari katalog dan gunakan ZIP PNG sintetis untuk memeriksa preview dan ekspor lokal. Jika perlu menyembunyikan kartu kembali, nonaktifkan kartu itu melalui Lunar Control.
 
 Jika owner belum memiliki penanda tangan Ed25519 tepercaya yang dapat diakses dari HP, gunakan dry-run saja sampai penanda tangan siap. [Panduan review GitHub](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/review-deployments)

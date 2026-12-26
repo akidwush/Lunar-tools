@@ -19,6 +19,7 @@ const id='11111111-2222-4333-8444-555555555555';
 const otherId='66666666-7777-4888-8999-000000000000';
 let tool={id:'auto-trace',name:'Auto Trace',category_id:'converter',access_policy:'member',active:true,maintenance:false};
 let category={id:'converter',name:'Converter',active:true};
+let catalogRows: (typeof tool)[] | undefined;
 let adminActive=false;
 let profile:{id:string;suspended:boolean;vvip_until:string|null}={id,suspended:false,vvip_until:null};
 const otherProfile={id:otherId,suspended:false,vvip_until:null};
@@ -48,7 +49,12 @@ before(async()=>{
   }
   if(url.pathname==='/rest/v1/profiles')return json(res,200,url.searchParams.get('id')?.startsWith('in.')?[profile,otherProfile]:[profile]);
   if(url.pathname==='/rest/v1/admin_users')return json(res,200,adminActive?[{user_id:id,active:true,authority:'super_admin'}]:[]);
-  if(url.pathname==='/rest/v1/tools')return json(res,200,[tool]);
+  if(url.pathname==='/rest/v1/tools'){
+   const selectedId=url.searchParams.get('id');
+   const activeOnly=url.searchParams.get('active')==='eq.true';
+   const rows=catalogRows??[tool];
+   return json(res,200,rows.filter(row=>(!selectedId||selectedId==='eq.'+row.id)&&(!activeOnly||row.active)));
+  }
   if(url.pathname==='/rest/v1/rpc/save_tool')return json(res,200,{ok:true});
   if(url.pathname==='/rest/v1/rpc/manage_user')return json(res,200,{ok:true});
   if(url.pathname==='/rest/v1/categories')return json(res,200,[category]);
@@ -178,4 +184,41 @@ test('existing user management accepts membership updates but rejects new admin 
   const update=await submit(null);
   assert.equal(update.status,200);
  }finally{adminActive=false;}
+});
+
+test('Motion 2D catalog entry follows registration and owner activation',async()=>{
+ const originalCategory=category;
+ const autoTrace={...tool,id:'auto-trace',name:'Auto Trace',category_id:'tools',access_policy:'vvip',active:true,maintenance:false};
+ const motion={...autoTrace,id:'motion-2d',name:'Motion 2D',access_policy:'member',active:false};
+ const path='/api/tools/motion-2d';
+ const visible=async(member:boolean)=>{
+  const response=await call('/api/catalog',{member});
+  assert.equal(response.status,200);
+  return (await response.json()).tools.map(({id,allowed}:{id:string;allowed:boolean})=>({id,allowed}));
+ };
+ try{
+  category={id:'tools',name:'Tools',active:true};
+  catalogRows=[];
+  assert.deepEqual(await visible(false),[]);
+  assert.equal((await call(path,{member:true})).status,404);
+
+  catalogRows=[autoTrace];
+  assert.deepEqual(await visible(false),[{id:'auto-trace',allowed:false}]);
+  assert.equal((await call(path,{member:true})).status,404);
+
+  catalogRows=[autoTrace,motion];
+  assert.deepEqual(await visible(true),[{id:'auto-trace',allowed:false}]);
+  assert.equal((await call(path,{member:true})).status,403);
+
+  catalogRows=[autoTrace,{...motion,active:true}];
+  assert.deepEqual(await visible(false),[{id:'auto-trace',allowed:false},{id:'motion-2d',allowed:false}]);
+  assert.deepEqual(await visible(true),[{id:'auto-trace',allowed:false},{id:'motion-2d',allowed:true}]);
+  assert.equal((await call(path)).status,403);
+  const member=await call(path,{member:true});
+  assert.equal(member.status,200);
+  assert.equal((await member.json()).tool.id,'motion-2d');
+ }finally{
+  catalogRows=undefined;
+  category=originalCategory;
+ }
 });
