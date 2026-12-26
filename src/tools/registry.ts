@@ -20,5 +20,6 @@ export const toolPages = {
  'smart-cutout':lazy(()=>import('./smart-cutout/ToolPage')),
  'avatar-studio':lazy(()=>import('./avatar-studio/ToolPage')),
  'motion-2d':lazy(()=>import('./motion-2d/ToolPage')),
+ 'virus-scan':lazy(()=>import('./virus-scan/ToolPage')),
  'bmkg':lazy(()=>import('./bmkg/ToolPage')),
 } satisfies Record<ToolId,React.LazyExoticComponent<React.ComponentType>>;

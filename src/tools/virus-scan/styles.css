@@ -1,0 +1,32 @@
+.virus-report {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.virus-report dl,
+.virus-report ul {
+  display: grid;
+  gap: 8px;
+}
+.virus-report dl div {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 12px;
+  padding-block: 6px;
+  border-bottom: 1px solid #ffffff29;
+}
+.virus-report dt {
+  color: var(--muted);
+}
+.virus-report dd {
+  margin: 0;
+}
+.virus-report summary {
+  cursor: pointer;
+  min-height: 44px;
+  align-content: center;
+}
+.virus-report li {
+  display: grid;
+  gap: 4px;
+}

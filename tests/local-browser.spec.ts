@@ -580,3 +580,37 @@ test('Anime Layer Splitter recovers an intact PNG from a damaged PSD and Motion 
   await expect(page.getByText('4 × 4 px · 1 layer')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('Virus Scan reports local file and URL findings without making remote requests', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const outgoing: string[] = [];
+  context.on('request', (request) => {
+    if (/^https?:/.test(request.url()) && (!request.url().startsWith('http://127.0.0.1:5173/') || request.method() === 'POST')) outgoing.push(request.url());
+  });
+  await open(page, 'virus-scan');
+  const run = page.getByRole('button', { name: 'Periksa lokal' });
+  const address = page.getByRole('textbox', { name: 'URL', exact: true });
+  await address.fill('file:///private');
+  await run.click();
+  await expect(page.getByRole('alert')).toContainText('HTTP atau HTTPS');
+  await address.fill('http://fixture-user@192.0.2.10:8989/setup.exe');
+  await run.click();
+  await expect(page.getByRole('status')).toContainText('Tinggi · Skor 9');
+  await expect(page.getByText('http://192.0.2.10:8989')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Jenis pemeriksaan' }).selectOption('file');
+  const bytes = Buffer.from([0x4d, 0x5a, 0, 1]);
+  await page.locator('input[type=file]').setInputFiles({ name: 'cover.jpg.pdf', mimeType: 'application/pdf', buffer: bytes });
+  await run.click();
+  await expect(page.getByRole('status')).toContainText('Sedang · Skor 3');
+  await expect(page.getByRole('definition').filter({ hasText: /^MZ Executable$/ })).toBeVisible();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh laporan' }).click()]);
+  const { readFile } = await import('node:fs/promises');
+  const { createHash } = await import('node:crypto');
+  const report = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(report.facts).toMatchObject({ detectedType: 'MZ Executable', sha256: createHash('sha256').update(bytes).digest('hex') });
+  expect(outgoing).toEqual([]);
+  await page.getByText('Temuan', { exact: true }).click();
+  await page.screenshot({ path: 'artifacts/local/virus-scan-result-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/virus-scan-result-1440.png', fullPage: true });
+});
