@@ -9,7 +9,7 @@ Katalog Asu `d7ebeeed21e9c205fb3105ed5adc3af15cd0ee6f` memuat **53 ID** di `asse
 - [x] `virusscan` → Virus Scan
 - [x] `bmkg` → BMKG Indonesia
 - [x] `spaceexplorer` → Space Explorer
-- [x] `autopdf` → Auto PDF
+- [x] `autopdf` → Auto PDF. Unduhan bernama tersedia di browser tanpa viewer PDF inline.
 - [x] `pdflab` → PDF Lab
 - [x] `svgalight` → SVG → Alight XML
 - [x] `imagevectorizer` → Auto Trace

@@ -106,30 +106,37 @@ test('Web Enkripsi exports and reopens HTML locally as source text', async ({ pa
   await page.setViewportSize({width:1440,height:900});
   await page.screenshot({path:'artifacts/local/web-encryption-1440.png',fullPage:true});
 });
-for (const width of [360, 390, 412, 768, 1024, 1440])
-  test('all implemented tool routes fit ' + width, async ({ page }) => {
-    await page.setViewportSize({ width, height: 850 });
-    for (const t of implementedTools) {
-      const section = await open(page, t.id);
-      await page.keyboard.press('Tab');
-      if (t.id === 'auto-trace') await expect(section.getByRole('button', { name: t.name })).toBeVisible();
-      else if (t.id === 'image-upscale') await expect(section.getByRole('button', { name: 'Perbesar gambar 4×' })).toBeVisible();
-      else await expect(section.locator('h2')).toHaveText(t.name);
-      if (t.id === 'qr-generator') {
-        await page.locator('input[name=url]').fill('lunar.tools');
-        await page.getByText('Buat QR').click();
-        await expect(section.locator('img')).toBeVisible();
+for (const width of [360, 390, 412, 768, 1024, 1440]) {
+  const capture = width === 360 || width === 1440;
+  const half = Math.ceil(implementedTools.length / 2);
+  const groups = capture ? [implementedTools.slice(0, half), implementedTools.slice(half)] : [implementedTools];
+  for (const [index, group] of groups.entries()) {
+    const label = capture ? ` (part ${index + 1})` : '';
+    test('all implemented tool routes fit ' + width + label, async ({ page }) => {
+      await page.setViewportSize({ width, height: 850 });
+      for (const t of group) {
+        const section = await open(page, t.id);
+        await page.keyboard.press('Tab');
+        if (t.id === 'auto-trace') await expect(section.getByRole('button', { name: t.name })).toBeVisible();
+        else if (t.id === 'image-upscale') await expect(section.getByRole('button', { name: 'Perbesar gambar 4×' })).toBeVisible();
+        else await expect(section.locator('h2')).toHaveText(t.name);
+        if (t.id === 'qr-generator') {
+          await page.locator('input[name=url]').fill('lunar.tools');
+          await page.getByText('Buat QR').click();
+          await expect(section.locator('img')).toBeVisible();
+        }
+        expect(
+          await section.evaluate(
+            (el) => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth,
+          ),
+          t.id,
+        ).toBe(true);
+        if (capture)
+          await page.screenshot({ path: 'artifacts/local/' + t.id + '-' + width + '.png', fullPage: true });
       }
-      expect(
-        await section.evaluate(
-          (el) => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth,
-        ),
-        t.id,
-      ).toBe(true);
-      if (width === 360 || width === 1440)
-        await page.screenshot({ path: 'artifacts/local/' + t.id + '-' + width + '.png', fullPage: true });
-    }
-  });
+    });
+  }
+}
 test('local export and text actions', async ({ page }) => {
   async function download(title: string) {
     const [file] = await Promise.all([
@@ -221,6 +228,24 @@ test('Auto PDF generates a two-section preview and download', async ({ page }) =
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByText('Unduh PDF').click()]);
   expect(file.suggestedFilename()).toBe('lunar-document.pdf');
 });
+test('Auto PDF downloads the named document when inline PDF preview is unsupported', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'pdfViewerEnabled', { configurable: true, value: false });
+  });
+  await open(page, 'text-to-pdf');
+  await page.locator('textarea').fill('Laporan bulanan Lunar');
+  await page.getByLabel('Nama file').fill('laporan-bulanan');
+  await page.getByRole('button', { name: 'Buat PDF' }).click();
+  await expect(page.getByText('1 halaman')).toBeVisible();
+  await expect(page.getByTitle('Pratinjau PDF')).toHaveCount(0);
+  const [file] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh PDF' }).click(),
+  ]);
+  expect(file.suggestedFilename()).toBe('laporan-bulanan.pdf');
+  const { readFile } = await import('node:fs/promises');
+  expect((await PDFDocument.load(await readFile(await file.path()))).getPageCount()).toBe(1);
+});
+
 test('HTML to Video previews local Canvas and downloads an animated MP4', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, 'html-video');
@@ -1151,9 +1176,9 @@ test('Crypto Market Scanner computes closed OHLCV and downloads the report local
     candles: 60, close: 159, support: 110, resistance: 161, ema9: 155, ema21: 149, ema50: 134.5,
     rsi14: 100, atr: 4, volumeRatio: 1, macd: { line: 7, signal: 7, histogram: 0 },
   });
-  await page.screenshot({ path: 'artifacts/local/crypto-market-390.png', fullPage: true });
+  await page.screenshot({ path: 'artifacts/local/crypto-market-result-390.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.screenshot({ path: 'artifacts/local/crypto-market-1440.png', fullPage: true });
+  await page.screenshot({ path: 'artifacts/local/crypto-market-result-1440.png', fullPage: true });
 });
 
 test('Prompt Studio compiles native image and motion blueprints and downloads results', async ({ page }) => {
@@ -1183,7 +1208,7 @@ test('Prompt Studio compiles native image and motion blueprints and downloads re
     motionPlan: { subject: 'arranges flowers', camera: 'slow dolly in', timeline: ['0–2s: Arrange flowers', '2–5s: Look up'] },
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-  await page.screenshot({ path: 'artifacts/local/prompt-studio-360.png', fullPage: true });
+  await page.screenshot({ path: 'artifacts/local/prompt-studio-result-360.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.screenshot({ path: 'artifacts/local/prompt-studio-1440.png', fullPage: true });
+  await page.screenshot({ path: 'artifacts/local/prompt-studio-result-1440.png', fullPage: true });
 });
