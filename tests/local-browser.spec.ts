@@ -6,7 +6,10 @@ import { implementedTools } from '../server/tools/manifest';
 test.use({ reducedMotion: 'reduce' });
 async function open(page: Page, id: string) {
   await page.goto('http://127.0.0.1:5173/#/tools/' + id, {waitUntil:'domcontentloaded'});
-  await expect(page.locator('.local-tool')).toBeVisible();
+  const selector = id === 'auto-trace' ? '.lt-trace' : id === 'image-upscale' ? '.upscale-page' : '.local-tool';
+  const section = page.locator(selector);
+  await expect(section).toBeVisible();
+  return section;
 }
 async function chooseMotionLayer(page:Page,name:string){
   await page.getByRole('button',{name:/^Layer aktif/}).click();
@@ -104,13 +107,14 @@ test('Web Enkripsi exports and reopens HTML locally as source text', async ({ pa
   await page.screenshot({path:'artifacts/local/web-encryption-1440.png',fullPage:true});
 });
 for (const width of [360, 390, 412, 768, 1024, 1440])
-  test('local tools fit ' + width, async ({ page }) => {
+  test('all implemented tool routes fit ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
-    for (const t of implementedTools.filter((t) => t.mode === 'offline' || t.id === 'bmkg' || t.id === 'space-explorer')) {
-      await open(page, t.id);
+    for (const t of implementedTools) {
+      const section = await open(page, t.id);
       await page.keyboard.press('Tab');
-      const section = page.locator('.local-tool');
-      await expect(section.locator('h2')).toHaveText(t.name);
+      if (t.id === 'auto-trace') await expect(section.getByRole('button', { name: t.name })).toBeVisible();
+      else if (t.id === 'image-upscale') await expect(section.getByRole('button', { name: 'Perbesar gambar 4×' })).toBeVisible();
+      else await expect(section.locator('h2')).toHaveText(t.name);
       if (t.id === 'qr-generator') {
         await page.locator('input[name=url]').fill('lunar.tools');
         await page.getByText('Buat QR').click();
