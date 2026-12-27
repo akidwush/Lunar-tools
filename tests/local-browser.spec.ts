@@ -324,6 +324,110 @@ test('HTML to Video previews local Canvas and downloads an animated MP4', async 
   await page.screenshot({ path: 'artifacts/local/html-video-export-1440.png', fullPage: true });
 });
 
+test('HTML to Video composites CSS motion, SVG and canvas pixels into the same MP4', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'html-video');
+  const source = `<!doctype html><html class="composition"><head><style>
+    html.composition, body.scene { margin:0; }
+    canvas { display:block; width:100vw; height:100vh; }
+    #box { position:absolute; left:16px; top:16px; width:20px; height:20px;
+      background:#ff0000; animation:slide 600ms linear both; }
+    #box::after { content:""; display:block; width:6px; height:6px; background:#ffffff; }
+    @keyframes slide { to { transform:translateX(100px); } }
+    svg { position:absolute; left:0; top:70px; }
+  </style></head><body class="scene"><canvas></canvas><div id="box"></div>
+  <svg width="160" height="50"><rect x="5" y="5" width="18" height="20" fill="#0000ff">
+    <animate attributeName="x" from="5" to="60" dur="0.6s" fill="freeze"/>
+  </rect></svg>
+  <script>
+    const canvas=document.querySelector('canvas');
+    canvas.width=innerWidth; canvas.height=innerHeight;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#007733';
+    ctx.fillRect(0,0,innerWidth,innerHeight);
+  </script></body></html>`;
+  await page.getByLabel('Kode HTML').fill(source);
+  await page.getByRole('combobox', { name: 'Komposisi' }).selectOption('document');
+  await page.getByRole('combobox', { name: 'Durasi' }).selectOption('1');
+  await page.getByRole('combobox', { name: 'FPS', exact: true }).selectOption('12');
+  await page.getByRole('button', { name: 'Pratinjau', exact: true }).click();
+  await expect(page.getByText('Pratinjau selesai.', { exact: true })).toBeVisible({ timeout: 12_000 });
+  const pixels = await page.getByLabel('Pratinjau animasi').evaluate((node: HTMLCanvasElement) => {
+    const ctx = node.getContext('2d')!;
+    return [[200, 100], [128, 26], [118, 18], [66, 86]].map(([x, y]) =>
+      Array.from(ctx.getImageData(x, y, 1, 1).data));
+  });
+  expect(pixels).toEqual([[0, 119, 51, 255], [255, 0, 0, 255], [255, 255, 255, 255], [0, 0, 255, 255]]);
+  await page.screenshot({ path: 'artifacts/local/html-video-document-390.png', fullPage: true });
+
+  await page.getByRole('button', { name: 'Ekspor MP4' }).click();
+  await expect(page.getByText('MP4 siap diunduh.', { exact: true })).toBeVisible({ timeout: 15_000 });
+  const [file] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh MP4' }).click(),
+  ]);
+  expect(file.suggestedFilename()).toBe('lunar-html.mp4');
+  await file.saveAs(info.outputPath('composited-scene.mp4'));
+  const samples = await page.getByLabel('Hasil MP4').evaluate(async (video: HTMLVideoElement) => {
+    if (!video.videoWidth) await new Promise<void>((resolve) => video.addEventListener('loadedmetadata', () => resolve(), { once: true }));
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d')!;
+    const sample = async (time: number, x: number) => {
+      await new Promise<void>((resolve) => {
+        video.addEventListener('seeked', () => resolve(), { once: true });
+        video.currentTime = time;
+      });
+      ctx.drawImage(video, 0, 0);
+      const [r, g] = ctx.getImageData(x, 26, 1, 1).data;
+      return r > g ? 'red' : 'green';
+    };
+    return [video.duration, await sample(0.1, 39), await sample(0.1, 128), await sample(0.85, 128)];
+  });
+  expect(samples).toEqual([1, 'red', 'green', 'red']);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/html-video-document-1440.png', fullPage: true });
+});
+
+test('HTML to Video previews pure HTML with WAAPI and rejects remote images in document mode', async ({ page, context }) => {
+  await open(page, 'html-video');
+  const source = page.getByLabel('Kode HTML');
+  await page.getByRole('combobox', { name: 'Komposisi' }).selectOption('document');
+  await page.getByRole('combobox', { name: 'Durasi' }).selectOption('1');
+  await page.getByRole('combobox', { name: 'FPS', exact: true }).selectOption('12');
+  const preview = page.getByRole('button', { name: 'Pratinjau', exact: true });
+  await source.fill(`<html><body style="margin:0;background:#442266"><div id="tile"
+    style="width:24px;height:24px;background:#ffff00"></div><script>
+    document.getElementById('tile').animate([{transform:'translateX(0px)'},{transform:'translateX(80px)'}],
+      {duration:400,fill:'both'});
+  </script></body></html>`);
+  await preview.click();
+  await expect(page.getByText('Pratinjau selesai.', { exact: true })).toBeVisible();
+  expect(await page.getByLabel('Pratinjau animasi').evaluate((node: HTMLCanvasElement) => {
+    const ctx = node.getContext('2d')!;
+    return [10, 90].map((x) => Array.from(ctx.getImageData(x, 10, 1, 1).data));
+  })).toEqual([[68, 34, 102, 255], [255, 255, 0, 255]]);
+
+  await source.fill(`<html><body style="margin:0;background:#442266">
+    <canvas width="20" height="20" style="position:absolute;top:32px;left:50px"></canvas><script>
+    const ctx=document.querySelector('canvas').getContext('2d');
+    ctx.fillStyle='#00ff99'; ctx.fillRect(0,0,20,20);
+  </script></body></html>`);
+  await preview.click();
+  await expect(page.getByText('Pratinjau selesai.', { exact: true })).toBeVisible();
+  expect(await page.getByLabel('Pratinjau animasi').evaluate((node: HTMLCanvasElement) =>
+    Array.from(node.getContext('2d')!.getImageData(55, 37, 1, 1).data))).toEqual([0, 255, 153, 255]);
+
+  const remote = 'https://example.invalid/sample.png';
+  let attempts = 0;
+  await context.route(remote, (route) => { attempts++; return route.abort(); });
+  await source.fill(`<html><body><img src="${remote}"></body></html>`);
+  await preview.click();
+  await expect(page.getByRole('alert')).toContainText('gambar data:');
+  expect(attempts).toBe(0);
+  await expect(page.locator('iframe[sandbox]')).toHaveCount(0);
+});
+
 test('HTML to Video previews native WebGL, stops and rejects external scripts', async ({ page }) => {
   await open(page, 'html-video');
   const source = page.getByLabel('Kode HTML');

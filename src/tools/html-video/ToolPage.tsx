@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { exportFixed } from '../motion-2d/video';
 import { Studio, save, useUrl } from '../shared/Local';
-import { HTML_VIDEO_FPS, MAX_HTML_BYTES, withCanvasScene } from './sandbox';
+import { HTML_VIDEO_FPS, MAX_HTML_BYTES, withCanvasScene, type CaptureMode } from './sandbox';
 import './styles.css';
 
 const sizes = {
@@ -43,6 +43,7 @@ const example = `<!doctype html>
 
 export default function HtmlVideo() {
   const [source, setSource] = useState('');
+  const [mode, setMode] = useState<CaptureMode>('canvas');
   const [size, setSize] = useState<keyof typeof sizes>('landscape');
   const [seconds, setSeconds] = useState(4);
   const [fps, setFps] = useState<(typeof HTML_VIDEO_FPS)[number]>(30);
@@ -101,7 +102,7 @@ export default function HtmlVideo() {
     setProgress(0);
     setStatus(exportVideo ? 'Mengekspor MP4…' : 'Menyiapkan pratinjau…');
     try {
-      await withCanvasScene(source, canvas, signal, fps, count, async (capture) => {
+      await withCanvasScene(source, canvas, signal, fps, count, mode, async (capture) => {
         let last = -1;
         async function render(index: number) {
           if (index === last) return;
@@ -145,8 +146,14 @@ export default function HtmlVideo() {
     <label>Kode HTML<textarea rows={8} spellCheck={false} maxLength={MAX_HTML_BYTES}
       className="html-video-source" value={source} disabled={busy}
       onChange={(event) => changeSource(event.target.value)} /></label>
-    <button type="button" disabled={busy} onClick={() => changeSource(example)}>Muat contoh Canvas</button>
+    <button type="button" disabled={busy} onClick={() => { setMode('canvas'); changeSource(example); }}>Muat contoh Canvas</button>
     <div className="pair">
+      <label>Komposisi<select value={mode} disabled={busy} onChange={(event) => {
+        clearOutput();
+        setMode(event.target.value === 'document' ? 'document' : 'canvas');
+      }}>
+        <option value="canvas">Canvas / WebGL</option><option value="document">Dokumen HTML</option>
+      </select></label>
       <label>Ukuran<select value={size} disabled={busy} onChange={(event) => {
         clearOutput(); setSize(event.target.value as keyof typeof sizes);
       }}>

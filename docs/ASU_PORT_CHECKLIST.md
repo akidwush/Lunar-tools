@@ -30,7 +30,7 @@ Tiga ID Lunar lainnya adalah `image-to-png`, `remove-bg-editor`, dan `winrate-ca
 
 - [x] `motioncontrol` → `motion-control`. Direktori lokal dengan tautan ke provider yang dipilih pengguna. [PR #30](https://github.com/akidwush/Lunar-tools/pull/30)
 - [x] `webencryption` → `web-encryption`. Port format arsip V2 dan impor V1 serta V2. Dekripsi dilakukan lokal melalui tool dengan hasil berupa source HTML. [PR #32](https://github.com/akidwush/Lunar-tools/pull/32)
-- [x] `htmlvideo` → `html-video`. Port parsial. Canvas2D/WebGL offline, clock timer deterministik, hingga 12 detik pada 12–60 FPS dan HD 720p. Komposisi CSS/DOM dan runtime eksternal masih di luar subset. [PR #34](https://github.com/akidwush/Lunar-tools/pull/34)
+- [x] `htmlvideo` → `html-video`. Port parsial. Canvas2D/WebGL dan komposisi dokumen HTML/CSS/SVG offline, dengan clock deterministik untuk timer, CSS Animation, WAAPI, dan SMIL. Ekspor sampai 12 detik pada 12–60 FPS dan HD 720p. Runtime eksternal, audio, serta mode HD Asu di atas 720p masih di luar subset. [PR #34](https://github.com/akidwush/Lunar-tools/pull/34)
 - [x] `text2d` → `text-2d`. Port parsial. Sepuluh preset numerik native dengan Noto Sans OFL, termasuk Bounce Move, Random In & Out, serta kurva timing dan pengacakan berbenih. Style FX dan pustaka font sumber masih menunggu izin aset. [PR #35](https://github.com/akidwush/Lunar-tools/pull/35)
 
 PR #36 masuk ke `main` di `3895b18` dengan 26 ID. Manifest lanjutan memuat 28 ID, termasuk 25 pemetaan Asu dan tiga tool khusus Lunar. [PR #31](https://github.com/akidwush/Lunar-tools/pull/31) menambah ekspor PSD 16-bit dan [PR #33](https://github.com/akidwush/Lunar-tools/pull/33) menambah pencarian layer pada tool yang sudah tersedia.

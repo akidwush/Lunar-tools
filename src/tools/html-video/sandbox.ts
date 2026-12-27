@@ -1,7 +1,10 @@
-// Native canvas subset of the Asu HTML Motion Lab. The bootstrap must be
+import { installDomCapture } from './dom-capture';
+
+// The Asu HTML Motion Lab bootstrap must be
 // self-contained because its source runs inside the opaque preview frame.
 export const MAX_HTML_BYTES = 200_000;
 export const HTML_VIDEO_FPS = [12, 24, 30, 60] as const;
+export type CaptureMode = 'canvas' | 'document';
 const MAX_SOURCE_PIXELS = 1280 * 720;
 const CHANNEL = 'lunar-canvas-preview';
 const CSP = [
@@ -11,7 +14,10 @@ const CSP = [
   "frame-src 'none'", "worker-src 'none'", "object-src 'none'",
 ].join('; ');
 
-function installCanvasClock(channel: string, fps: number, count: number, maxPixels: number) {
+function installCanvasClock(
+  channel: string, fps: number, count: number, maxPixels: number,
+  captureDocument?: (width: number, height: number, canvas2d: WeakSet<HTMLCanvasElement>) => Promise<ImageBitmap>,
+) {
   const callbacks = new Map<number, FrameRequestCallback>();
   const timers = new Map<number, { invoke: () => void; at: number; interval: number }>();
   const epoch = 1577836800000;
@@ -28,6 +34,34 @@ function installCanvasClock(channel: string, fps: number, count: number, maxPixe
     return id;
   };
   window.cancelAnimationFrame = (id) => { callbacks.delete(id); };
+  const animationBirth = new WeakMap<Animation, number>();
+  if (captureDocument) {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, keyframes, options) {
+      const animation = animate.call(this, keyframes, options);
+      animationBirth.set(animation, time);
+      animation.pause();
+      animation.currentTime = 0;
+      return animation;
+    };
+  }
+  function freezeAnimations() {
+    if (!captureDocument) return;
+    // Flush computed styles so CSS transitions created by script are discovered now.
+    void document.documentElement.offsetWidth;
+    for (const animation of document.getAnimations()) {
+      const birth = animationBirth.get(animation) ?? time;
+      animationBirth.set(animation, birth);
+      animation.pause();
+      animation.currentTime = time - birth;
+    }
+    for (const svg of document.querySelectorAll('svg')) {
+      if (svg instanceof SVGSVGElement) {
+        svg.pauseAnimations();
+        svg.setCurrentTime(time / 1000);
+      }
+    }
+  }
   const nativeDate = Date;
   const date = new Proxy(nativeDate, {
     apply: () => new nativeDate(epoch + time).toString(),
@@ -61,8 +95,10 @@ function installCanvasClock(channel: string, fps: number, count: number, maxPixe
       time = due.timer.at;
       if (due.timer.interval) due.timer.at += due.timer.interval;
       else timers.delete(due.id);
+      freezeAnimations();
       due.timer.invoke();
       await Promise.resolve();
+      freezeAnimations();
     }
   }
   Object.defineProperty(performance, 'now', { value: () => time });
@@ -73,17 +109,30 @@ function installCanvasClock(channel: string, fps: number, count: number, maxPixe
     return (seed >>> 0) / 4294967296;
   };
 
+  const canvas2d = new WeakSet<HTMLCanvasElement>();
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, attributes?: object) {
     const options = ['webgl', 'webgl2', 'experimental-webgl'].includes(kind)
       ? { ...attributes, preserveDrawingBuffer: true }
       : attributes;
-    return Reflect.apply(getContext, this, [kind, options]);
+    const context = Reflect.apply(getContext, this, [kind, options]);
+    if (kind === '2d' && context) canvas2d.add(this);
+    return context;
   } as typeof getContext;
   Object.defineProperty(window, 'devicePixelRatio', { value: 1 });
   window.addEventListener('error', (event) => { error = event.message || 'Skrip HTML gagal.'; });
   window.addEventListener('webglcontextlost', () => { error = 'Konteks WebGL terputus.'; }, true);
   window.addEventListener('unhandledrejection', () => { error = 'Skrip HTML gagal menjalankan tugas asinkron.'; });
+
+  function captureCanvas() {
+    const canvases = document.querySelectorAll('canvas');
+    const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-export]') ??
+      (canvases.length === 1 ? canvases[0] : null);
+    if (!canvas) throw Error('Gunakan satu canvas, tandai data-export, atau pilih Dokumen HTML.');
+    if (!canvas.width || !canvas.height || canvas.width * canvas.height > maxPixels)
+      throw Error('Ukuran canvas sumber melebihi 921.600 piksel.');
+    return createImageBitmap(canvas);
+  }
 
   window.addEventListener('message', (event) => {
     if (connected || event.source !== parent || event.data !== channel || event.ports.length !== 1) return;
@@ -94,6 +143,7 @@ function installCanvasClock(channel: string, fps: number, count: number, maxPixe
       capturing = true;
       try {
         if (error) throw Error(error);
+        if (data === 0) freezeAnimations();
         const target = data * 1000 / fps;
         await flushTimers(target);
         time = target;
@@ -101,13 +151,9 @@ function installCanvasClock(channel: string, fps: number, count: number, maxPixe
         callbacks.clear();
         for (const draw of batch) draw(time);
         await Promise.resolve();
-        const canvases = document.querySelectorAll('canvas');
-        const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-export]') ??
-          (canvases.length === 1 ? canvases[0] : null);
-        if (!canvas) throw Error('Gunakan satu canvas atau tandai canvas utama dengan data-export.');
-        if (!canvas.width || !canvas.height || canvas.width * canvas.height > maxPixels)
-          throw Error('Ukuran canvas sumber melebihi 921.600 piksel.');
-        const bitmap = await createImageBitmap(canvas);
+        if (error) throw Error(error);
+        freezeAnimations();
+        const bitmap = await (captureDocument ? captureDocument(innerWidth, innerHeight, canvas2d) : captureCanvas());
         last = data;
         port.postMessage({ index: data, bitmap }, [bitmap]);
       } catch (failure) {
@@ -119,7 +165,7 @@ function installCanvasClock(channel: string, fps: number, count: number, maxPixe
   });
 }
 
-function sandboxDocument(source: string, fps: number, count: number) {
+function sandboxDocument(source: string, fps: number, count: number, mode: CaptureMode) {
   if (!/^\s*(?:<!doctype\s+html\s*>\s*)?<html(?:\s|>)/i.test(source) ||
       new TextEncoder().encode(source).length > MAX_HTML_BYTES)
     throw Error('Gunakan dokumen HTML lengkap dengan ukuran maksimal 200 KB.');
@@ -129,10 +175,14 @@ function sandboxDocument(source: string, fps: number, count: number) {
   template.innerHTML = source;
   if (template.content.querySelector('base, meta[http-equiv], iframe, frame, frameset, object, embed, audio, video, link, script[src], script[type=module], script[type=importmap]'))
     throw Error('Gunakan HTML mandiri dengan skrip inline. Modul eksternal, iframe, dan media tidak didukung.');
-  const bootstrap = `(${installCanvasClock.toString()})(${JSON.stringify(CHANNEL)},${fps},${count},${MAX_SOURCE_PIXELS});`;
+  const capture = mode === 'document' ? `(${installDomCapture.toString()})(${MAX_SOURCE_PIXELS})` : 'undefined';
+  const bootstrap = `(${installCanvasClock.toString()})(${JSON.stringify(CHANNEL)},${fps},${count},${MAX_SOURCE_PIXELS},${capture});`;
+  // Keep html/body attributes and head styles by passing the original document
+  // to the frame parser after the app's CSP and clock have been installed.
+  const html = source.replace(/^\s*(?:<!doctype\s+html\s*>\s*)?/i, '');
   return `<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="${CSP}">
-<script>${bootstrap}</script>${template.innerHTML}`;
+<script>${bootstrap}</script>${html}`;
 }
 
 export async function withCanvasScene<T>(
@@ -141,12 +191,13 @@ export async function withCanvasScene<T>(
   signal: AbortSignal,
   fps: (typeof HTML_VIDEO_FPS)[number],
   count: number,
+  mode: CaptureMode,
   use: (capture: (index: number) => Promise<void>) => Promise<T>,
 ): Promise<T> {
   signal.throwIfAborted();
   if (!HTML_VIDEO_FPS.includes(fps) || !Number.isInteger(count) || count < 1 || count > 720)
     throw Error('Jumlah frame atau FPS HTML tidak valid.');
-  const scene = sandboxDocument(source, fps, count);
+  const scene = sandboxDocument(source, fps, count, mode);
   const context = view.getContext('2d', { alpha: false });
   if (!context) throw Error('Kanvas pratinjau tidak tersedia.');
   const frame = document.createElement('iframe');
