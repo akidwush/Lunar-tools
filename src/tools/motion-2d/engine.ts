@@ -351,6 +351,19 @@ export class MotionRenderer {
     this.textures = [];
 
   }
+  diagnostics() {
+    return {
+      visible: this.rig?.layers.filter(({ visible }) => visible).length ?? 0,
+      vertices: this.items.reduce((sum, { mesh }) => sum + mesh.rest.length / 2, 0),
+      estimatedTextureBytes: this.project?.layers.reduce((sum, { box }) => sum + box.w * box.h * 4, 0) ?? 0,
+      meshBytes: this.items.reduce((sum, { mesh }) => sum + Object.values(mesh).reduce(
+        (bytes, item) => bytes + (ArrayBuffer.isView(item) ? item.byteLength : 0), 0), 0),
+      hairBytes: this.items.reduce((sum, { caches }) => sum + caches.reduce(
+        (bytes, { data, sample }) => bytes + data.byteLength + sample.byteLength, 0), 0),
+      moves: this.moves,
+    };
+  }
+
   setProject(project: Project, rig = autoRig(project)) {
     const g = this.g;
     // Chain results depend on the rest skeleton, face and strand geometry.

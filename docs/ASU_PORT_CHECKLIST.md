@@ -4,7 +4,7 @@ Katalog Asu `d7ebeeed21e9c205fb3105ed5adc3af15cd0ee6f` memuat **53 ID** di `asse
 
 ## Sudah tersedia di baseline
 
-- [x] `motion2d` → Motion 2D. Anggaran framebuffer adaptif Asu untuk pratinjau di ponsel dan kanvas besar.
+- [x] `motion2d` → Motion 2D. Anggaran framebuffer adaptif Asu untuk pratinjau di ponsel dan kanvas besar, batas render 60 FPS, dan laporan benchmark pratinjau 10 detik.
 - [x] `avatarstudio` → Avatar Studio
 - [x] `virusscan` → Virus Scan
 - [x] `bmkg` → BMKG Indonesia

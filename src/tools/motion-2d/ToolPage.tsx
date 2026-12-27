@@ -11,7 +11,7 @@ import type { Binding, Moves, Point, Project, Rig, Role } from './types.ts';
 import { MAX_RIG_BYTES, readRig } from './rig-file.ts';
 import { emptyHistory, rigHistory } from './rig-history.ts';
 import { matchesAdvice, recommend } from './assistant.ts';
-import { PreviewBudget, previewScale } from './preview-budget';
+import { PreviewBudget, PreviewRun, previewScale } from './preview-budget';
 import MotionStage, { fittedView, focusView, zoomView } from './MotionStage';
 import LayerPicker from './LayerPicker';
 import { recordCompatible } from './record-compatible.ts';
@@ -76,6 +76,15 @@ function moveRigPoint(rig: Rig, track: Track, layerId: number, boneId: number, e
   }) };
 }
 
+type PreviewReport = NonNullable<ReturnType<PreviewRun['record']>> & ReturnType<MotionRenderer['diagnostics']> & {
+  viewport: [number, number];
+  dpr: number;
+  source: [number, number];
+  layers: number;
+  settings: Partial<Options>;
+};
+type Measurement = { status: 'idle' | 'running' | 'cancelled' } | { status: 'complete'; report: PreviewReport };
+
 export default function Motion2D() {
   const [project, setProject] = useState<Project>();
   const [history, dispatch] = useReducer(rigHistory, emptyHistory);
@@ -86,6 +95,7 @@ export default function Motion2D() {
   const [progress, setProgress] = useState<number>();
   const [error, setError] = useState('');
   const [result, setResult] = useState<{ blob: Blob; name: string }>();
+  const [measurement, setMeasurement] = useState<Measurement>({ status: 'idle' });
   const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [phase, setPhase] = useState(0);
   const [preset, setPreset] = useState('idle');
@@ -108,6 +118,7 @@ export default function Motion2D() {
   const job = useRef<AbortController>(null);
   const rangeGesture = useRef<string>(undefined);
   const nowPhase = useRef(0);
+  const running = useRef<{ run: PreviewRun; rig: Rig; options: Partial<Options> }>(null);
   const [draftPoint, setDraftPoint] = useState<Point>();
   const [placement, setPlacement] = useState<{ id: number; chain: number; points: Point[] }>();
   const boneIndex = Math.min(boneId, (rig?.bones.length ?? 1) - 1);
@@ -131,6 +142,26 @@ export default function Motion2D() {
   useLayoutEffect(() => {
     playback.current = { options, playing, rig: liveRig, editing: manual };
   }, [options, playing, liveRig, manual]);
+  function stopMeasurement() {
+    if (!running.current) return;
+    running.current = null;
+    setMeasurement({ status: 'cancelled' });
+  }
+
+  function measurePreview() {
+    if (running.current) {
+      stopMeasurement();
+      return;
+    }
+    if (!rig || !renderer.current || job.current || document.hidden) return;
+    setManual(false);
+    setDraftPoint(undefined);
+    setPlacement(undefined);
+    setPlaying(true);
+    running.current = { run: new PreviewRun(), rig, options };
+    setMeasurement({ status: 'running' });
+  }
+
   useEffect(() => () => job.current?.abort(), []);
   useEffect(() => {
     if (!project || !canvas.current || !stage.current) return;
@@ -144,10 +175,11 @@ export default function Motion2D() {
       let lastOptions: Partial<Options> | undefined;
       let lastRig: Rig | undefined;
       let lastPhase = -1;
+      let nextFrame = 0;
       let resizePending = true;
       let ready = false;
       const budget = new PreviewBudget();
-      const mobile = matchMedia('(max-width: 768px)');
+      const mobile = matchMedia('(max-width: 768px), (pointer: coarse)');
       let wrapperWidth = wrapper.clientWidth;
       const resize = () => {
         const { playing, editing } = playback.current;
@@ -166,15 +198,22 @@ export default function Motion2D() {
       const observer = new ResizeObserver(() => { wrapperWidth = wrapper.clientWidth; resize(); });
       resize();
       observer.observe(wrapper);
-      const resetBudget = () => budget.reset();
+      const resetBudget = () => {
+        budget.reset();
+        nextFrame = 0;
+        if (document.hidden) stopMeasurement();
+      };
       document.addEventListener('visibilitychange', resetBudget);
       function render(time: number) {
         const { playing: moving, options: values, rig: activeRig, editing } = playback.current;
-        if (moving && !editing && !document.hidden && (mobile.matches || Math.max(source.w, source.h) > 2048)) {
-          budget.sample(time);
-        } else {
-          budget.reset();
-        }
+        const measurement = running.current;
+        const hidden = document.hidden;
+        if (measurement && (!moving || editing || job.current || hidden ||
+            measurement.options !== values || measurement.rig !== activeRig)) stopMeasurement();
+        const sample = running.current;
+        const start = sample ? performance.now() : 0;
+        const useBudget = moving && !editing && !hidden && (mobile.matches || Math.max(source.w, source.h) > 2048);
+        if (!useBudget) budget.reset();
         resize();
         if (moving) nowPhase.current = (nowPhase.current + Math.min(100, time - prev) / ((values.duration ?? 5) * 1000)) % 1;
         prev = time;
@@ -190,8 +229,22 @@ export default function Motion2D() {
             setError(failure instanceof Error ? failure.message : 'Rig tidak dapat ditampilkan.');
           }
         }
-        if (ready && (resizePending || lastOptions !== values || rigChanged || lastPhase !== nowPhase.current)) {
+        const dirty = resizePending || lastOptions !== values || rigChanged;
+        if (ready && (dirty || (lastPhase !== nowPhase.current && (!moving || time >= nextFrame - 1)))) {
+          const step = 1000 / 60;
+          nextFrame = dirty || time - nextFrame >= step ? time + step : nextFrame + step;
           instance.render(nowPhase.current, { ...values, transparent: true });
+          if (useBudget) budget.sample(time);
+          if (sample) {
+            const result = sample.run.record(start, performance.now() - start, element);
+            if (result) {
+              running.current = null;
+              setMeasurement({ status: 'complete', report: {
+                ...result, ...instance.diagnostics(), viewport: [innerWidth, innerHeight], dpr: devicePixelRatio,
+                source: [source.w, source.h], layers: source.layers.length, settings: { ...values },
+              } });
+            }
+          }
           resizePending = false;
           lastOptions = values;
           lastPhase = nowPhase.current;
@@ -203,6 +256,7 @@ export default function Motion2D() {
         observer.disconnect();
         document.removeEventListener('visibilitychange', resetBudget);
         cancelAnimationFrame(frame);
+        running.current = null;
         instance.dispose();
         renderer.current = null;
       };
@@ -212,6 +266,8 @@ export default function Motion2D() {
   }, [project]);
   async function importFiles(files: File[]) {
     if (!files.length || busy || job.current) return;
+    stopMeasurement();
+    setMeasurement({ status: 'idle' });
     const controller = new AbortController();
     job.current = controller;
     setBusy(true);
@@ -496,6 +552,25 @@ export default function Motion2D() {
               }}>{playing ? 'Jeda' : 'Putar'}</button>
               <button type="button" aria-pressed={manual} onClick={() => { setPlacement(undefined); setManual(!manual); }}>Rig manual</button>
             </div>
+            <details>
+              <summary>Kinerja pratinjau</summary>
+              <div className="motion-rig-file">
+                <button type="button" onClick={measurePreview}>
+                  {measurement.status === 'running' ? 'Batalkan uji' : 'Uji 10 detik'}
+                </button>
+                {measurement.status === 'running' && <p role="status">Mengukur pratinjau…</p>}
+                {measurement.status === 'cancelled' && <p role="status">Pengukuran dihentikan.</p>}
+                {measurement.status === 'complete' && <>
+                  <p role="status">
+                    {measurement.report.fps.toFixed(1)} FPS · interval P95 {measurement.report.interval.p95Ms.toFixed(1)} ms
+                  </p>
+                  <button type="button" onClick={() => {
+                    save(new Blob([JSON.stringify(measurement.report, null, 2)], { type: 'application/json' }),
+                      'motion-2d-benchmark.json');
+                  }}>Unduh laporan pratinjau</button>
+                </>}
+              </div>
+            </details>
             <label>Posisi putar
               <input type="range" min="0" max="1" step="0.01" value={phase} onChange={(event) => {
                 const value = Number(event.target.value);

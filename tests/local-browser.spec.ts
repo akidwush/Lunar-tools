@@ -1237,6 +1237,38 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   await page.screenshot({ path: 'artifacts/local/motion-2d-editor-1440.png', fullPage: true });
 });
 
+test('Motion 2D measures actual preview frames and downloads the Asu benchmark', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { motionFixture } = await import('./motion-2d-fixture');
+  await open(page, 'motion-2d');
+  await page.locator('input[name=assets]').setInputFiles({
+    name: 'character.zip', mimeType: 'application/zip', buffer: await motionFixture(),
+  });
+  await expect(page.getByText('160 × 180 px · 7 layer')).toBeVisible();
+  await page.getByText('Kinerja pratinjau', { exact: true }).click();
+  const start = page.getByRole('button', { name: 'Uji 10 detik' });
+  await start.click();
+  await expect(page.getByText('Mengukur pratinjau…')).toBeVisible();
+  await page.getByRole('button', { name: 'Batalkan uji' }).click();
+  await expect(page.getByText('Pengukuran dihentikan.')).toBeVisible();
+  await start.click();
+  const download = page.getByRole('button', { name: 'Unduh laporan pratinjau' });
+  await expect(download).toBeEnabled({ timeout: 17_000 });
+  const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
+  expect(file.suggestedFilename()).toBe('motion-2d-benchmark.json');
+  const { readFile } = await import('node:fs/promises');
+  const result = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(result).toMatchObject({ source: [160, 180], viewport: [390, 844], layers: 7 });
+  expect(result.elapsedMs).toBeGreaterThanOrEqual(10000);
+  expect(result.fps).toBeGreaterThan(0);
+  expect(result.interval.p95Ms).toBeGreaterThan(0);
+  expect(result.estimatedTextureBytes).toBeGreaterThan(0);
+  expect(result.sizes[0]).toMatchObject({ frame: 0, width: 160, height: 180 });
+  await page.screenshot({ path: 'artifacts/local/motion-2d-benchmark-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/motion-2d-benchmark-1440.png', fullPage: true });
+});
+
 test('Motion 2D searches imported layers by name and part and uses the selection in the saved rig', async ({ page }) => {
   const { motionFixture } = await import('./motion-2d-fixture');
   const { readFile } = await import('node:fs/promises');

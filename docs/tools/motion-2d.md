@@ -41,7 +41,13 @@ ulang akses dengan GET same-origin sebelum memproses file.
 Batas ZIP 257 MiB, data hasil ekstraksi 256 MiB, tiap PNG 72 MiB, maksimal
 96 layer dan 4096 px per sisi. Anggaran sebelum crop 256 juta piksel dan
 tekstur maksimal 48 juta piksel setelah crop. WebGL diperlukan untuk preview
-dan ekspor. Buffer preview mengikuti viewport dan dibatasi 2048 px. Pada layar kecil dan dokumen besar, anggaran Asu mengurangi densitas buffer saat playback di bawah 29 FPS, lalu memulihkannya setelah lima interval di atas 54 FPS. Pengeditan manual dan ekspor tidak mengikuti anggaran playback.
+dan ekspor. Buffer preview mengikuti viewport dan dibatasi 2048 px. Pada layar kecil dan dokumen besar, anggaran Asu mengurangi densitas buffer saat playback di bawah 29 FPS, lalu memulihkannya setelah lima interval di atas 54 FPS. Pengeditan manual dan ekspor tidak mengikuti anggaran playback. Render
+pratinjau mengikuti batas 60 FPS Asu pada layar dengan refresh rate tinggi.
+Panel **Kinerja pratinjau** mengukur sepuluh detik playback dan mengunduh
+JSON dengan FPS aktual, interval frame, waktu pengiriman render CPU,
+perubahan dimensi buffer, ukuran viewport, dan estimasi tekstur/mesh.
+Pengukuran menggunakan renderer normal tanpa sinkronisasi GPU paksa.
+Jeda, pengeditan, pergantian halaman, dan ekspor menghentikan pengukuran.
 Pemindaian memakai strip alfa dan satu bitmap per iterasi; ekspor memakai
 kanvas terpisah dengan resolusi dokumen atau batas 2048/1080 px. Semua gambar
 dan file jadi tetap di browser. Untuk ZIP manifest, entri PNG diperiksa CRC
