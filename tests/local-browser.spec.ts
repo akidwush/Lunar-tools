@@ -493,6 +493,60 @@ test('Quote Generator highlights selected text and exports the visible quote as 
   await expect(page.getByRole('button', { name: 'Unduh JPG' })).toHaveCount(0);
 });
 
+test('Animasi Teks 2D exports native timed Alight layers with the bundled font', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'text-2d');
+  await expect(page.getByRole('button', { name: 'Unduh XML' })).toBeDisabled();
+  await page.getByRole('textbox', { name: 'Teks', exact: true }).fill('Lunar & Bulan\nOrbit');
+  await page.getByLabel('Unit animasi').selectOption('word');
+  await page.getByLabel('Preset').selectOption('blur');
+  await page.getByLabel('Tahan layer sampai akhir').uncheck();
+  const preview = page.getByRole('img', { name: 'Pratinjau tata letak teks' });
+  await expect(preview.locator('text')).toHaveText(['Lunar', '&', 'Bulan', 'Orbit']);
+  await expect(page.getByText('4 layer · 2,24 detik · 60 FPS')).toBeVisible();
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Unduh XML' }).click(),
+  ]);
+  expect(file.suggestedFilename()).toBe('lunar-teks-2d.xml');
+  expect(await file.failure()).toBeNull();
+  const { readFile } = await import('node:fs/promises');
+  const xml = await readFile((await file.path())!, 'utf8');
+  expect(xml).toContain('&amp;');
+  expect(await page.evaluate((value) => {
+    const doc = new DOMParser().parseFromString(value, 'application/xml');
+    const scene = doc.documentElement;
+    return {
+      tag: scene.tagName,
+      fps: scene.getAttribute('fps'),
+      duration: scene.getAttribute('totalTime'),
+      layers: Array.from(doc.querySelectorAll('text'), (layer) => [
+        layer.querySelector('content')?.textContent, layer.getAttribute('startTime'),
+        layer.getAttribute('endTime'), layer.getAttribute('font'), layer.getAttribute('parent'),
+        layer.querySelector('location kf')?.getAttribute('v'),
+        layer.querySelector('effect property kf')?.getAttribute('v'),
+      ]),
+    };
+  }, xml)).toEqual({
+    tag: 'scene', fps: '60', duration: '2240',
+    layers: [
+      ['Lunar', '0', '2000', 'imported?name=NotoSans-Regular.ttf', '8', '192.000000,-40.000000,0.000000', '0.150000'],
+      ['&', '80', '2080', 'imported?name=NotoSans-Regular.ttf', '8', '396.000000,-40.000000,0.000000', '0.150000'],
+      ['Bulan', '160', '2160', 'imported?name=NotoSans-Regular.ttf', '8', '600.000000,-40.000000,0.000000', '0.150000'],
+      ['Orbit', '240', '2240', 'imported?name=NotoSans-Regular.ttf', '8', '396.000000,40.000000,0.000000', '0.150000'],
+    ],
+  });
+  const [font] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Unduh font Noto Sans' }).click(),
+  ]);
+  expect(font.suggestedFilename()).toBe('NotoSans-Regular.ttf');
+  expect((await readFile((await font.path())!)).readUInt32BE(0)).toBe(0x00010000);
+  await page.screenshot({ path: 'artifacts/local/text-2d-export-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/text-2d-export-1440.png', fullPage: true });
+});
+
 test('Text to Vector loads a real font and exports editable SVG and Alight XML paths', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await open(page, 'text-to-vector');
