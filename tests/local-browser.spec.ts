@@ -1156,7 +1156,7 @@ test('Prompt Studio compiles native image and motion blueprints and downloads re
   await page.getByLabel('Rasio aspek').selectOption('4:5');
   await page.getByLabel('Teks persis').fill('PASAR  BUNGA');
   await page.getByRole('button', { name: 'Susun prompt' }).click();
-  await expect(page.getByLabel('Prompt', { exact: true })).toHaveValue(/the exact text "PASAR  BUNGA" verbatim/);
+  await expect(page.getByRole('textbox', { name: 'Prompt', exact: true })).toHaveValue(/the exact text "PASAR  BUNGA" verbatim/);
   await expect(page.getByText('--ar 4 5')).toBeVisible();
 
   await page.getByLabel('Profil').selectOption('universal-video');
@@ -1164,7 +1164,7 @@ test('Prompt Studio compiles native image and motion blueprints and downloads re
   await page.getByLabel('Gerak kamera').fill('slow dolly in');
   await page.getByLabel('Timeline (maksimal empat baris)').fill('0–2s: Arrange flowers\n2–5s: Look up');
   await page.getByRole('button', { name: 'Susun prompt' }).click();
-  await expect(page.getByLabel('Prompt', { exact: true })).toHaveValue(/Camera motion: slow dolly in/);
+  await expect(page.getByRole('textbox', { name: 'Prompt', exact: true })).toHaveValue(/Camera motion: slow dolly in/);
   const [file] = await Promise.all([
     page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh JSON' }).click(),
   ]);

@@ -24,7 +24,8 @@ export default function PromptStudio() {
     const config = {
       value: blueprint[key] ?? '', maxLength,
       onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-        setBlueprint({ ...blueprint, [key]: event.target.value });
+        const value = event.target.value;
+        setBlueprint((previous) => ({ ...previous, [key]: value }));
         clearResult();
       },
     };
@@ -82,8 +83,12 @@ export default function PromptStudio() {
     </form>
     {error && <p role="alert">{error}</p>}
     {result && <>
-      <label>Prompt<textarea rows={5} readOnly value={result.prompt} /></label>
-      {result.negativePrompt && <label>Hasil prompt negatif<textarea rows={2} readOnly value={result.negativePrompt} /></label>}
+      <label htmlFor="prompt-studio-result">Prompt</label>
+      <textarea id="prompt-studio-result" rows={5} readOnly value={result.prompt} />
+      {result.negativePrompt && <>
+        <label htmlFor="prompt-studio-negative">Hasil prompt negatif</label>
+        <textarea id="prompt-studio-negative" rows={2} readOnly value={result.negativePrompt} />
+      </>}
       {'syntax' in result.parameters && result.parameters.syntax && <p>{result.parameters.syntax}</p>}
       <div className="pair">
         <Copy value={result.prompt} />
