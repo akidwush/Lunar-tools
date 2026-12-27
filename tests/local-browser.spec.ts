@@ -692,6 +692,16 @@ test('Animasi Teks 2D exports native timed Alight layers with the bundled font',
   const timedXml = await readFile(await timedFile.path(), 'utf8');
   expect([...timedXml.matchAll(/<text [^>]+startTime="(\d+)"/g)].map(([, value]) => Number(value)))
     .toEqual([0, 62, 178, 240]);
+  await page.getByText('Warna layer', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Pola warna' }).selectOption('mirror');
+  expect(await preview.locator('text').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('fill'))))
+    .toEqual(['#FFFFFF', '#FF8E00', '#FF8E00', '#FFFFFF']);
+  const [paletteFile] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh XML' }).click(),
+  ]);
+  const paletteXml = await readFile(await paletteFile.path(), 'utf8');
+  expect([...paletteXml.matchAll(/<fillColor value="([^"]+)"/g)].map(([, value]) => value))
+    .toEqual(['#FFFFFFFF', '#FFFF8E00', '#FFFF8E00', '#FFFFFFFF']);
   await page.screenshot({ path: 'artifacts/local/text-2d-export-390.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'artifacts/local/text-2d-export-1440.png', fullPage: true });
@@ -957,6 +967,31 @@ test('Anime Layer Splitter recovers an intact PNG from a damaged PSD and Motion 
   await page.locator('input[type=file]').setInputFiles({ name: 'recovered.zip', mimeType: 'application/zip', buffer });
   await expect(page.getByText('4 × 4 px · 1 layer')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('Anime Layer Splitter falls back to the bounded Asu engine without a Worker', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: undefined });
+    Object.defineProperty(globalThis, 'OffscreenCanvas', { configurable: true, value: undefined });
+  });
+  await open(page, 'anime-layer-splitter');
+  const input = page.locator('input[type=file]');
+  await input.setInputFiles({ name: 'oversize.psd', mimeType: 'image/vnd.adobe.photoshop',
+    buffer: Buffer.alloc(8 * 1024 ** 2 + 1) });
+  await expect(page.getByRole('alert')).toContainText('PSD hingga 8 MiB');
+  await input.setInputFiles({ name: 'damaged.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: psdFixture('codec') });
+  await expect(page.getByText('1 / 1 layer')).toBeVisible();
+  await expect(page.locator('.local-tool img')).toBeVisible();
+  await page.getByRole('button', { name: 'Ekspor layer' }).click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Unduh ZIP' }).click()]);
+  const { readFile } = await import('node:fs/promises');
+  const { unzip } = await import('../src/tools/motion-2d/core');
+  const entries = await unzip(new Blob([new Uint8Array(await readFile(await file.path()))]));
+  const manifest = JSON.parse(new TextDecoder().decode(entries.get('manifest.json')));
+  expect(manifest).toMatchObject({ status: 'PARTIAL_SUCCESS', depth: 8 });
+  expect(entries.has(manifest.layers[0].file)).toBe(true);
+  await page.screenshot({ path: 'artifacts/local/psd-without-worker-390.png', fullPage: true });
 });
 
 test('Anime Layer Splitter exports 16-bit PNG and hands the ZIP to Motion 2D', async ({ page }) => {

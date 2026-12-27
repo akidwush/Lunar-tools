@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import fontUrl from '../text-to-vector/NotoSans-Regular.ttf?url';
 import { Studio, save } from '../shared/Local';
 import { FONT_NAME, MAX_TEXT, initialSettings, motions, planText, textXml, type Settings } from './engine';
+import { colorModes, palettes } from './colors';
 import { timingModes } from './timing';
 import './styles.css';
 
@@ -30,7 +31,7 @@ export default function Text2d() {
     {plan && plan.units.length > 0 && (
       <svg className="text-2d-preview" viewBox="0 0 1080 1080" role="img" aria-label="Pratinjau tata letak teks">
         {plan.units.map((unit, index) => <text key={index} x={540 + unit.x} y={540 + unit.y}
-          fill={settings.color} fontSize={plan.fontSize} dominantBaseline="central" textAnchor="middle">{unit.value}</text>)}
+          fill={unit.color} fontSize={plan.fontSize} dominantBaseline="central" textAnchor="middle">{unit.value}</text>)}
       </svg>
     )}
     <div className="pair">
@@ -51,10 +52,30 @@ export default function Text2d() {
       <label>Jarak teks ({settings.spacing} px)
         <input type="range" min={32} max={100} value={settings.spacing}
           onChange={(event) => update('spacing', Number(event.target.value))} /></label>
-      <label>Warna teks<input type="color" value={settings.color}
-        onChange={(event) => update('color', event.target.value)} /></label>
     </div>
-    <details className="text-2d-curve">
+    <details className="text-2d-settings">
+      <summary>Warna layer</summary>
+      <div className="pair">
+        <label>Pola warna<select value={settings.colorMode} onChange={(event) => {
+          const mode = (Object.keys(colorModes) as Settings['colorMode'][]).find((key) => key === event.target.value);
+          if (mode) update('colorMode', mode);
+        }}>
+          {Object.entries(colorModes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select></label>
+        {settings.colorMode === 'single' ? (
+          <label>Warna teks<input type="color" value={settings.color}
+            onChange={(event) => update('color', event.target.value)} /></label>
+        ) : (
+          <label>Palet<select value={settings.palette} onChange={(event) => update('palette', Number(event.target.value))}>
+            {palettes.map(({ name }, index) => <option key={name} value={index}>{name}</option>)}
+          </select></label>
+        )}
+        {settings.colorMode === 'repeat' && <label>Layer per warna ({settings.repeatEvery})
+          <input type="range" min={1} max={24} value={settings.repeatEvery}
+            onChange={(event) => update('repeatEvery', Number(event.target.value))} /></label>}
+      </div>
+    </details>
+    <details className="text-2d-settings">
       <summary>Kurva waktu</summary>
       <div className="pair">
         <label>Pola waktu<select value={settings.timing} onChange={(event) => {
@@ -84,6 +105,7 @@ export default function Text2d() {
         {plan.units.slice(0, 24).map((unit, index) => <div className="text-2d-track" key={index}>
           <span title={unit.value}>{unit.value}</span>
           <span aria-label={`${unit.start}–${unit.end} ms`}><i style={{
+            backgroundColor: unit.color,
             marginLeft: `${100 * unit.start / plan.duration}%`, width: `${100 * (unit.end - unit.start) / plan.duration}%`,
           }} /></span>
         </div>)}

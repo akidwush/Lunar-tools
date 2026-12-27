@@ -1,3 +1,4 @@
+import { layerColor, type TextColors } from './colors.ts';
 import { layerStarts, type Timing } from './timing.ts';
 import { motions, randomOffsets, type Key, type Motion } from './presets.ts';
 
@@ -10,20 +11,20 @@ const fixed = (number: number) => number.toFixed(6);
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
 })[char]!);
-export type Settings = Timing & {
+export type Settings = Timing & TextColors & {
   motion: keyof typeof motions;
   unit: 'character' | 'word';
   duration: number;
   spacing: number;
   extend: boolean;
-  color: string;
 };
 export const initialSettings: Settings = {
   motion: 'blurUp', unit: 'character', duration: 2000, stagger: 80, spacing: 60, extend: true, color: '#faf7ff',
   timing: 'fixed', spread: 0, randomness: 0, seed: 1,
+  colorMode: 'single', palette: 0, repeatEvery: 2,
 };
 
-type Unit = { word: string; value: string; x: number; y: number; start: number; end: number };
+type Unit = { word: string; value: string; color: string; x: number; y: number; start: number; end: number };
 type Plan = { units: Unit[]; duration: number; fontSize: number };
 export function planText(text: string, settings: Settings): Plan {
   const input = text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').trim();
@@ -61,7 +62,7 @@ export function planText(text: string, settings: Settings): Plan {
     duration, fontSize,
     units: units.map(({ word, value, x, y }, index) => {
       const start = starts[index];
-      return { word, value, x, y, start, end: settings.extend ? duration : start + settings.duration };
+      return { word, value, color: layerColor(settings, index, units.length), x, y, start, end: settings.extend ? duration : start + settings.duration };
     }),
   };
 }
@@ -108,7 +109,7 @@ function textLayer(unit: Unit, id: number, parent: number, fontSize: number, set
   const last = Math.max(...[location, opacity, motion.scale, motion.rotation, motion.blur]
     .map((track) => track?.at(-1)?.at ?? 0));
   const timeScale = motion.referenceMs / Math.max(duration, last * motion.referenceMs);
-  const fill = '#FF' + settings.color.slice(1).toUpperCase();
+  const fill = '#FF' + unit.color.slice(1).toUpperCase();
   const scale = fixed(motion.scaleValue ?? 1);
   const property = <T>(name: string, track: readonly Key<T>[] | undefined, format: (value: T) => string) =>
     track ? `<${name}>${keys(track, timeScale, format)}</${name}>` : '';
@@ -159,7 +160,7 @@ function exportLayers(plan: Plan, settings: Settings) {
 
 export function textXml(plan: Plan, settings: Settings) {
   if (!plan.units.length) throw Error('Masukkan teks untuk diekspor.');
-  if (!/^#[0-9a-f]{6}$/i.test(settings.color)) throw Error('Warna teks tidak valid.');
+  if (plan.units.some(({ color }) => !/^#[0-9a-f]{6}$/i.test(color))) throw Error('Warna teks tidak valid.');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <scene title="Animasi Teks 2D" width="1080" height="1080" exportWidth="1920" exportHeight="1080" bgcolor="#FF000000" totalTime="${plan.duration}" fps="60" modifiedTime="${Date.now()}" amver="859" ffver="107" am="com.alightcreative.motion/6.2.53" amplatform="ios" precompose="dynamicResolution" retime="freeze">
   <bookmark t="0"/>

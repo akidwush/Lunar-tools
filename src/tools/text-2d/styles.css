@@ -40,7 +40,7 @@
   background: var(--accent);
 }
 
-.text-2d-curve summary {
+.text-2d-settings summary {
   min-height: 44px;
   padding-block: 12px;
   cursor: pointer;
