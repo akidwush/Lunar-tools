@@ -1,5 +1,83 @@
-import {useState,type FormEvent} from 'react';import {api} from '../auth/client';
+import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {api} from '../auth/client';
+
 export type Category={id:string;name:string;active:boolean;sort_order:number;version:number};
-export default function Categories({categories,onSaved}:{categories:Category[];onSaved:()=>Promise<void>}){const [edit,setEdit]=useState<Category|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
-async function save(e:FormEvent){e.preventDefault();if(!edit)return;setBusy(true);setError('');try{await api('admin/categories',edit);setEdit(null);await onSaved()}catch(e){setError(e instanceof Error?e.message:'Gagal')}finally{setBusy(false)}}
-return <section className="vision-glass admin-panel"><h2>Management Kategori</h2>{error&&<p role="alert">{error}</p>}{edit?<form className="admin-editor" onSubmit={save}><label>ID<input required disabled={edit.version>0} value={edit.id} onChange={e=>setEdit({...edit,id:e.target.value})}/></label><label>Nama<input required maxLength={80} value={edit.name} onChange={e=>setEdit({...edit,name:e.target.value})}/></label><label>Urutan<input type="number" value={edit.sort_order} onChange={e=>setEdit({...edit,sort_order:Number(e.target.value)})}/></label><label className="admin-toggle"><input type="checkbox" checked={edit.active} onChange={e=>setEdit({...edit,active:e.target.checked})}/> Aktif</label><div className="admin-form-actions"><button disabled={busy}>Simpan</button><button className="admin-button-secondary" type="button" onClick={()=>setEdit(null)}>Batal</button></div></form>:<><button onClick={()=>setEdit({id:'',name:'',active:true,sort_order:0,version:0})}>Tambah kategori</button>{categories.map(c=><button className="admin-tool" key={c.id} onClick={()=>setEdit(c)}><strong>{c.name}</strong><span>{c.sort_order} · {c.active?'Aktif':'Nonaktif'}</span></button>)}</>}</section>}
+type Props={
+ categories:Category[];
+ toolCounts:ReadonlyMap<string,number>;
+ onSaved:()=>Promise<void>;
+ onViewTools:(id:string)=>void;
+};
+
+export default function Categories({categories,toolCounts,onSaved,onViewTools}:Props){
+ const [edit,setEdit]=useState<Category|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState('');
+ const [notice,setNotice]=useState('');
+ const editorHeading=useRef<HTMLHeadingElement>(null);
+ const selected=edit?.version?edit.id:'';
+ const editing=edit!==null;
+
+ useEffect(()=>{
+  if(editing)editorHeading.current?.focus();
+ },[editing,selected]);
+
+ function open(category:Category){
+  setEdit(category);
+  setError('');
+  setNotice('');
+ }
+
+ async function save(event:FormEvent){
+  event.preventDefault();
+  if(!edit)return;
+  setBusy(true);
+  setError('');
+  try{
+   await api('admin/categories',edit);
+   setEdit(null);
+   try{
+    await onSaved();
+    setNotice(edit.name+' disimpan.');
+   }catch{
+    setNotice('Kategori tersimpan. Muat ulang halaman untuk melihat perubahan.');
+   }
+  }catch{
+   setError('Kategori belum tersimpan. Periksa ID dan nama, lalu coba lagi.');
+  }finally{setBusy(false);}
+ }
+
+ return <section className="vision-glass admin-panel" aria-labelledby="admin-categories-title">
+  <h2 id="admin-categories-title">Management Kategori</h2>
+  {error&&<p className="admin-error" role="alert">{error}</p>}
+  {notice&&<p className="admin-tool-notice" role="status">{notice}</p>}
+  {edit?<form className="admin-editor" onSubmit={save} aria-labelledby="admin-category-editor">
+   <h3 ref={editorHeading} id="admin-category-editor" tabIndex={-1}>{edit.version?'Edit kategori':'Tambah kategori'}</h3>
+   <label>ID<input required disabled={busy||edit.version>0} value={edit.id} onChange={event=>setEdit({...edit,id:event.target.value})}/></label>
+   <label>Nama<input required maxLength={80} disabled={busy} value={edit.name} onChange={event=>setEdit({...edit,name:event.target.value})}/></label>
+   <label>Urutan<input type="number" disabled={busy} value={edit.sort_order} onChange={event=>setEdit({...edit,sort_order:Number(event.target.value)})}/></label>
+   <label className="admin-toggle"><input type="checkbox" disabled={busy} checked={edit.active} onChange={event=>setEdit({...edit,active:event.target.checked})}/>Aktif</label>
+   <div className="admin-form-actions">
+    <button disabled={busy}>{busy?'Menyimpan…':'Simpan'}</button>
+    <button className="admin-button-secondary" type="button" disabled={busy} onClick={()=>{setEdit(null);setError('');}}>Batal</button>
+   </div>
+  </form>:<>
+   <button type="button" onClick={()=>open({id:'',name:'',active:true,sort_order:0,version:0})}>Tambah kategori</button>
+   <div className="admin-category-list">
+    {categories.map(category=><div className="admin-category-row" key={category.id}>
+     <div className="admin-person">
+      <strong>{category.name}</strong>
+      <span className="admin-person-id">{category.id} · Urutan {category.sort_order}</span>
+      <span className={'admin-status'+(category.active?'':' admin-status-warning')}>{category.active?'Aktif':'Nonaktif'}</span>
+     </div>
+     <div className="admin-category-actions">
+      <button type="button" className="admin-button-secondary" aria-label={'Lihat '+(toolCounts.get(category.id)??0)+' tool di '+category.name} onClick={()=>onViewTools(category.id)}>
+       {toolCounts.get(category.id)??0} tool
+      </button>
+      <button type="button" className="admin-button-secondary" aria-label={'Edit kategori '+category.name} onClick={()=>open(category)}>Edit</button>
+     </div>
+    </div>)}
+   </div>
+  </>}
+ </section>;
+}

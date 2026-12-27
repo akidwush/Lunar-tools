@@ -100,3 +100,9 @@
 .admin-tool-notice{margin:0;color:#b6ebce;font-size:14px;overflow-wrap:anywhere}
 .admin-editor h2{scroll-margin-top:100px}
 @media(max-width:600px){.admin-tools-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-tools-toolbar .admin-search{grid-column:1/-1}}
+
+.admin-category-list{display:grid}
+.admin-category-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 0;border-top:1px solid var(--admin-line)}
+.admin-category-row .admin-status{justify-self:start}
+.admin-category-actions{display:flex;flex-wrap:wrap;gap:8px}
+.admin-core :is(#admin-tools-title,#admin-category-editor):focus-visible{outline:2px solid var(--admin-accent);outline-offset:3px}
