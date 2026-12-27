@@ -1,9 +1,10 @@
 import {test,expect,type Page} from '@playwright/test';
 import {implementedTools} from '../server/tools/manifest.ts';
 
+const pendingCount = implementedTools.length - 2;
+
 const owner='11111111-2222-4333-8444-555555555555';
 const member='66666666-7777-4888-8999-000000000000';
-const pendingCount=implementedTools.length-2;
 
 async function mockAdmin(page:Page,{canSync=false}:{canSync?:boolean}={}){
  const users=[
@@ -110,8 +111,8 @@ for(const width of [360,390,412,768,1024,1440]){
   if(width!==390)return;
 
   await open.click();
-  await dialog.getByRole('button',{name:'Daftarkan '+pendingCount+' tool nonaktif'}).click();
-  await expect(dialog.getByRole('status')).toHaveText(pendingCount+' tool terdaftar.');
+  await dialog.getByRole('button',{name:`Daftarkan ${pendingCount} tool nonaktif`}).click();
+  await expect(dialog.getByRole('status')).toHaveText(`${pendingCount} tool terdaftar.`);
   await expect(dialog.getByText('Terdaftar',{exact:true})).toHaveCount(pendingCount);
   await page.screenshot({path:'artifacts/admin/mobile-390-sync-result.png'});
   await dialog.getByRole('button',{name:'Tutup'}).click();

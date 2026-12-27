@@ -217,6 +217,104 @@ test('Auto PDF generates a two-section preview and download', async ({ page }) =
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByText('Unduh PDF').click()]);
   expect(file.suggestedFilename()).toBe('lunar-document.pdf');
 });
+test('HTML to Video previews local Canvas and downloads an animated MP4', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'html-video');
+  const source = `<!doctype html><html><body><canvas></canvas><script>
+    const canvas = document.querySelector('canvas');
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+    const ctx = canvas.getContext('2d');
+    function draw(ms) {
+      ctx.fillStyle = ms < 1000 ? '#ff0000' : '#0000ff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script></body></html>`;
+  await page.getByLabel('File HTML').setInputFiles({
+    name: 'canvas-color.html', mimeType: 'text/html', buffer: Buffer.from(source),
+  });
+  await expect(page.getByLabel('Kode HTML')).toHaveValue(source);
+  await page.getByLabel('Ukuran').selectOption('portrait');
+  await page.getByRole('button', { name: 'Pratinjau', exact: true }).click();
+  const frame = page.locator('iframe[sandbox]');
+  await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
+  await expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer');
+  expect(await frame.evaluate((node: HTMLIFrameElement) => node.contentDocument)).toBeNull();
+  const preview = page.getByLabel('Pratinjau animasi');
+  await expect(preview).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('Pratinjau selesai.', { timeout: 10000 });
+  expect(await preview.evaluate((node: HTMLCanvasElement) =>
+    Array.from(node.getContext('2d')!.getImageData(8, 8, 1, 1).data))).toEqual([0, 0, 255, 255]);
+  await expect(frame).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Ekspor MP4' }).click();
+  await expect(page.getByRole('status')).toHaveText('MP4 siap diunduh.', { timeout: 20000 });
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Unduh MP4' }).click(),
+  ]);
+  expect(await download.failure()).toBeNull();
+  expect(download.suggestedFilename()).toBe('lunar-html.mp4');
+  const path = info.outputPath('canvas-color.mp4');
+  await download.saveAs(path);
+  const { readFile } = await import('node:fs/promises');
+  const mp4 = await readFile(path);
+  expect(mp4.toString('ascii', 4, 8)).toBe('ftyp');
+  expect(mp4.includes(Buffer.from('avc1'))).toBe(true);
+  const video = page.getByLabel('Hasil MP4');
+  await expect(video).toBeVisible();
+  expect(await video.evaluate(async (el: HTMLVideoElement) => {
+    if (!el.videoWidth) await new Promise<void>((resolve) => el.addEventListener('loadedmetadata', () => resolve(), { once: true }));
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d')!;
+    async function sample(time: number) {
+      await new Promise<void>((resolve) => {
+        el.addEventListener('seeked', () => resolve(), { once: true });
+        el.currentTime = time;
+      });
+      context.drawImage(el, 0, 0, 1, 1);
+      const [red, , blue] = context.getImageData(0, 0, 1, 1).data;
+      return red > blue ? 'red' : 'blue';
+    }
+    return [el.videoWidth, el.videoHeight, el.duration, await sample(0.25), await sample(2.5)];
+  })).toEqual([360, 640, 4, 'red', 'blue']);
+  await page.screenshot({ path: 'artifacts/local/html-video-export-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/html-video-export-1440.png', fullPage: true });
+});
+
+test('HTML to Video previews native WebGL, stops and rejects external scripts', async ({ page }) => {
+  await open(page, 'html-video');
+  const source = page.getByLabel('Kode HTML');
+  await source.fill('<!doctype html><html><script src="https://example.org/example.js"></script><canvas></canvas></html>');
+  await page.getByRole('button', { name: 'Pratinjau', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Gunakan HTML mandiri');
+  await expect(page.locator('iframe[sandbox]')).toHaveCount(0);
+  await source.fill(`<!doctype html><html><canvas></canvas><script>
+    const canvas = document.querySelector('canvas');
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+    const gl = canvas.getContext('webgl');
+    function draw() {
+      gl.clearColor(0, 1, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script></html>`);
+  await page.getByRole('button', { name: 'Pratinjau', exact: true }).click();
+  const preview = page.getByLabel('Pratinjau animasi');
+  await expect(preview).toBeVisible();
+  expect(await preview.evaluate((node: HTMLCanvasElement) =>
+    Array.from(node.getContext('2d')!.getImageData(8, 8, 1, 1).data))).toEqual([0, 255, 0, 255]);
+  await page.getByRole('button', { name: 'Hentikan' }).click();
+  await expect(page.getByRole('status')).toHaveText('Proses dihentikan.');
+  await expect(page.locator('iframe[sandbox]')).toHaveCount(0);
+});
+
 test('BMKG uses same-origin execution and displays forecast', async ({ page }) => {
   await page.route('**/api/tools/bmkg/execute', (route) => {
     expect(route.request().postDataJSON()).toEqual({ section: 'weather', adm4: '31.71.03.1001' });

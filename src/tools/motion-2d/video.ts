@@ -144,13 +144,14 @@ function alphaFrames(canvas: HTMLCanvasElement) {
 
 export async function exportFixed(
   canvas: HTMLCanvasElement,
-  draw: Draw,
+  draw: (phase: Parameters<Draw>[0]) => void | Promise<void>,
   seconds: number,
   fps: number,
   onProgress: Progress = () => {},
   mp4 = false,
   transparent = false,
   signal?: AbortSignal,
+  sequential = false,
 ) {
   if (mp4 && transparent) throw Error('Pilih WebM atau urutan PNG untuk latar transparan.');
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined')
@@ -228,7 +229,9 @@ export async function exportFixed(
       signal?.throwIfAborted();
       if (failed) throw failed;
       const { phase, timestamp, duration } = timeline[(i + timeline.length) % timeline.length];
-      draw(phase);
+      // Stateful renderers prime AVC with frame zero, then advance only forward.
+      const rendering = draw(sequential && i < 0 ? 0 : phase);
+      if (rendering) await rendering;
       const timing = {
         timestamp: i < 0 ? Math.round(((i + warmup) * 1e6) / fps) : timestamp + shift,
         duration,
