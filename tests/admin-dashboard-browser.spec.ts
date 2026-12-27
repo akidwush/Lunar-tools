@@ -3,6 +3,8 @@ import {implementedTools} from '../server/tools/manifest.ts';
 
 const owner='11111111-2222-4333-8444-555555555555';
 const member='66666666-7777-4888-8999-000000000000';
+const catalogCount=implementedTools.length;
+const pendingCount=catalogCount-2;
 
 async function mockAdmin(page:Page,{canSync=false}:{canSync?:boolean}={}){
  const users=[
@@ -23,7 +25,7 @@ async function mockAdmin(page:Page,{canSync=false}:{canSync?:boolean}={}){
   const url=new URL(route.request().url());
   const send=(data:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
   if(url.pathname==='/api/session')return send({role:'vvip',admin:true,authority:'super_admin',user:{id:owner,email:'owner@example.invalid'}});
-  if(url.pathname==='/api/admin/catalog')return send({tools,categories,canSync,implementations:[{id:'auto-trace',name:'Auto Trace'}]});
+  if(url.pathname==='/api/admin/catalog')return send({tools,categories,canSync,implementations:implementedTools.map(({id,name,registration})=>({id,name,category_id:registration.categoryId}))});
   if(url.pathname==='/api/admin/catalog-sync'&&canSync){
    const registrations=pending();
    if(route.request().method()==='GET')return send({registrations,blockers:[],approval:registrations.length?approval:null});
@@ -82,6 +84,39 @@ test('admin tools retain Auto Trace, edit existing entry and provide no manual-c
  await expect(page.getByRole('button',{name:/Auto Trace/})).toBeVisible();
 });
 
+test('mobile catalog filters registration and status with a focused editor and save feedback',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await mockAdmin(page,{canSync:true});
+ await navigate(page,'Management Tools');
+ const status=page.getByRole('combobox',{name:'Filter status'});
+ const category=page.getByRole('combobox',{name:'Filter kategori'});
+ const query=page.getByRole('searchbox',{name:'Cari tools'});
+ await expect(page.getByText(catalogCount+' dari '+catalogCount+' tool',{exact:true})).toBeVisible();
+ await status.selectOption('unregistered');
+ await expect(page.getByText(pendingCount+' dari '+catalogCount+' tool',{exact:true})).toBeVisible();
+ await category.selectOption('converter');
+ await expect(page.getByText('4 dari '+catalogCount+' tool',{exact:true})).toBeVisible();
+ await expect(page.getByText('Image to PNG',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/Image to PNG/})).toHaveCount(0);
+ await query.fill('motion-2d');
+ await expect(page.getByText('Tools tidak ditemukan')).toBeVisible();
+ await category.selectOption('tools');
+ await expect(page.getByText('Motion 2D',{exact:true})).toBeVisible();
+ await expect(page.getByText('1 dari '+catalogCount+' tool',{exact:true})).toBeVisible();
+ await page.screenshot({path:'artifacts/admin/mobile-390-filter-registration.png'});
+
+ await query.fill('');
+ await status.selectOption('active');
+ await page.getByRole('button',{name:/Auto Trace.*VIP.*Aktif/i}).click();
+ await expect(page.getByRole('heading',{name:'Edit tool'})).toBeFocused();
+ await page.getByRole('checkbox',{name:'Maintenance',exact:true}).check();
+ await page.getByRole('button',{name:'Simpan perubahan'}).click();
+ await expect(page.getByText('Auto Trace disimpan.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/Auto Trace/})).toHaveCount(0);
+ await status.selectOption('maintenance');
+ await expect(page.getByRole('button',{name:/Auto Trace.*VIP.*Maintenance/i})).toBeVisible();
+});
+
 for(const width of [360,390,412,768,1024,1440]){
  test('owner previews and confirms catalog registration at '+width+'px',async({page})=>{
   await page.setViewportSize({width,height:900});
@@ -92,9 +127,9 @@ for(const width of [360,390,412,768,1024,1440]){
   await open.focus();
   await page.keyboard.press('Enter');
   const dialog=page.getByRole('dialog',{name:'Sinkronkan Tool'});
-  await expect(dialog.getByRole('listitem')).toHaveCount(20);
+  await expect(dialog.getByRole('listitem')).toHaveCount(pendingCount);
   await expect(dialog.getByText('Motion 2D',{exact:true})).toHaveCount(1);
-  await expect(dialog.getByText('Nonaktif',{exact:true})).toHaveCount(20);
+  await expect(dialog.getByText('Nonaktif',{exact:true})).toHaveCount(pendingCount);
   await expect(dialog.getByText('Tools · Member',{exact:true}).first()).toBeVisible();
   const kind=width<761?'mobile':'desktop';
   expect(await dialog.evaluate(el=>{
@@ -109,9 +144,9 @@ for(const width of [360,390,412,768,1024,1440]){
   if(width!==390)return;
 
   await open.click();
-  await dialog.getByRole('button',{name:'Daftarkan 20 tool nonaktif'}).click();
-  await expect(dialog.getByRole('status')).toHaveText('20 tool terdaftar.');
-  await expect(dialog.getByText('Terdaftar',{exact:true})).toHaveCount(20);
+  await dialog.getByRole('button',{name:'Daftarkan '+pendingCount+' tool nonaktif'}).click();
+  await expect(dialog.getByRole('status')).toHaveText(pendingCount+' tool terdaftar.');
+  await expect(dialog.getByText('Terdaftar',{exact:true})).toHaveCount(pendingCount);
   await page.screenshot({path:'artifacts/admin/mobile-390-sync-result.png'});
   await dialog.getByRole('button',{name:'Tutup'}).click();
   await expect(page.getByRole('button',{name:/Motion 2D.*Nonaktif/i})).toBeVisible();

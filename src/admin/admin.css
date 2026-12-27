@@ -94,3 +94,9 @@
 .admin-sync-meta{display:grid;justify-items:end;gap:4px;text-align:right;font-size:12px;color:var(--admin-muted)}
 .admin-sync-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 @media(max-width:420px){.admin-sync-toolbar>button,.admin-sync-actions>button{flex:1}}
+
+.admin-tools-toolbar{grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr))}
+.admin-tool-unregistered{width:100%;min-width:0;gap:16px;padding:14px 8px;border-top:1px solid var(--admin-line)}
+.admin-tool-notice{margin:0;color:#b6ebce;font-size:14px;overflow-wrap:anywhere}
+.admin-editor h2{scroll-margin-top:100px}
+@media(max-width:600px){.admin-tools-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-tools-toolbar .admin-search{grid-column:1/-1}}
