@@ -3,6 +3,7 @@ import {ChevronDown,Search,Menu,X,Users as UsersIcon,Wrench,Layers} from 'lucide
 import Categories,{type Category} from './Categories';
 import {api} from '../auth/client';
 import Users from './Users';
+import CatalogSync from './CatalogSync';
 
 type Tool={
  id:string;name:string;category_id:string;access_policy:'guest'|'member'|'vvip';
@@ -35,6 +36,7 @@ export default function Admin(){
  const [busy,setBusy]=useState(false);
  const [tools,setTools]=useState<Tool[]>([]);
  const [cats,setCats]=useState<Category[]>([]);
+ const [canSync,setCanSync]=useState(false);
  const [edit,setEdit]=useState<Tool|null>(null);
  const [query,setQuery]=useState('');
  const [filter,setFilter]=useState('all');
@@ -43,7 +45,7 @@ export default function Admin(){
   const session=await api('session');
   if(!session.admin){setStatus(session.user?'denied':'login');return;}
   const catalog=await api('admin/catalog');
-  setTools(catalog.tools);setCats(catalog.categories);setStatus('ready');
+  setTools(catalog.tools);setCats(catalog.categories);setCanSync(catalog.canSync===true);setStatus('ready');
  }
  useEffect(()=>{
   document.title='Lunar Control';
@@ -117,6 +119,7 @@ export default function Admin(){
        <ChevronDown size={17} aria-hidden="true"/>
       </label>
      </div>
+     {canSync&&<div className="admin-sync-toolbar"><CatalogSync categories={cats} onSynced={load}/></div>}
      <div className="admin-tool-list">
       {shown.length===0?<p className="admin-empty">{tools.length===0?'Belum ada tools':'Tools tidak ditemukan'}</p>:shown.map(tool=>
        <button type="button" className={'admin-tool admin-tool-row'+(edit?.id===tool.id?' admin-tool-selected':'')} key={tool.id} onClick={()=>setEdit(tool)}>

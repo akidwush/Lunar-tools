@@ -1,5 +1,18 @@
 # Registrasi katalog dari HP
 
+## Melalui Lunar Control
+
+1. Pada situs yang terhubung ke katalog tujuan, masuk ke **Lunar Control → Management Tools** sebagai owner. Pilih **Sinkronkan Tool** untuk melihat tool yang belum terdaftar.
+2. Periksa ID, nama, dan kategori. Pilih **Daftarkan … tool nonaktif** untuk mengonfirmasi. Baris baru masuk dengan akses Member. Hasil per baris muncul di dialog, dan katalog admin dimuat ulang.
+3. Jika muncul hasil **Gagal**, **Perlu dicek**, atau **Belum dicoba**, pilih **Muat ulang rencana**. Server membaca katalog terbaru sehingga percobaan berikutnya hanya menawarkan baris yang masih hilang.
+4. Buka editor tool dan aktifkan setiap kartu yang sudah siap dan disetujui. Periksa kategori aktif dan izin provider jika diperlukan.
+
+Lunar Control memakai sesi yang sudah ada dan mensyaratkan tepat satu `super_admin` aktif di Supabase. Preview rencana hanya membaca katalog. Konfirmasi berlaku lima menit untuk owner, proyek, dan rencana yang sama. Server mengambil ulang snapshot sebelum memproses daftar, dan setiap insert tercatat dengan aksi `tool.save` melalui RPC yang sudah ada. Dashboard Vercel Preview tidak menawarkan sinkronisasi produksi.
+
+Jalur Lunar Control memakai persetujuan langsung dari sesi owner pada build yang sedang tayang. Bagian GitHub di bawah tetap tersedia bagi rilis yang memakai bukti CI dan persetujuan Ed25519.
+
+## Melalui GitHub Actions
+
 Gunakan GitHub lewat browser HP. Aktifkan tampilan desktop jika menu **Settings**, **Run workflow**, atau **Review deployments** tidak muncul. Workflow **Catalog release** dapat dijalankan setelah tersedia di branch default `main`.
 
 ## Jika deployment sukses tetapi kartu belum tampil
@@ -10,7 +23,7 @@ Vercel merilis implementasi, sedangkan Supabase menyimpan konfigurasi kartu. Wor
 2. Periksa `GET /api/tools/<id>` dan jalankan dry-run untuk ID yang ada di manifest. `TOOL_NOT_FOUND` (404) bersama ID dalam `registrations` mengonfirmasi baris belum terdaftar. Jika ID sudah ada dalam `existing` tetapi kartunya hilang, periksa status tool dan kategorinya di Lunar Control. `TOOL_ACCESS_DENIED` (403) sendiri juga bisa berarti peran sesi tidak memenuhi kebijakan.
 3. Tinjau `registrations` sebelum memberi persetujuan apply. Daftar ini berisi calon baris yang akan dibuat sebagai Member dan nonaktif. `existing` berisi baris yang dipertahankan dengan konfigurasi owner saat ini. Bila ada `blockers`, selesaikan temuan tersebut sebelum apply.
 
-Auto Trace (`auto-trace`) adalah contoh baris lama yang sudah aktif di kategori `tools` dengan akses VIP (`vvip`). Admin versi lama dapat membuat kartu langsung melalui Lunar Control. Untuk registrasi baru, gunakan workflow ini dan kelola setelan baris melalui Lunar Control setelah apply. Contohnya, Motion 2D (`motion-2d`) direncanakan di kategori `tools` sebagai Member. Perbedaan nilai default manifest dengan konfigurasi tool lama tidak perlu diperbaiki melalui sinkronisasi.
+Auto Trace (`auto-trace`) adalah contoh baris lama yang sudah aktif di kategori `tools` dengan akses VIP (`vvip`). Setelah registrasi, kelola setelan baris melalui Lunar Control. Contohnya, Motion 2D (`motion-2d`) direncanakan di kategori `tools` sebagai Member. Sinkronisasi mempertahankan konfigurasi tool lama.
 
 ## Siapkan environment sekali
 
