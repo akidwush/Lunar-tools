@@ -8,6 +8,7 @@ export const implementedTools=[
  {id:'auto-trace',name:'Auto Trace',mode:'hybrid',contractVersion:1,registration:registration('converter')},
  {id:'image-upscale',name:'Perbesar Gambar 4x',mode:'online',contractVersion:1,registration:registration('tools')},
  {id:'qr-generator',name:'QR Generator',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'html-video',name:'HTML → Video',mode:'offline',contractVersion:1,registration:registration('converter')},
  {id:'image-to-png',name:'Image to PNG',mode:'offline',contractVersion:1,registration:registration('converter')},
  {id:'morse',name:'Morse Code',mode:'offline',contractVersion:1,registration:registration('converter')},
  {id:'password-generator',name:'Password Generator',mode:'offline',contractVersion:1,registration:registration('tools')},

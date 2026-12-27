@@ -4,6 +4,7 @@ export const toolPages = {
  'auto-trace':lazy(async()=>{await import('./auto-trace.css');return import('./AutoTrace')}),
  'image-upscale':lazy(()=>import('./image-upscale/ToolPage')),
  'qr-generator':lazy(()=>import('./qr-generator/ToolPage')),
+ 'html-video':lazy(()=>import('./html-video/ToolPage')),
  'image-to-png':lazy(()=>import('./image-to-png/ToolPage')),
  'morse':lazy(()=>import('./morse/ToolPage')),
  'password-generator':lazy(()=>import('./password-generator/ToolPage')),

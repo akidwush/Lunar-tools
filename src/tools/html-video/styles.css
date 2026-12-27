@@ -1,0 +1,13 @@
+.local-tool .html-video-source {
+  font: 0.875rem/1.5 ui-monospace, monospace;
+  resize: vertical;
+}
+.html-video-preview {
+  max-width: 100%;
+  max-height: 420px;
+  width: auto;
+  height: auto;
+  margin-inline: auto;
+  background: #000;
+  border-radius: 8px;
+}
