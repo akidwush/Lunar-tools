@@ -164,7 +164,7 @@ export function installDomCapture(maxPixels: number) {
       const copy = document.createElementNS(node.namespaceURI, fromCanvas ? (node === direct ? 'div' : 'img') : node.localName);
       safeAttributes(node, copy, addSize);
       if (fromCanvas && node !== direct && node.width && node.height) {
-        if (node.width * node.height > maxPixels) throw Error('Ukuran canvas sumber melebihi 921.600 piksel.');
+        if (node.width * node.height > maxPixels) throw Error('Ukuran canvas sumber melebihi 2.073.600 piksel.');
         const data = node.toDataURL('image/png');
         addSize(data.length);
         copy.setAttribute('src', data);

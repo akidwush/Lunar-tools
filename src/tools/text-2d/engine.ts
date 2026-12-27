@@ -101,7 +101,7 @@ function position(x: number, y: number) {
   return ([dx, dy]: Position) => `${fixed(x + dx)},${fixed(y + dy)},0.000000`;
 }
 
-function textLayer(unit: Unit, id: number, parent: number, fontSize: number, settings: Settings, index: number) {
+function textLayer(unit: Unit, id: number, parent: number, fontSize: number, settings: Settings, index: number, font: string) {
   const motion: Motion = motions[settings.motion];
   const duration = unit.end - unit.start;
   const { location, opacity } = motionTracks(motion, index, duration);
@@ -116,7 +116,7 @@ function textLayer(unit: Unit, id: number, parent: number, fontSize: number, set
   const blur = motion.blur ? `    <effect id="com.alightcreative.effects.gaussianblur" locallyApplied="true">
       <property name="strength" type="float">${keys(motion.blur, timeScale, fixed)}</property>
     </effect>\n` : '';
-  return `  <text id="${id}" label="${escape(unit.value)}" parent="${parent}" startTime="${unit.start}" endTime="${unit.end}" fillType="color" size="${fixed(fontSize / (motion.scaleValue ?? 1))}" font="imported?name=${FONT_NAME}" wrapWidth="1200" align="center">
+  return `  <text id="${id}" label="${escape(unit.value)}" parent="${parent}" startTime="${unit.start}" endTime="${unit.end}" fillType="color" size="${fixed(fontSize / (motion.scaleValue ?? 1))}" font="imported?name=${font}" wrapWidth="1200" align="center">
     <transform>
       ${property('location', location, position(unit.x, unit.y))}
       <pivot value="0.000000,${fixed(motion.pivot ?? 0)}"/>
@@ -129,7 +129,7 @@ ${blur}    <content>${escape(unit.value)}</content>
   </text>`;
 }
 
-function exportLayers(plan: Plan, settings: Settings) {
+function exportLayers(plan: Plan, settings: Settings, font: string) {
   const motion: Motion = motions[settings.motion];
   const wordMotion = motion.wordMotion;
   const groups = new Map<string, { parent: number; anchor: Unit }>();
@@ -141,7 +141,7 @@ function exportLayers(plan: Plan, settings: Settings) {
   }
   let id = 9;
   return plan.units.map((unit, index) => {
-    if (!wordMotion) return textLayer(unit, id++, 8, plan.fontSize, settings, index);
+    if (!wordMotion) return textLayer(unit, id++, 8, plan.fontSize, settings, index, font);
     let group = groups.get(unit.word);
     let parentXml = '';
     if (!group) {
@@ -154,17 +154,18 @@ function exportLayers(plan: Plan, settings: Settings) {
   </nullobj>\n`;
     }
     const local = { ...unit, x: unit.x - group.anchor.x, y: unit.y - group.anchor.y };
-    return parentXml + textLayer(local, id++, group.parent, plan.fontSize, settings, index);
+    return parentXml + textLayer(local, id++, group.parent, plan.fontSize, settings, index, font);
   }).join('\n');
 }
 
-export function textXml(plan: Plan, settings: Settings) {
+export function textXml(plan: Plan, settings: Settings, font = FONT_NAME) {
+  if (!/^[a-z0-9_-]{1,64}\.(ttf|otf)$/i.test(font)) throw Error('Nama file font tidak valid.');
   if (!plan.units.length) throw Error('Masukkan teks untuk diekspor.');
   if (plan.units.some(({ color }) => !/^#[0-9a-f]{6}$/i.test(color))) throw Error('Warna teks tidak valid.');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <scene title="Animasi Teks 2D" width="1080" height="1080" exportWidth="1920" exportHeight="1080" bgcolor="#FF000000" totalTime="${plan.duration}" fps="60" modifiedTime="${Date.now()}" amver="859" ffver="107" am="com.alightcreative.motion/6.2.53" amplatform="ios" precompose="dynamicResolution" retime="freeze">
   <bookmark t="0"/>
-${exportLayers(plan, settings)}
+${exportLayers(plan, settings, font)}
   <nullobj id="8" label="Null 1" startTime="0" endTime="${plan.duration}" fillType="none">
     <transform><location value="540.000000,540.000000,0.000000"/></transform>
   </nullobj>

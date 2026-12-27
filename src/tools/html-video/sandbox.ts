@@ -5,7 +5,7 @@ import { installDomCapture } from './dom-capture';
 export const MAX_HTML_BYTES = 200_000;
 export const HTML_VIDEO_FPS = [12, 24, 30, 60] as const;
 export type CaptureMode = 'canvas' | 'document';
-const MAX_SOURCE_PIXELS = 1280 * 720;
+const MAX_SOURCE_PIXELS = 1920 * 1080;
 const CHANNEL = 'lunar-canvas-preview';
 const CSP = [
   "default-src 'none'", "base-uri 'none'", "form-action 'none'",
@@ -130,7 +130,7 @@ function installCanvasClock(
       (canvases.length === 1 ? canvases[0] : null);
     if (!canvas) throw Error('Gunakan satu canvas, tandai data-export, atau pilih Dokumen HTML.');
     if (!canvas.width || !canvas.height || canvas.width * canvas.height > maxPixels)
-      throw Error('Ukuran canvas sumber melebihi 921.600 piksel.');
+      throw Error('Ukuran canvas sumber melebihi 2.073.600 piksel.');
     return createImageBitmap(canvas);
   }
 

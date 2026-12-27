@@ -7,6 +7,7 @@ import './styles.css';
 const sizes = {
   landscape: [640, 360], portrait: [360, 640], square: [480, 480],
   landscapeHd: [1280, 720], portraitHd: [720, 1280], squareHd: [960, 960],
+  portraitFullHd: [1080, 1920], square1080: [1080, 1080],
 } as const;
 const example = `<!doctype html>
 <html lang="id">

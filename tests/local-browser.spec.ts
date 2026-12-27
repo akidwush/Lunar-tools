@@ -348,6 +348,7 @@ test('HTML to Video composites CSS motion, SVG and canvas pixels into the same M
   </script></body></html>`;
   await page.getByLabel('Kode HTML').fill(source);
   await page.getByRole('combobox', { name: 'Komposisi' }).selectOption('document');
+  await page.getByRole('combobox', { name: 'Ukuran' }).selectOption('portraitFullHd');
   await page.getByRole('combobox', { name: 'Durasi' }).selectOption('1');
   await page.getByRole('combobox', { name: 'FPS', exact: true }).selectOption('12');
   await page.getByRole('button', { name: 'Pratinjau', exact: true }).click();
@@ -382,9 +383,9 @@ test('HTML to Video composites CSS motion, SVG and canvas pixels into the same M
       const [r, g] = ctx.getImageData(x, 26, 1, 1).data;
       return r > g ? 'red' : 'green';
     };
-    return [video.duration, await sample(0.1, 39), await sample(0.1, 128), await sample(0.85, 128)];
+    return [video.videoWidth, video.videoHeight, video.duration, await sample(0.1, 39), await sample(0.1, 128), await sample(0.85, 128)];
   });
-  expect(samples).toEqual([1, 'red', 'green', 'red']);
+  expect(samples).toEqual([1080, 1920, 1, 'red', 'green', 'red']);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'artifacts/local/html-video-document-1440.png', fullPage: true });
 });
@@ -705,6 +706,42 @@ test('Animasi Teks 2D exports native timed Alight layers with the bundled font',
   await page.screenshot({ path: 'artifacts/local/text-2d-export-390.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'artifacts/local/text-2d-export-1440.png', fullPage: true });
+});
+
+test('Animasi Teks 2D previews a user font locally and exports its Alight font reference', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { readFile } = await import('node:fs/promises');
+  const font = await readFile(new URL('../src/tools/text-to-vector/NotoSerif-Bold.ttf', import.meta.url));
+  const uploads: string[] = [];
+  context.on('request', (request) => { if (request.method() === 'POST') uploads.push(request.url()); });
+  await open(page, 'text-2d');
+  await page.getByRole('textbox', { name: 'Teks', exact: true }).fill('Lunar Serif');
+  await page.getByText('Font', { exact: true }).click();
+  const input = page.getByLabel('Font lokal (TTF atau OTF)');
+  await input.setInputFiles({ name: 'rusak.ttf', mimeType: 'font/ttf', buffer: Buffer.alloc(24) });
+  await expect(page.getByRole('alert')).toContainText('Font gagal dimuat');
+  await input.setInputFiles({ name: 'Lunar Serif Bold.ttf', mimeType: 'font/ttf', buffer: font });
+  const download = page.getByRole('button', { name: 'Unduh font LunarSerifBold.ttf' });
+  await expect(download).toBeVisible();
+  const preview = page.getByRole('img', { name: 'Pratinjau tata letak teks' });
+  const loaded = await preview.evaluate((node) => {
+    const family = getComputedStyle(node).fontFamily.split(',')[0].replaceAll('"', '');
+    return Array.from(document.fonts).some((face) => face.family === family && face.status === 'loaded');
+  });
+  expect(loaded).toBe(true);
+  const [fontFile] = await Promise.all([page.waitForEvent('download'), download.click()]);
+  expect(fontFile.suggestedFilename()).toBe('LunarSerifBold.ttf');
+  expect(await readFile(await fontFile.path())).toEqual(font);
+  const [xmlFile] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh XML' }).click(),
+  ]);
+  expect(await readFile(await xmlFile.path(), 'utf8')).toContain('font="imported?name=LunarSerifBold.ttf"');
+  await page.screenshot({ path: 'artifacts/local/text-2d-user-font-390.png', fullPage: true });
+  await page.getByRole('button', { name: 'Gunakan Noto Sans' }).click();
+  await expect(page.getByRole('link', { name: 'Unduh font Noto Sans' })).toBeVisible();
+  expect(await page.evaluate(() => Array.from(document.fonts).some((face) =>
+    face.family.startsWith('LunarText2dLocal')))).toBe(false);
+  expect(uploads).toEqual([]);
 });
 
 test('Text to Vector loads a real font and exports editable SVG and Alight XML paths', async ({ page }) => {
