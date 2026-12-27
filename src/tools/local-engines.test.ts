@@ -12,6 +12,40 @@ import { ranges } from './pdf-lab/ranges.ts';
 import { run, inspect, type Options } from './pdf-lab/engine.ts';
 import { runJob } from './anime-layer-splitter/engine.ts';
 import { psdFixture } from './anime-layer-splitter/fixture.ts';
+import { decryptArchive, encryptArchive } from './web-encryption/engine.ts';
+
+test('Web Enkripsi round-trips UTF-8 in an inert Nexora V2 archive', async () => {
+  const source='\uFEFF<h1>こんにちは 🌙</h1><script>window.open("https://example.invalid")</script>\r\n';
+  const passphrase='fixture passphrase 1234';
+  const first=await encryptArchive(source,passphrase);
+  const second=await encryptArchive(source,passphrase);
+  const payloadText=first.match(/<script id="nexora-encrypted-payload" type="application\/json">([^<]+)<\/script>/)?.[1];
+  assert.ok(payloadText);
+  const payload=JSON.parse(payloadText);
+  assert.deepEqual([payload.version,payload.algorithm,payload.kdf,payload.iterations],[2,'AES-256-GCM','PBKDF2-SHA256',600000]);
+  assert.doesNotMatch(first,/こんにちは|window\.open|example\.invalid/);
+  assert.notEqual(first,second);
+  assert.equal(await decryptArchive(first,passphrase),source);
+  assert.equal(await decryptArchive(payloadText,passphrase),source);
+  await assert.rejects(decryptArchive(first,'incorrect passphrase'),/autentikasi/);
+  const position=payload.data[0]==='A'?'B':'A';
+  await assert.rejects(decryptArchive(JSON.stringify({...payload,data:position+payload.data.slice(1)}),passphrase),/autentikasi/);
+  await assert.rejects(decryptArchive(JSON.stringify({...payload,iterations:1}),passphrase),/parameter/);
+});
+
+test('Web Enkripsi opens an authenticated legacy fixture without evaluating the wrapper', async () => {
+  // Deterministic bytes are used solely as an interoperability fixture.
+  const source='<p>Legacy 🌙</p>';
+  const passphrase='fixture passphrase 1234';
+  const salt=Uint8Array.from({length:16},(_,i)=>i+1), iv=new Uint8Array(12).fill(8);
+  const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(passphrase),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:180000,hash:'SHA-256'},material,
+    {name:'AES-GCM',length:256},false,['encrypt']);
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(source));
+  const json=JSON.stringify({salt:Buffer.from(salt).toString('base64'),iv:Buffer.from(iv).toString('base64'),data:Buffer.from(data).toString('base64')});
+  const fixture='<script>throw Error("Do not run"); var P='+json+';function b64() {}</script>';
+  assert.equal(await decryptArchive(fixture,passphrase),source);
+});
 
 test('QR payloads, byte limit, escaping and export constraints', () => {
   assert.equal(

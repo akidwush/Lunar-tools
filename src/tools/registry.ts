@@ -21,6 +21,7 @@ export const toolPages = {
  'avatar-studio':lazy(()=>import('./avatar-studio/ToolPage')),
  'motion-2d':lazy(()=>import('./motion-2d/ToolPage')),
  'virus-scan':lazy(()=>import('./virus-scan/ToolPage')),
+ 'web-encryption':lazy(()=>import('./web-encryption/ToolPage')),
  'space-explorer':lazy(()=>import('./space-explorer/ToolPage')),
  'bmkg':lazy(()=>import('./bmkg/ToolPage')),
 } satisfies Record<ToolId,React.LazyExoticComponent<React.ComponentType>>;

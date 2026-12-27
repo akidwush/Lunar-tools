@@ -32,6 +32,38 @@ test.beforeEach(async ({ page }) => {
     }),
   );
 });
+test('Web Enkripsi exports and reopens HTML locally as source text', async ({ page, context }) => {
+  const {readFile}=await import('node:fs/promises');
+  const outgoing:string[]=[];
+  context.on('request',request=>{
+    if (/^https?:/.test(request.url()) && (!request.url().startsWith('http://127.0.0.1:5173/') || request.method()==='POST'))
+      outgoing.push(request.url());
+  });
+  await page.setViewportSize({width:390,height:844});
+  await open(page,'web-encryption');
+  const source='<h1>Lunar 🌙</h1><script>document.body.innerHTML="Fixture script"</script>';
+  const passphrase='fixture passphrase 1234';
+  await page.getByRole('textbox',{name:'Source HTML'}).fill(source);
+  await page.getByLabel('Passphrase').fill(passphrase);
+  await page.getByRole('button',{name:'Enkripsi',exact:true}).click();
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name:'Unduh HTML'}).click()]);
+  const buffer=await readFile(await download.path());
+  expect(buffer.toString()).toContain('nexora-encrypted-payload');
+  expect(buffer.toString()).not.toContain('Fixture script');
+  await page.getByRole('combobox',{name:'Operasi'}).selectOption('decrypt');
+  await page.locator('input[type=file]').setInputFiles({name:'archive.html',mimeType:'text/html',buffer});
+  await page.getByLabel('Passphrase').fill('incorrect passphrase');
+  await page.getByRole('button',{name:'Dekripsi',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('autentikasi arsip gagal');
+  await page.getByLabel('Passphrase').fill(passphrase);
+  await page.getByRole('button',{name:'Dekripsi',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'Source HTML terdekripsi'})).toHaveValue(source);
+  await expect(page.getByText('Fixture script',{exact:true})).toHaveCount(0);
+  expect(outgoing).toEqual([]);
+  await page.screenshot({path:'artifacts/local/web-encryption-390.png',fullPage:true});
+  await page.setViewportSize({width:1440,height:900});
+  await page.screenshot({path:'artifacts/local/web-encryption-1440.png',fullPage:true});
+});
 for (const width of [360, 390, 412, 768, 1024, 1440])
   test('local tools fit ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
