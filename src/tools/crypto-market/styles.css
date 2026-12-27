@@ -1,0 +1,6 @@
+.crypto-result { display: grid; gap: 12px; }
+.crypto-result details { border-block-start: 1px solid #745897; }
+.crypto-result summary { min-height: 44px; padding-block: 12px; cursor: pointer; }
+.crypto-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 12px; }
+.crypto-metrics dt { color: #d6bae9; }
+.crypto-metrics dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

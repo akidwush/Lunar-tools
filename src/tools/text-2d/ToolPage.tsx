@@ -1,7 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import fontUrl from '../text-to-vector/NotoSans-Regular.ttf?url';
 import { Studio, save } from '../shared/Local';
 import { FONT_NAME, MAX_TEXT, initialSettings, motions, planText, textXml, type Settings } from './engine';
+import { colorModes, palettes } from './colors';
+import { timingModes } from './timing';
+import { readLocalFont, type LocalFont } from './local-font';
 import './styles.css';
 
 export default function Text2d() {
@@ -16,6 +19,47 @@ export default function Text2d() {
   }, [text, settings]);
   const { plan, error } = result;
   const [status, setStatus] = useState('');
+  const [font, setFont] = useState<LocalFont>();
+  const [fontError, setFontError] = useState('');
+  const [loadingFont, setLoadingFont] = useState(false);
+  const fontRequest = useRef(0);
+  const activeFont = useRef<FontFace>(undefined);
+
+  useEffect(() => () => {
+    fontRequest.current++;
+    if (activeFont.current) document.fonts.delete(activeFont.current);
+  }, []);
+
+  async function loadFont(file: File) {
+    const request = ++fontRequest.current;
+    setLoadingFont(true);
+    setFontError('');
+    setStatus('');
+    try {
+      const next = await readLocalFont(file, request);
+      if (request !== fontRequest.current) return;
+      if (activeFont.current) document.fonts.delete(activeFont.current);
+      document.fonts.add(next.face);
+      activeFont.current = next.face;
+      setFont(next);
+    } catch (error) {
+      if (request === fontRequest.current)
+        setFontError(error instanceof Error ? error.message : 'Font gagal dimuat.');
+    } finally {
+      if (request === fontRequest.current) setLoadingFont(false);
+    }
+  }
+
+  function resetFont() {
+    fontRequest.current++;
+    if (activeFont.current) document.fonts.delete(activeFont.current);
+    activeFont.current = undefined;
+    setFont(undefined);
+    setLoadingFont(false);
+    setFontError('');
+    setStatus('');
+  }
+
   function update<K extends keyof Settings>(key: K, value: Settings[K]) {
     setStatus('');
     setSettings((previous) => ({ ...previous, [key]: value }));
@@ -27,9 +71,11 @@ export default function Text2d() {
     }} /></label>
     {error && <p role="alert">{error}</p>}
     {plan && plan.units.length > 0 && (
-      <svg className="text-2d-preview" viewBox="0 0 1080 1080" role="img" aria-label="Pratinjau tata letak teks">
+      <svg className="text-2d-preview" viewBox="0 0 1080 1080"
+        style={font ? { fontFamily: '"' + font.face.family + '", "Lunar Animation Noto", sans-serif' } : undefined}
+        role="img" aria-label="Pratinjau tata letak teks">
         {plan.units.map((unit, index) => <text key={index} x={540 + unit.x} y={540 + unit.y}
-          fill={settings.color} fontSize={plan.fontSize} dominantBaseline="central" textAnchor="middle">{unit.value}</text>)}
+          fill={unit.color} fontSize={plan.fontSize} dominantBaseline="central" textAnchor="middle">{unit.value}</text>)}
       </svg>
     )}
     <div className="pair">
@@ -50,9 +96,62 @@ export default function Text2d() {
       <label>Jarak teks ({settings.spacing} px)
         <input type="range" min={32} max={100} value={settings.spacing}
           onChange={(event) => update('spacing', Number(event.target.value))} /></label>
-      <label>Warna teks<input type="color" value={settings.color}
-        onChange={(event) => update('color', event.target.value)} /></label>
     </div>
+    <details className="text-2d-settings">
+      <summary>Font</summary>
+      <label>Font lokal (TTF atau OTF)<input type="file" accept=".ttf,.otf,font/ttf,font/otf" onChange={(event) => {
+        const file = event.target.files?.[0];
+        if (file) void loadFont(file);
+        event.target.value = '';
+      }} /></label>
+      {loadingFont && <p role="status">Memuat font…</p>}
+      {fontError && <p role="alert">{fontError}</p>}
+      {font && <button type="button" onClick={resetFont}>Gunakan Noto Sans</button>}
+    </details>
+    <details className="text-2d-settings">
+      <summary>Warna layer</summary>
+      <div className="pair">
+        <label>Pola warna<select value={settings.colorMode} onChange={(event) => {
+          const mode = (Object.keys(colorModes) as Settings['colorMode'][]).find((key) => key === event.target.value);
+          if (mode) update('colorMode', mode);
+        }}>
+          {Object.entries(colorModes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select></label>
+        {settings.colorMode === 'single' ? (
+          <label>Warna teks<input type="color" value={settings.color}
+            onChange={(event) => update('color', event.target.value)} /></label>
+        ) : (
+          <label>Palet<select value={settings.palette} onChange={(event) => update('palette', Number(event.target.value))}>
+            {palettes.map(({ name }, index) => <option key={name} value={index}>{name}</option>)}
+          </select></label>
+        )}
+        {settings.colorMode === 'repeat' && <label>Layer per warna ({settings.repeatEvery})
+          <input type="range" min={1} max={24} value={settings.repeatEvery}
+            onChange={(event) => update('repeatEvery', Number(event.target.value))} /></label>}
+      </div>
+    </details>
+    <details className="text-2d-settings">
+      <summary>Kurva waktu</summary>
+      <div className="pair">
+        <label>Pola waktu<select value={settings.timing} onChange={(event) => {
+          const mode = (Object.keys(timingModes) as Settings['timing'][]).find((key) => key === event.target.value);
+          if (mode) update('timing', mode);
+        }}>
+          {Object.entries(timingModes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select></label>
+        {settings.timing !== 'fixed' && <>
+          <label>Rentang minimum ({settings.spread} ms)
+            <input type="range" min={0} max={10000} step={100} value={settings.spread}
+              onChange={(event) => update('spread', Number(event.target.value))} /></label>
+          <label>Variasi acak ({settings.randomness}%)
+            <input type="range" min={0} max={100} value={settings.randomness}
+              onChange={(event) => update('randomness', Number(event.target.value))} /></label>
+          <label>Benih acak
+            <input type="range" min={1} max={999} value={settings.seed}
+              onChange={(event) => update('seed', Number(event.target.value))} /></label>
+        </>}
+      </div>
+    </details>
     <label className="check"><input type="checkbox" checked={settings.extend}
       onChange={(event) => update('extend', event.target.checked)} /> Tahan layer sampai akhir</label>
     {plan && plan.units.length > 0 && <>
@@ -61,17 +160,20 @@ export default function Text2d() {
         {plan.units.slice(0, 24).map((unit, index) => <div className="text-2d-track" key={index}>
           <span title={unit.value}>{unit.value}</span>
           <span aria-label={`${unit.start}–${unit.end} ms`}><i style={{
+            backgroundColor: unit.color,
             marginLeft: `${100 * unit.start / plan.duration}%`, width: `${100 * (unit.end - unit.start) / plan.duration}%`,
           }} /></span>
         </div>)}
       </div>
     </>}
-    <button className="primary" type="button" disabled={!plan?.units.length} onClick={() => {
+    <button className="primary" type="button" disabled={loadingFont || !plan?.units.length} onClick={() => {
       if (!plan) return;
-      save(new Blob([textXml(plan, settings)], { type: 'application/xml' }), 'lunar-teks-2d.xml');
+      save(new Blob([textXml(plan, settings, font?.name)], { type: 'application/xml' }), 'lunar-teks-2d.xml');
       setStatus('XML siap diimpor ke Alight Motion.');
     }}>Unduh XML</button>
     {status && <p role="status">{status}</p>}
-    <a href={fontUrl} download={FONT_NAME}>Unduh font Noto Sans</a>
+    {font ? (
+      <button type="button" onClick={() => save(font.file, font.name)}>Unduh font {font.name}</button>
+    ) : <a href={fontUrl} download={FONT_NAME}>Unduh font Noto Sans</a>}
   </Studio>;
 }

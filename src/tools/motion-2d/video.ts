@@ -33,7 +33,8 @@ function f64(value: number) {
   return b;
 }
 export function videoTimeline(seconds: number, fps: number) {
-  if (![4, 5, 6].includes(seconds) || ![30, 60].includes(fps)) throw Error('Durasi atau FPS tidak valid.');
+  if (!Number.isInteger(seconds) || seconds < 1 || seconds > 12 || ![12, 24, 30, 60].includes(fps))
+    throw Error('Durasi atau FPS tidak valid.');
   const count = seconds * fps;
   return Array.from({ length: count }, (_, i) => {
     const timestamp = Math.round((i * 1e6) / fps);

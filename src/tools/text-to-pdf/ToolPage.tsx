@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Studio, useUrl } from '../shared/Local';
+import { save, Studio, useUrl } from '../shared/Local';
 import { MAX_SECTIONS, MAX_SECTION_CHARS, type Section, type Payload } from './layout';
 import type { Reply } from './worker';
 
@@ -8,7 +8,7 @@ export default function AutoPdf() {
     [state, show] = useState<Reply>();
   const worker = useRef<Worker | null>(null);
   const result = state && 'pdf' in state ? state : null;
-  const url = useUrl(result?.pdf);
+  const url = useUrl(navigator.pdfViewerEnabled ? result?.pdf : undefined);
   const busy = state && 'progress' in state;
   function stop() {
     worker.current?.terminate();
@@ -164,13 +164,13 @@ export default function AutoPdf() {
         </>
       )}
       {state && 'error' in state && <p role="alert">{state.error}</p>}
-      {result && url && (
+      {result && (
         <>
           <p>{result.pages} halaman</p>
-          <iframe title="Pratinjau PDF" src={url} style={{ width: '100%', height: 400 }} />
-          <a className="primary" href={url} download={result.filename}>
+          {url && <iframe title="Pratinjau PDF" src={url} style={{ width: '100%', height: 400 }} />}
+          <button className="primary" type="button" onClick={() => save(result.pdf, result.filename)}>
             Unduh PDF
-          </a>
+          </button>
         </>
       )}
     </Studio>

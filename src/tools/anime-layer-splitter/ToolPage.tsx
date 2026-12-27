@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Studio, useUrl } from '../shared/Local';
-import type { Update, Metadata } from './engine';
+import type { Update, Metadata, Options } from './engine';
+
+const FALLBACK_MAX_FILE = 8 * 1024 ** 2;
 
 function Thumbnail({ blob }: { blob?: Blob }) {
   const url = useUrl(blob);
@@ -18,17 +20,21 @@ export default function Layers() {
     [error, fail] = useState(''),
     [zip, output] = useState<Blob>();
   const url = useUrl(zip),
-    worker = useRef<Worker | null>(null);
+    job = useRef<{ worker?: Worker } | null>(null);
   const busy = progress !== undefined;
   const failedIndices = new Set(failures.map(({ index }) => index));
   const available = layers.filter(({ index }) => !failedIndices.has(index));
   const selectedCount = indices.filter((index) => !failedIndices.has(index)).length;
+  function release() {
+    const previous = job.current;
+    job.current = null;
+    previous?.worker?.terminate();
+  }
   function stop() {
-    worker.current?.terminate();
-    worker.current = null;
+    release();
     tell(undefined);
   }
-  useEffect(() => () => worker.current?.terminate(), []);
+  useEffect(() => release, []);
   function start(file: File, inspect: boolean) {
     stop();
     fail('');
@@ -42,17 +48,13 @@ export default function Layers() {
       dimensions('');
     }
     if (file.size > 64 * 1024 ** 2) return fail('PSD melebihi batas 64 MiB.');
-    const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-    worker.current = w;
+    const operation: { worker?: Worker } = {};
+    job.current = operation;
     tell(0);
-    w.onerror = () => {
-      if (w === worker.current) {
-        stop();
-        fail('Gagal memproses PSD.');
-      }
-    };
-    w.onmessage = ({ data }: MessageEvent<Update>) => {
-      if (worker.current !== w) return;
+    const active = () => job.current === operation;
+    const options: Options = { preview: inspect, full, indices: [...new Set([...indices, ...failedIndices])] };
+    function receive(data: Update) {
+      if (!active()) return;
       switch (data.type) {
         case 'info': {
           const rows = data.layers.filter((l) => l.pixel).reverse();
@@ -79,7 +81,45 @@ export default function Layers() {
           output(data.blob);
       }
     };
-    w.postMessage({ file, options: { preview: inspect, full, indices: [...new Set([...indices, ...failedIndices])] } });
+    async function fallback() {
+      if (file.size > FALLBACK_MAX_FILE) {
+        receive({ type: 'error', message: 'Browser tanpa Worker mendukung PSD hingga 8 MiB.' });
+        return;
+      }
+      try {
+        const { runJob } = await import('./engine');
+        if (!active()) return;
+        const blob = await runJob(file, { ...options, fallback: true }, receive, active);
+        receive({ type: 'done', blob });
+      } catch (error) {
+        receive({ type: 'error', message: error instanceof Error ? error.message : 'Gagal memproses PSD.' });
+      }
+    }
+    if (typeof Worker === 'function') {
+      try {
+        const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+        operation.worker = worker;
+        let started = false;
+        worker.onmessage = ({ data }: MessageEvent<Update>) => {
+          started = true;
+          receive(data);
+        };
+        worker.onerror = (event) => {
+          event.preventDefault();
+          if (!active()) return;
+          worker.terminate();
+          operation.worker = undefined;
+          if (started) receive({ type: 'error', message: 'Worker PSD berhenti sebelum proses selesai.' });
+          else void fallback();
+        };
+        worker.postMessage({ file, options });
+        return;
+      } catch {
+        operation.worker?.terminate();
+        operation.worker = undefined;
+      }
+    }
+    void fallback();
   }
   function select(next: number[]) {
     output(undefined);

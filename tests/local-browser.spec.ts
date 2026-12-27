@@ -106,30 +106,37 @@ test('Web Enkripsi exports and reopens HTML locally as source text', async ({ pa
   await page.setViewportSize({width:1440,height:900});
   await page.screenshot({path:'artifacts/local/web-encryption-1440.png',fullPage:true});
 });
-for (const width of [360, 390, 412, 768, 1024, 1440])
-  test('all implemented tool routes fit ' + width, async ({ page }) => {
-    await page.setViewportSize({ width, height: 850 });
-    for (const t of implementedTools) {
-      const section = await open(page, t.id);
-      await page.keyboard.press('Tab');
-      if (t.id === 'auto-trace') await expect(section.getByRole('button', { name: t.name })).toBeVisible();
-      else if (t.id === 'image-upscale') await expect(section.getByRole('button', { name: 'Perbesar gambar 4×' })).toBeVisible();
-      else await expect(section.locator('h2')).toHaveText(t.name);
-      if (t.id === 'qr-generator') {
-        await page.locator('input[name=url]').fill('lunar.tools');
-        await page.getByText('Buat QR').click();
-        await expect(section.locator('img')).toBeVisible();
+for (const width of [360, 390, 412, 768, 1024, 1440]) {
+  const capture = width === 360 || width === 1440;
+  const half = Math.ceil(implementedTools.length / 2);
+  const groups = capture ? [implementedTools.slice(0, half), implementedTools.slice(half)] : [implementedTools];
+  for (const [index, group] of groups.entries()) {
+    const label = capture ? ` (part ${index + 1})` : '';
+    test('all implemented tool routes fit ' + width + label, async ({ page }) => {
+      await page.setViewportSize({ width, height: 850 });
+      for (const t of group) {
+        const section = await open(page, t.id);
+        await page.keyboard.press('Tab');
+        if (t.id === 'auto-trace') await expect(section.getByRole('button', { name: t.name })).toBeVisible();
+        else if (t.id === 'image-upscale') await expect(section.getByRole('button', { name: 'Perbesar gambar 4×' })).toBeVisible();
+        else await expect(section.locator('h2')).toHaveText(t.name);
+        if (t.id === 'qr-generator') {
+          await page.locator('input[name=url]').fill('lunar.tools');
+          await page.getByText('Buat QR').click();
+          await expect(section.locator('img')).toBeVisible();
+        }
+        expect(
+          await section.evaluate(
+            (el) => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth,
+          ),
+          t.id,
+        ).toBe(true);
+        if (capture)
+          await page.screenshot({ path: 'artifacts/local/' + t.id + '-' + width + '.png', fullPage: true });
       }
-      expect(
-        await section.evaluate(
-          (el) => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth,
-        ),
-        t.id,
-      ).toBe(true);
-      if (width === 360 || width === 1440)
-        await page.screenshot({ path: 'artifacts/local/' + t.id + '-' + width + '.png', fullPage: true });
-    }
-  });
+    });
+  }
+}
 test('local export and text actions', async ({ page }) => {
   async function download(title: string) {
     const [file] = await Promise.all([
@@ -221,6 +228,24 @@ test('Auto PDF generates a two-section preview and download', async ({ page }) =
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByText('Unduh PDF').click()]);
   expect(file.suggestedFilename()).toBe('lunar-document.pdf');
 });
+test('Auto PDF downloads the named document when inline PDF preview is unsupported', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'pdfViewerEnabled', { configurable: true, value: false });
+  });
+  await open(page, 'text-to-pdf');
+  await page.locator('textarea').fill('Laporan bulanan Lunar');
+  await page.getByLabel('Nama file').fill('laporan-bulanan');
+  await page.getByRole('button', { name: 'Buat PDF' }).click();
+  await expect(page.getByText('1 halaman')).toBeVisible();
+  await expect(page.getByTitle('Pratinjau PDF')).toHaveCount(0);
+  const [file] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh PDF' }).click(),
+  ]);
+  expect(file.suggestedFilename()).toBe('laporan-bulanan.pdf');
+  const { readFile } = await import('node:fs/promises');
+  expect((await PDFDocument.load(await readFile(await file.path()))).getPageCount()).toBe(1);
+});
+
 test('HTML to Video previews local Canvas and downloads an animated MP4', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, 'html-video');
@@ -229,8 +254,16 @@ test('HTML to Video previews local Canvas and downloads an animated MP4', async 
     canvas.width = innerWidth;
     canvas.height = innerHeight;
     const ctx = canvas.getContext('2d');
-    function draw(ms) {
-      ctx.fillStyle = ms < 1000 ? '#ff0000' : '#0000ff';
+    const epoch = Date.now();
+    let color = '#ff0000', ticks = 0;
+    const interval = setInterval(() => {
+      if (++ticks === 2) clearInterval(interval);
+      if (new Date().getTime() === Date.now() && performance.now() === 1000 && Date.now() - epoch === 1000) {
+        color = '#0000ff';
+      }
+    }, 500);
+    function draw() {
+      ctx.fillStyle = color;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       requestAnimationFrame(draw);
     }
@@ -241,6 +274,7 @@ test('HTML to Video previews local Canvas and downloads an animated MP4', async 
   });
   await expect(page.getByLabel('Kode HTML')).toHaveValue(source);
   await page.getByLabel('Ukuran').selectOption('portrait');
+  await page.getByRole('combobox', { name: 'FPS', exact: true }).selectOption('24');
   await page.getByRole('button', { name: 'Pratinjau', exact: true }).click();
   const frame = page.locator('iframe[sandbox]');
   await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
@@ -288,6 +322,111 @@ test('HTML to Video previews local Canvas and downloads an animated MP4', async 
   await page.screenshot({ path: 'artifacts/local/html-video-export-390.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'artifacts/local/html-video-export-1440.png', fullPage: true });
+});
+
+test('HTML to Video composites CSS motion, SVG and canvas pixels into the same MP4', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'html-video');
+  const source = `<!doctype html><html class="composition"><head><style>
+    html.composition, body.scene { margin:0; }
+    canvas { display:block; width:100vw; height:100vh; }
+    #box { position:absolute; left:16px; top:16px; width:20px; height:20px;
+      background:#ff0000; animation:slide 600ms linear both; }
+    #box::after { content:""; display:block; width:6px; height:6px; background:#ffffff; }
+    @keyframes slide { to { transform:translateX(100px); } }
+    svg { position:absolute; left:0; top:70px; }
+  </style></head><body class="scene"><canvas></canvas><div id="box"></div>
+  <svg width="160" height="50"><rect x="5" y="5" width="18" height="20" fill="#0000ff">
+    <animate attributeName="x" from="5" to="60" dur="0.6s" fill="freeze"/>
+  </rect></svg>
+  <script>
+    const canvas=document.querySelector('canvas');
+    canvas.width=innerWidth; canvas.height=innerHeight;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#007733';
+    ctx.fillRect(0,0,innerWidth,innerHeight);
+  </script></body></html>`;
+  await page.getByLabel('Kode HTML').fill(source);
+  await page.getByRole('combobox', { name: 'Komposisi' }).selectOption('document');
+  await page.getByRole('combobox', { name: 'Ukuran' }).selectOption('portraitFullHd');
+  await page.getByRole('combobox', { name: 'Durasi' }).selectOption('1');
+  await page.getByRole('combobox', { name: 'FPS', exact: true }).selectOption('12');
+  await page.getByRole('button', { name: 'Pratinjau', exact: true }).click();
+  await expect(page.getByText('Pratinjau selesai.', { exact: true })).toBeVisible({ timeout: 12_000 });
+  const pixels = await page.getByLabel('Pratinjau animasi').evaluate((node: HTMLCanvasElement) => {
+    const ctx = node.getContext('2d')!;
+    return [[200, 100], [128, 26], [118, 18], [66, 86]].map(([x, y]) =>
+      Array.from(ctx.getImageData(x, y, 1, 1).data));
+  });
+  expect(pixels).toEqual([[0, 119, 51, 255], [255, 0, 0, 255], [255, 255, 255, 255], [0, 0, 255, 255]]);
+  await page.screenshot({ path: 'artifacts/local/html-video-document-390.png', fullPage: true });
+
+  await page.getByRole('button', { name: 'Ekspor MP4' }).click();
+  await expect(page.getByText('MP4 siap diunduh.', { exact: true })).toBeVisible({ timeout: 15_000 });
+  const [file] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh MP4' }).click(),
+  ]);
+  expect(file.suggestedFilename()).toBe('lunar-html.mp4');
+  await file.saveAs(info.outputPath('composited-scene.mp4'));
+  const samples = await page.getByLabel('Hasil MP4').evaluate(async (video: HTMLVideoElement) => {
+    if (!video.videoWidth) await new Promise<void>((resolve) => video.addEventListener('loadedmetadata', () => resolve(), { once: true }));
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d')!;
+    const sample = async (time: number, x: number) => {
+      await new Promise<void>((resolve) => {
+        video.addEventListener('seeked', () => resolve(), { once: true });
+        video.currentTime = time;
+      });
+      ctx.drawImage(video, 0, 0);
+      const [r, g] = ctx.getImageData(x, 26, 1, 1).data;
+      return r > g ? 'red' : 'green';
+    };
+    return [video.videoWidth, video.videoHeight, video.duration, await sample(0.1, 39), await sample(0.1, 128), await sample(0.85, 128)];
+  });
+  expect(samples).toEqual([1080, 1920, 1, 'red', 'green', 'red']);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/html-video-document-1440.png', fullPage: true });
+});
+
+test('HTML to Video previews pure HTML with WAAPI and rejects remote images in document mode', async ({ page, context }) => {
+  await open(page, 'html-video');
+  const source = page.getByLabel('Kode HTML');
+  await page.getByRole('combobox', { name: 'Komposisi' }).selectOption('document');
+  await page.getByRole('combobox', { name: 'Durasi' }).selectOption('1');
+  await page.getByRole('combobox', { name: 'FPS', exact: true }).selectOption('12');
+  const preview = page.getByRole('button', { name: 'Pratinjau', exact: true });
+  await source.fill(`<html><body style="margin:0;background:#442266"><div id="tile"
+    style="width:24px;height:24px;background:#ffff00"></div><script>
+    document.getElementById('tile').animate([{transform:'translateX(0px)'},{transform:'translateX(80px)'}],
+      {duration:400,fill:'both'});
+  </script></body></html>`);
+  await preview.click();
+  await expect(page.getByText('Pratinjau selesai.', { exact: true })).toBeVisible();
+  expect(await page.getByLabel('Pratinjau animasi').evaluate((node: HTMLCanvasElement) => {
+    const ctx = node.getContext('2d')!;
+    return [10, 90].map((x) => Array.from(ctx.getImageData(x, 10, 1, 1).data));
+  })).toEqual([[68, 34, 102, 255], [255, 255, 0, 255]]);
+
+  await source.fill(`<html><body style="margin:0;background:#442266">
+    <canvas width="20" height="20" style="position:absolute;top:32px;left:50px"></canvas><script>
+    const ctx=document.querySelector('canvas').getContext('2d');
+    ctx.fillStyle='#00ff99'; ctx.fillRect(0,0,20,20);
+  </script></body></html>`);
+  await preview.click();
+  await expect(page.getByText('Pratinjau selesai.', { exact: true })).toBeVisible();
+  expect(await page.getByLabel('Pratinjau animasi').evaluate((node: HTMLCanvasElement) =>
+    Array.from(node.getContext('2d')!.getImageData(55, 37, 1, 1).data))).toEqual([0, 255, 153, 255]);
+
+  const remote = 'https://example.invalid/sample.png';
+  let attempts = 0;
+  await context.route(remote, (route) => { attempts++; return route.abort(); });
+  await source.fill(`<html><body><img src="${remote}"></body></html>`);
+  await preview.click();
+  await expect(page.getByRole('alert')).toContainText('gambar data:');
+  expect(attempts).toBe(0);
+  await expect(page.locator('iframe[sandbox]')).toHaveCount(0);
 });
 
 test('HTML to Video previews native WebGL, stops and rejects external scripts', async ({ page }) => {
@@ -546,9 +685,63 @@ test('Animasi Teks 2D exports native timed Alight layers with the bundled font',
   ]);
   expect(font.suggestedFilename()).toBe('NotoSans-Regular.ttf');
   expect((await readFile((await font.path())!)).readUInt32BE(0)).toBe(0x00010000);
+  await page.getByText('Kurva waktu', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Pola waktu' }).selectOption('smooth');
+  const [timedFile] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh XML' }).click(),
+  ]);
+  const timedXml = await readFile(await timedFile.path(), 'utf8');
+  expect([...timedXml.matchAll(/<text [^>]+startTime="(\d+)"/g)].map(([, value]) => Number(value)))
+    .toEqual([0, 62, 178, 240]);
+  await page.getByText('Warna layer', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Pola warna' }).selectOption('mirror');
+  expect(await preview.locator('text').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('fill'))))
+    .toEqual(['#FFFFFF', '#FF8E00', '#FF8E00', '#FFFFFF']);
+  const [paletteFile] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh XML' }).click(),
+  ]);
+  const paletteXml = await readFile(await paletteFile.path(), 'utf8');
+  expect([...paletteXml.matchAll(/<fillColor value="([^"]+)"/g)].map(([, value]) => value))
+    .toEqual(['#FFFFFFFF', '#FFFF8E00', '#FFFF8E00', '#FFFFFFFF']);
   await page.screenshot({ path: 'artifacts/local/text-2d-export-390.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'artifacts/local/text-2d-export-1440.png', fullPage: true });
+});
+
+test('Animasi Teks 2D previews a user font locally and exports its Alight font reference', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { readFile } = await import('node:fs/promises');
+  const font = await readFile(new URL('../src/tools/text-to-vector/NotoSerif-Bold.ttf', import.meta.url));
+  const uploads: string[] = [];
+  context.on('request', (request) => { if (request.method() === 'POST') uploads.push(request.url()); });
+  await open(page, 'text-2d');
+  await page.getByRole('textbox', { name: 'Teks', exact: true }).fill('Lunar Serif');
+  await page.getByText('Font', { exact: true }).click();
+  const input = page.getByLabel('Font lokal (TTF atau OTF)');
+  await input.setInputFiles({ name: 'rusak.ttf', mimeType: 'font/ttf', buffer: Buffer.alloc(24) });
+  await expect(page.getByRole('alert')).toContainText('Font gagal dimuat');
+  await input.setInputFiles({ name: 'Lunar Serif Bold.ttf', mimeType: 'font/ttf', buffer: font });
+  const download = page.getByRole('button', { name: 'Unduh font LunarSerifBold.ttf' });
+  await expect(download).toBeVisible();
+  const preview = page.getByRole('img', { name: 'Pratinjau tata letak teks' });
+  const loaded = await preview.evaluate((node) => {
+    const family = getComputedStyle(node).fontFamily.split(',')[0].replaceAll('"', '');
+    return Array.from(document.fonts).some((face) => face.family === family && face.status === 'loaded');
+  });
+  expect(loaded).toBe(true);
+  const [fontFile] = await Promise.all([page.waitForEvent('download'), download.click()]);
+  expect(fontFile.suggestedFilename()).toBe('LunarSerifBold.ttf');
+  expect(await readFile(await fontFile.path())).toEqual(font);
+  const [xmlFile] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh XML' }).click(),
+  ]);
+  expect(await readFile(await xmlFile.path(), 'utf8')).toContain('font="imported?name=LunarSerifBold.ttf"');
+  await page.screenshot({ path: 'artifacts/local/text-2d-user-font-390.png', fullPage: true });
+  await page.getByRole('button', { name: 'Gunakan Noto Sans' }).click();
+  await expect(page.getByRole('link', { name: 'Unduh font Noto Sans' })).toBeVisible();
+  expect(await page.evaluate(() => Array.from(document.fonts).some((face) =>
+    face.family.startsWith('LunarText2dLocal')))).toBe(false);
+  expect(uploads).toEqual([]);
 });
 
 test('Text to Vector loads a real font and exports editable SVG and Alight XML paths', async ({ page }) => {
@@ -799,6 +992,11 @@ test('Anime Layer Splitter recovers an intact PNG from a damaged PSD and Motion 
   const report = JSON.parse(new TextDecoder().decode(entries.get('extraction-report.json')));
   expect(report).toMatchObject({ status: 'PARTIAL_SUCCESS', extracted: 1, failed: 1,
     errors: [{ index: 2, channel: 0, byteOffset: expect.any(Number) }] });
+  const manifest = JSON.parse(new TextDecoder().decode(entries.get('manifest.json')));
+  expect(manifest.records).toHaveLength(report.records);
+  expect(manifest.records[2]).toMatchObject({ status: 'FAILED', file: null });
+  expect(manifest.layers[0].file).toMatch(/^layers\//);
+  expect(entries.has(manifest.layers[0].file)).toBe(true);
   await page.screenshot({ path: 'artifacts/local/psd-recovery-result-390.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'artifacts/local/psd-recovery-result-1440.png', fullPage: true });
@@ -806,6 +1004,31 @@ test('Anime Layer Splitter recovers an intact PNG from a damaged PSD and Motion 
   await page.locator('input[type=file]').setInputFiles({ name: 'recovered.zip', mimeType: 'application/zip', buffer });
   await expect(page.getByText('4 × 4 px · 1 layer')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('Anime Layer Splitter falls back to the bounded Asu engine without a Worker', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: undefined });
+    Object.defineProperty(globalThis, 'OffscreenCanvas', { configurable: true, value: undefined });
+  });
+  await open(page, 'anime-layer-splitter');
+  const input = page.locator('input[type=file]');
+  await input.setInputFiles({ name: 'oversize.psd', mimeType: 'image/vnd.adobe.photoshop',
+    buffer: Buffer.alloc(8 * 1024 ** 2 + 1) });
+  await expect(page.getByRole('alert')).toContainText('PSD hingga 8 MiB');
+  await input.setInputFiles({ name: 'damaged.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: psdFixture('codec') });
+  await expect(page.getByText('1 / 1 layer')).toBeVisible();
+  await expect(page.locator('.local-tool img')).toBeVisible();
+  await page.getByRole('button', { name: 'Ekspor layer' }).click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Unduh ZIP' }).click()]);
+  const { readFile } = await import('node:fs/promises');
+  const { unzip } = await import('../src/tools/motion-2d/core');
+  const entries = await unzip(new Blob([new Uint8Array(await readFile(await file.path()))]));
+  const manifest = JSON.parse(new TextDecoder().decode(entries.get('manifest.json')));
+  expect(manifest).toMatchObject({ status: 'PARTIAL_SUCCESS', depth: 8 });
+  expect(entries.has(manifest.layers[0].file)).toBe(true);
+  await page.screenshot({ path: 'artifacts/local/psd-without-worker-390.png', fullPage: true });
 });
 
 test('Anime Layer Splitter exports 16-bit PNG and hands the ZIP to Motion 2D', async ({ page }) => {
@@ -825,7 +1048,7 @@ test('Anime Layer Splitter exports 16-bit PNG and hands the ZIP to Motion 2D', a
   const { unzip } = await import('../src/tools/motion-2d/core');
   const buffer = await readFile(await file.path());
   const entries = await unzip(new Blob([new Uint8Array(buffer)]));
-  const png = entries.get('001_Tone.png');
+  const png = entries.get('layers/001_Tone.png');
   expect(png?.[24]).toBe(16);
   expect(await sharp(png).metadata()).toMatchObject({ width: 2, height: 2, hasAlpha: true, depth: 'ushort' });
   await page.screenshot({ path: 'artifacts/local/psd-16bit-390.png', fullPage: true });
@@ -1051,6 +1274,38 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   await page.screenshot({ path: 'artifacts/local/motion-2d-editor-1440.png', fullPage: true });
 });
 
+test('Motion 2D measures actual preview frames and downloads the Asu benchmark', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { motionFixture } = await import('./motion-2d-fixture');
+  await open(page, 'motion-2d');
+  await page.locator('input[name=assets]').setInputFiles({
+    name: 'character.zip', mimeType: 'application/zip', buffer: await motionFixture(),
+  });
+  await expect(page.getByText('160 × 180 px · 7 layer')).toBeVisible();
+  await page.getByText('Kinerja pratinjau', { exact: true }).click();
+  const start = page.getByRole('button', { name: 'Uji 10 detik' });
+  await start.click();
+  await expect(page.getByText('Mengukur pratinjau…')).toBeVisible();
+  await page.getByRole('button', { name: 'Batalkan uji' }).click();
+  await expect(page.getByText('Pengukuran dihentikan.')).toBeVisible();
+  await start.click();
+  const download = page.getByRole('button', { name: 'Unduh laporan pratinjau' });
+  await expect(download).toBeEnabled({ timeout: 17_000 });
+  const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
+  expect(file.suggestedFilename()).toBe('motion-2d-benchmark.json');
+  const { readFile } = await import('node:fs/promises');
+  const result = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(result).toMatchObject({ source: [160, 180], viewport: [390, 844], layers: 7 });
+  expect(result.elapsedMs).toBeGreaterThanOrEqual(10000);
+  expect(result.fps).toBeGreaterThan(0);
+  expect(result.interval.p95Ms).toBeGreaterThan(0);
+  expect(result.estimatedTextureBytes).toBeGreaterThan(0);
+  expect(result.sizes[0]).toMatchObject({ frame: 0, width: 160, height: 180 });
+  await page.screenshot({ path: 'artifacts/local/motion-2d-benchmark-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/motion-2d-benchmark-1440.png', fullPage: true });
+});
+
 test('Motion 2D searches imported layers by name and part and uses the selection in the saved rig', async ({ page }) => {
   const { motionFixture } = await import('./motion-2d-fixture');
   const { readFile } = await import('node:fs/promises');
@@ -1090,4 +1345,78 @@ test('Motion 2D searches imported layers by name and part and uses the selection
   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Simpan rig'}).click()]);
   const output=JSON.parse(await readFile(await download.path(),'utf8'));
   expect(output.layers.find((layer:{role:string})=>layer.role==='arm')).toMatchObject({visible:false});
+});
+
+test('Crypto Market Scanner computes closed OHLCV and downloads the report locally', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('http://127.0.0.1:5173/');
+  await page.getByPlaceholder('Cari tools').fill('Crypto Market Scanner');
+  const card = page.getByRole('button', { name: /Crypto Market Scanner/ });
+  await expect(card.locator('[data-tool-icon=crypto-market] path')).toBeVisible();
+  await card.click();
+  await expect(page).toHaveURL(/#\/tools\/crypto-market$/);
+  const input = page.getByLabel('JSON OHLCV (m15, h1, d1)');
+  await input.fill('{}');
+  await page.getByRole('button', { name: 'Analisis candle' }).click();
+  await expect(page.getByRole('alert')).toContainText('15 menit');
+  const makeCandles = (interval: number) => {
+    const start = Math.floor(Date.now() / interval) * interval - interval * 60;
+    return Array.from({ length: 61 }, (_, index) => {
+      const openTime = start + index * interval, close = 100 + index;
+      return [openTime, close, close + 2, close - 2, close, 9, openTime + interval - 1];
+    });
+  };
+  await page.getByLabel('File OHLCV').setInputFiles({
+    name: 'candles.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ m15: makeCandles(900_000), h1: makeCandles(3_600_000), d1: makeCandles(86_400_000) })),
+  });
+  await expect(input).not.toHaveValue('');
+  await page.getByRole('button', { name: 'Analisis candle' }).click();
+  await expect(page.getByText('Konfluensi mikro')).toBeVisible();
+  await expect(page.getByText('RSI overbought')).toBeVisible();
+  const [file] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh hasil JSON' }).click(),
+  ]);
+  const { readFile } = await import('node:fs/promises');
+  const result = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(result.reports).toHaveLength(3);
+  expect(result.reports[0]).toMatchObject({
+    candles: 60, close: 159, support: 110, resistance: 161, ema9: 155, ema21: 149, ema50: 134.5,
+    rsi14: 100, atr: 4, volumeRatio: 1, macd: { line: 7, signal: 7, histogram: 0 },
+  });
+  await page.screenshot({ path: 'artifacts/local/crypto-market-result-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/crypto-market-result-1440.png', fullPage: true });
+});
+
+test('Prompt Studio compiles native image and motion blueprints and downloads results', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await open(page, 'prompt-studio');
+  await page.getByLabel('Subjek', { exact: true }).fill('Potret penjual bunga');
+  await page.getByLabel('Profil').selectOption('midjourney');
+  await page.getByLabel('Rasio aspek').selectOption('4:5');
+  await page.getByLabel('Teks persis').fill('PASAR  BUNGA');
+  await page.getByRole('button', { name: 'Susun prompt' }).click();
+  await expect(page.getByRole('textbox', { name: 'Prompt', exact: true })).toHaveValue(/the exact text "PASAR  BUNGA" verbatim/);
+  await expect(page.getByText('--ar 4 5')).toBeVisible();
+
+  await page.getByLabel('Profil').selectOption('universal-video');
+  await page.getByLabel('Gerak subjek').fill('arranges flowers');
+  await page.getByLabel('Gerak kamera').fill('slow dolly in');
+  await page.getByLabel('Timeline (maksimal empat baris)').fill('0–2s: Arrange flowers\n2–5s: Look up');
+  await page.getByRole('button', { name: 'Susun prompt' }).click();
+  await expect(page.getByRole('textbox', { name: 'Prompt', exact: true })).toHaveValue(/Camera motion: slow dolly in/);
+  const [file] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh JSON' }).click(),
+  ]);
+  const { readFile } = await import('node:fs/promises');
+  const result = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(result).toMatchObject({
+    profile: 'universal-video', negativePrompt: '', parameters: { aspectRatio: '4:5', motionStrength: 45 },
+    motionPlan: { subject: 'arranges flowers', camera: 'slow dolly in', timeline: ['0–2s: Arrange flowers', '2–5s: Look up'] },
+  });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await page.screenshot({ path: 'artifacts/local/prompt-studio-result-360.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/prompt-studio-result-1440.png', fullPage: true });
 });
