@@ -26,6 +26,7 @@ export const implementedTools=[
  {id:'motion-2d',name:'Motion 2D',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'motion-control',name:'Motion Control',mode:'offline',contractVersion:1,registration:registration('eksternal')},
  {id:'virus-scan',name:'Virus Scan',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'web-encryption',name:'Web Enkripsi V2',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'space-explorer',name:'Space Explorer',mode:'online',contractVersion:1,registration:registration('tools')},
  {id:'bmkg',name:'BMKG Indonesia',mode:'online',contractVersion:1,registration:registration('tools')},
 ] as const satisfies readonly ToolDefinition[];
