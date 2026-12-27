@@ -17,6 +17,7 @@ export const implementedTools=[
  {id:'remove-bg-editor',name:'Editor latar',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'remove-bg',name:'Remove BG',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'svg-to-alight-xml',name:'SVG → Alight XML',mode:'offline',contractVersion:1,registration:registration('converter')},
+ {id:'text-2d',name:'Animasi Teks 2D',mode:'offline',contractVersion:1,registration:registration('converter')},
  {id:'text-to-pdf',name:'Auto PDF',mode:'offline',contractVersion:1,registration:registration('converter')},
  {id:'quote-generator',name:'Quote Generator',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'text-to-vector',name:'Text to Vector',mode:'offline',contractVersion:1,registration:registration('tools')},

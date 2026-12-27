@@ -13,6 +13,7 @@ export const toolPages = {
  'remove-bg-editor':lazy(()=>import('./remove-bg-editor/ToolPage')),
  'remove-bg':lazy(()=>import('./remove-bg/ToolPage')),
  'svg-to-alight-xml':lazy(()=>import('./svg-to-alight-xml/ToolPage')),
+ 'text-2d':lazy(()=>import('./text-2d/ToolPage')),
  'text-to-pdf':lazy(()=>import('./text-to-pdf/ToolPage')),
  'quote-generator':lazy(()=>import('./quote-generator/ToolPage')),
  'text-to-vector':lazy(()=>import('./text-to-vector/ToolPage')),

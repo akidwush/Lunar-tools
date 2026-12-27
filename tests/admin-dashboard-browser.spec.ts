@@ -1,6 +1,8 @@
 import {test,expect,type Page} from '@playwright/test';
 import {implementedTools} from '../server/tools/manifest.ts';
 
+const pendingCount = implementedTools.length - 2;
+
 const owner='11111111-2222-4333-8444-555555555555';
 const member='66666666-7777-4888-8999-000000000000';
 
@@ -92,9 +94,9 @@ for(const width of [360,390,412,768,1024,1440]){
   await open.focus();
   await page.keyboard.press('Enter');
   const dialog=page.getByRole('dialog',{name:'Sinkronkan Tool'});
-  await expect(dialog.getByRole('listitem')).toHaveCount(20);
+  await expect(dialog.getByRole('listitem')).toHaveCount(pendingCount);
   await expect(dialog.getByText('Motion 2D',{exact:true})).toHaveCount(1);
-  await expect(dialog.getByText('Nonaktif',{exact:true})).toHaveCount(20);
+  await expect(dialog.getByText('Nonaktif',{exact:true})).toHaveCount(pendingCount);
   await expect(dialog.getByText('Tools · Member',{exact:true}).first()).toBeVisible();
   const kind=width<761?'mobile':'desktop';
   expect(await dialog.evaluate(el=>{
@@ -109,9 +111,9 @@ for(const width of [360,390,412,768,1024,1440]){
   if(width!==390)return;
 
   await open.click();
-  await dialog.getByRole('button',{name:'Daftarkan 20 tool nonaktif'}).click();
-  await expect(dialog.getByRole('status')).toHaveText('20 tool terdaftar.');
-  await expect(dialog.getByText('Terdaftar',{exact:true})).toHaveCount(20);
+  await dialog.getByRole('button',{name:`Daftarkan ${pendingCount} tool nonaktif`}).click();
+  await expect(dialog.getByRole('status')).toHaveText(`${pendingCount} tool terdaftar.`);
+  await expect(dialog.getByText('Terdaftar',{exact:true})).toHaveCount(pendingCount);
   await page.screenshot({path:'artifacts/admin/mobile-390-sync-result.png'});
   await dialog.getByRole('button',{name:'Tutup'}).click();
   await expect(page.getByRole('button',{name:/Motion 2D.*Nonaktif/i})).toBeVisible();
