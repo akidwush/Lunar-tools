@@ -69,3 +69,33 @@ export function psdFixture(damage?: 'codec' | 'offset' | 'metadata' | 'truncated
   );
   return damage === 'truncated' ? document.subarray(0, document.length - 12) : document;
 }
+
+export function psd16Fixture(tagged = true) {
+  const words = (values: number[]) => cat(...values.map(u16));
+  const alphaDeltas = [0x8001, 0x1005 - 0x8001, 0xf123, 0x0123 - 0xf123];
+  const channels: [number, Buffer][] = [
+    [0, cat(u16(0), words([0x1234, 0x1235, 0x00ff, 0xffff]))],
+    [1, cat(u16(1), u16(2), u16(5), Buffer.from([253, 0xab, 3, 0x02, 0xff, 0x02, 0x12]))],
+    [2, cat(u16(2), zlib.deflateSync(words([0x6543, 0xfedc, 1, 0x8002])))],
+    [-1, cat(u16(3), zlib.deflateSync(words(alphaDeltas)))],
+    [-2, cat(u16(0), words([0x8005, 0xff01]))],
+  ];
+  const mask = cat(u32(0), u32(1), u32(2), u32(2), Buffer.from([255, 0, 0, 0]));
+  const extra = cat(u32(mask.length), mask, u32(0), Buffer.from([4, 84, 111, 110, 101, 0, 0, 0]));
+  const layer = cat(
+    u16(1), u32(0), u32(1), u32(2), u32(3), u16(channels.length),
+    ...channels.map(([id, data]) => cat(u16(id), u32(data.length))),
+    str('8BIMnorm'), Buffer.from([255, 0, 0, 0]), u32(extra.length), extra,
+    ...channels.map(([, data]) => data),
+  );
+  const pad = (block: Buffer, n: number) => Buffer.alloc((n - block.length % n) % n);
+  const marker = Buffer.from('a');
+  const layerSection = tagged
+    ? cat(u32(0), u32(0), tag('shmd', marker), pad(marker, 4), tag('Lr16', layer), pad(layer, 4))
+    : cat(u32(layer.length), layer, pad(layer, 2), u32(0));
+  return cat(
+    str('8BPS'), u16(1), Buffer.alloc(6), u16(3), u32(2), u32(3), u16(16), u16(3),
+    u32(0), u32(0), u32(layerSection.length), layerSection,
+    u16(0), Buffer.alloc(3 * 2 * 3 * 2), // Merged 16-bit RGB composite.
+  );
+}

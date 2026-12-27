@@ -58,7 +58,7 @@ export default function Layers() {
           const rows = data.layers.filter((l) => l.pixel).reverse();
           list(rows);
           choose(rows.map((l) => l.index));
-          dimensions(data.width + ' × ' + data.height + ' px');
+          dimensions(data.width + ' × ' + data.height + ' px · ' + data.depth + '-bit');
           break;
         }
         case 'thumbnail':
@@ -88,7 +88,7 @@ export default function Layers() {
   return (
     <Studio title="Anime Layer Splitter">
       <label>
-        PSD RGB 8-bit · 64 MiB
+        PSD RGB 8/16-bit · 64 MiB
         <input
           type="file"
           accept=".psd"
