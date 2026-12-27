@@ -229,8 +229,16 @@ test('HTML to Video previews local Canvas and downloads an animated MP4', async 
     canvas.width = innerWidth;
     canvas.height = innerHeight;
     const ctx = canvas.getContext('2d');
-    function draw(ms) {
-      ctx.fillStyle = ms < 1000 ? '#ff0000' : '#0000ff';
+    const epoch = Date.now();
+    let color = '#ff0000', ticks = 0;
+    const interval = setInterval(() => {
+      if (++ticks === 2) clearInterval(interval);
+      if (new Date().getTime() === Date.now() && performance.now() === 1000 && Date.now() - epoch === 1000) {
+        color = '#0000ff';
+      }
+    }, 500);
+    function draw() {
+      ctx.fillStyle = color;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       requestAnimationFrame(draw);
     }
@@ -241,6 +249,7 @@ test('HTML to Video previews local Canvas and downloads an animated MP4', async 
   });
   await expect(page.getByLabel('Kode HTML')).toHaveValue(source);
   await page.getByLabel('Ukuran').selectOption('portrait');
+  await page.getByRole('combobox', { name: 'FPS', exact: true }).selectOption('24');
   await page.getByRole('button', { name: 'Pratinjau', exact: true }).click();
   const frame = page.locator('iframe[sandbox]');
   await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
@@ -799,6 +808,11 @@ test('Anime Layer Splitter recovers an intact PNG from a damaged PSD and Motion 
   const report = JSON.parse(new TextDecoder().decode(entries.get('extraction-report.json')));
   expect(report).toMatchObject({ status: 'PARTIAL_SUCCESS', extracted: 1, failed: 1,
     errors: [{ index: 2, channel: 0, byteOffset: expect.any(Number) }] });
+  const manifest = JSON.parse(new TextDecoder().decode(entries.get('manifest.json')));
+  expect(manifest.records).toHaveLength(report.records);
+  expect(manifest.records[2]).toMatchObject({ status: 'FAILED', file: null });
+  expect(manifest.layers[0].file).toMatch(/^layers\//);
+  expect(entries.has(manifest.layers[0].file)).toBe(true);
   await page.screenshot({ path: 'artifacts/local/psd-recovery-result-390.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'artifacts/local/psd-recovery-result-1440.png', fullPage: true });
@@ -825,7 +839,7 @@ test('Anime Layer Splitter exports 16-bit PNG and hands the ZIP to Motion 2D', a
   const { unzip } = await import('../src/tools/motion-2d/core');
   const buffer = await readFile(await file.path());
   const entries = await unzip(new Blob([new Uint8Array(buffer)]));
-  const png = entries.get('001_Tone.png');
+  const png = entries.get('layers/001_Tone.png');
   expect(png?.[24]).toBe(16);
   expect(await sharp(png).metadata()).toMatchObject({ width: 2, height: 2, hasAlpha: true, depth: 'ushort' });
   await page.screenshot({ path: 'artifacts/local/psd-16bit-390.png', fullPage: true });
@@ -1090,4 +1104,78 @@ test('Motion 2D searches imported layers by name and part and uses the selection
   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Simpan rig'}).click()]);
   const output=JSON.parse(await readFile(await download.path(),'utf8'));
   expect(output.layers.find((layer:{role:string})=>layer.role==='arm')).toMatchObject({visible:false});
+});
+
+test('Crypto Market Scanner computes closed OHLCV and downloads the report locally', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('http://127.0.0.1:5173/');
+  await page.getByPlaceholder('Cari tools').fill('Crypto Market Scanner');
+  const card = page.getByRole('button', { name: /Crypto Market Scanner/ });
+  await expect(card.locator('[data-tool-icon=crypto-market] path')).toBeVisible();
+  await card.click();
+  await expect(page).toHaveURL(/#\/tools\/crypto-market$/);
+  const input = page.getByLabel('JSON OHLCV (m15, h1, d1)');
+  await input.fill('{}');
+  await page.getByRole('button', { name: 'Analisis candle' }).click();
+  await expect(page.getByRole('alert')).toContainText('15 menit');
+  const makeCandles = (interval: number) => {
+    const start = Math.floor(Date.now() / interval) * interval - interval * 60;
+    return Array.from({ length: 61 }, (_, index) => {
+      const openTime = start + index * interval, close = 100 + index;
+      return [openTime, close, close + 2, close - 2, close, 9, openTime + interval - 1];
+    });
+  };
+  await page.getByLabel('File OHLCV').setInputFiles({
+    name: 'candles.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ m15: makeCandles(900_000), h1: makeCandles(3_600_000), d1: makeCandles(86_400_000) })),
+  });
+  await expect(input).not.toHaveValue('');
+  await page.getByRole('button', { name: 'Analisis candle' }).click();
+  await expect(page.getByText('Konfluensi mikro')).toBeVisible();
+  await expect(page.getByText('RSI overbought')).toBeVisible();
+  const [file] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh hasil JSON' }).click(),
+  ]);
+  const { readFile } = await import('node:fs/promises');
+  const result = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(result.reports).toHaveLength(3);
+  expect(result.reports[0]).toMatchObject({
+    candles: 60, close: 159, support: 110, resistance: 161, ema9: 155, ema21: 149, ema50: 134.5,
+    rsi14: 100, atr: 4, volumeRatio: 1, macd: { line: 7, signal: 7, histogram: 0 },
+  });
+  await page.screenshot({ path: 'artifacts/local/crypto-market-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/crypto-market-1440.png', fullPage: true });
+});
+
+test('Prompt Studio compiles native image and motion blueprints and downloads results', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await open(page, 'prompt-studio');
+  await page.getByLabel('Subjek', { exact: true }).fill('Potret penjual bunga');
+  await page.getByLabel('Profil').selectOption('midjourney');
+  await page.getByLabel('Rasio aspek').selectOption('4:5');
+  await page.getByLabel('Teks persis').fill('PASAR  BUNGA');
+  await page.getByRole('button', { name: 'Susun prompt' }).click();
+  await expect(page.getByLabel('Prompt', { exact: true })).toHaveValue(/the exact text "PASAR  BUNGA" verbatim/);
+  await expect(page.getByText('--ar 4 5')).toBeVisible();
+
+  await page.getByLabel('Profil').selectOption('universal-video');
+  await page.getByLabel('Gerak subjek').fill('arranges flowers');
+  await page.getByLabel('Gerak kamera').fill('slow dolly in');
+  await page.getByLabel('Timeline (maksimal empat baris)').fill('0–2s: Arrange flowers\n2–5s: Look up');
+  await page.getByRole('button', { name: 'Susun prompt' }).click();
+  await expect(page.getByLabel('Prompt', { exact: true })).toHaveValue(/Camera motion: slow dolly in/);
+  const [file] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh JSON' }).click(),
+  ]);
+  const { readFile } = await import('node:fs/promises');
+  const result = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(result).toMatchObject({
+    profile: 'universal-video', negativePrompt: '', parameters: { aspectRatio: '4:5', motionStrength: 45 },
+    motionPlan: { subject: 'arranges flowers', camera: 'slow dolly in', timeline: ['0–2s: Arrange flowers', '2–5s: Look up'] },
+  });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await page.screenshot({ path: 'artifacts/local/prompt-studio-360.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/prompt-studio-1440.png', fullPage: true });
 });

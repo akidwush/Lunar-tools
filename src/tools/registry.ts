@@ -3,6 +3,8 @@ import type {ToolId} from '../../server/tools/manifest';
 export const toolPages = {
  'auto-trace':lazy(async()=>{await import('./auto-trace.css');return import('./AutoTrace')}),
  'image-upscale':lazy(()=>import('./image-upscale/ToolPage')),
+ 'prompt-studio':lazy(()=>import('./prompt-studio/ToolPage')),
+ 'crypto-market':lazy(()=>import('./crypto-market/ToolPage')),
  'qr-generator':lazy(()=>import('./qr-generator/ToolPage')),
  'html-video':lazy(()=>import('./html-video/ToolPage')),
  'image-to-png':lazy(()=>import('./image-to-png/ToolPage')),

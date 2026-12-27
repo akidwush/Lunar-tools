@@ -1,3 +1,4 @@
+import { PreviewBudget, previewScale } from './preview-budget.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { solveArm } from './articulation.ts';
@@ -97,4 +98,17 @@ test('each rig gesture is one undo and an edit after undo discards redo', async 
     state = rigHistory(state, { type: 'edit', change: (rig) => ({ ...rig, face: { ...rig.face, x: i } }) });
   }
   assert.equal(state.past.length, 50);
+});
+
+
+test('Motion 2D scales only the playback framebuffer and recovers after sustained fast frames', () => {
+  const budget = new PreviewBudget();
+  for (let time = 0; time <= 1250; time += 50) budget.sample(time);
+  assert.equal(budget.quality, 2 / 3);
+  assert.equal(previewScale(0.5, 3, budget.quality, false), 0.5);
+  assert.equal(previewScale(0.5, 3, budget.quality, true), 1);
+  budget.reset();
+  for (let time = 2000; time <= 8400; time += 16) budget.sample(time);
+  assert.equal(budget.quality, 1);
+  assert.equal(previewScale(0.5, 3, budget.quality, false), 0.75);
 });

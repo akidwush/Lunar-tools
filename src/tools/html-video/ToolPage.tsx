@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { exportFixed } from '../motion-2d/video';
 import { Studio, save, useUrl } from '../shared/Local';
-import { MAX_HTML_BYTES, withCanvasScene } from './sandbox';
+import { HTML_VIDEO_FPS, MAX_HTML_BYTES, withCanvasScene } from './sandbox';
 import './styles.css';
 
-const sizes = { landscape: [640, 360], portrait: [360, 640], square: [480, 480] } as const;
-const FPS = 30;
+const sizes = {
+  landscape: [640, 360], portrait: [360, 640], square: [480, 480],
+  landscapeHd: [1280, 720], portraitHd: [720, 1280], squareHd: [960, 960],
+} as const;
 const example = `<!doctype html>
 <html lang="id">
 <head><title>Orbit</title></head>
@@ -43,6 +45,7 @@ export default function HtmlVideo() {
   const [source, setSource] = useState('');
   const [size, setSize] = useState<keyof typeof sizes>('landscape');
   const [seconds, setSeconds] = useState(4);
+  const [fps, setFps] = useState<(typeof HTML_VIDEO_FPS)[number]>(30);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [video, setVideo] = useState<Blob>();
@@ -92,13 +95,13 @@ export default function HtmlVideo() {
     const controller = new AbortController();
     active.current = controller;
     const { signal } = controller;
-    const count = seconds * FPS;
+    const count = seconds * fps;
     clearOutput();
     setBusy(true);
     setProgress(0);
     setStatus(exportVideo ? 'Mengekspor MP4…' : 'Menyiapkan pratinjau…');
     try {
-      await withCanvasScene(source, canvas, signal, async (capture) => {
+      await withCanvasScene(source, canvas, signal, fps, count, async (capture) => {
         let last = -1;
         async function render(index: number) {
           if (index === last) return;
@@ -108,14 +111,14 @@ export default function HtmlVideo() {
         }
         if (exportVideo) {
           const result = await exportFixed(canvas, (phase) => render(Math.round(phase * count)),
-            seconds, FPS, (done) => setProgress(done), true, false, signal, true);
+            seconds, fps, (done) => setProgress(done), true, false, signal, true);
           signal.throwIfAborted();
           setVideo(result);
           setStatus('MP4 siap diunduh.');
         } else {
           const started = performance.now();
           for (let index = 0; index < count; index++) {
-            const delay = started + index * 1000 / FPS - performance.now();
+            const delay = started + index * 1000 / fps - performance.now();
             if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
             await render(index);
             if (index % 8 === 0) setProgress(index);
@@ -137,7 +140,6 @@ export default function HtmlVideo() {
   }
 
   return <Studio title="HTML → Video">
-    <p>Ubah animasi Canvas atau WebGL dari satu file HTML menjadi MP4. Ekspor berjalan di browser tanpa audio.</p>
     <label>File HTML<input type="file" accept=".html,.htm,text/html" disabled={busy}
       onChange={(event) => { void readFile(event.target.files?.[0]); event.target.value = ''; }} /></label>
     <label>Kode HTML<textarea rows={8} spellCheck={false} maxLength={MAX_HTML_BYTES}
@@ -148,24 +150,24 @@ export default function HtmlVideo() {
       <label>Ukuran<select value={size} disabled={busy} onChange={(event) => {
         clearOutput(); setSize(event.target.value as keyof typeof sizes);
       }}>
-        <option value="landscape">640 × 360</option>
-        <option value="portrait">360 × 640</option>
-        <option value="square">480 × 480</option>
-      </select></label>
+        {Object.entries(sizes).map(([id, [w, h]]) => <option key={id} value={id}>{w} × {h}</option>)}</select></label>
       <label>Durasi<select value={seconds} disabled={busy} onChange={(event) => {
         clearOutput(); setSeconds(Number(event.target.value));
       }}>
-        <option value="4">4 detik</option>
-        <option value="5">5 detik</option>
-        <option value="6">6 detik</option>
-      </select></label>
+        {Array.from({ length: 12 }, (_, index) => index + 1)
+          .map((value) => <option key={value} value={value}>{value} detik</option>)}</select></label>
+      <label>FPS<select value={fps} disabled={busy} onChange={(event) => {
+        const rate = HTML_VIDEO_FPS.find((value) => value === Number(event.target.value));
+        if (rate !== undefined) { clearOutput(); setFps(rate); }
+      }}>
+        {HTML_VIDEO_FPS.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
     </div>
     <canvas className="html-video-preview" ref={preview} width={width} height={height}
       hidden={!hasFrame || Boolean(url)} aria-label="Pratinjau animasi" />
     {url && <video className="html-video-preview" src={url} controls playsInline aria-label="Hasil MP4" />}
     {status && <p role="status">{status}</p>}
     {error && <p role="alert">{error}</p>}
-    {busy && <progress aria-label="Progres render" max={seconds * FPS} value={progress} />}
+    {busy && <progress aria-label="Progres render" max={seconds * fps} value={progress} />}
     <div className="pair">
       <button type="button" disabled={busy || !source.trim()} onClick={() => void run(false)}>Pratinjau</button>
       <button className="primary" type="button" disabled={busy || !source.trim()}

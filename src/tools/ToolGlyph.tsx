@@ -2,6 +2,8 @@ import { isImplementedTool, type ToolId } from '../../server/tools/manifest';
 
 // Geometry shares the launcher's stroke, viewBox and foreground color.
 const paths: Partial<Record<ToolId, string>> = {
+  'prompt-studio': 'M13 3H5v18h14v-7M8 8h3m-3 4h2m-2 4h7m-3-4 1-4 6-6 3 3-6 6z',
+  'crypto-market': 'M6 3v3m0 8v7M3 6h6v8H3zm9-4v8m0 7v5m-3-12h6v7H9zm9-8v3m0 6v5m-3-11h6v6h-6z',
   'qr-generator': 'M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM13 13h3v3h-3zM20 13v3m-7 4h3m3-1h2v2',
   'image-to-png': 'M3 7V4h12l6 6v10H3V7m12-3v6h6M4 18l5-6 5 5 2-2 4 4M7 8h.5',
   morse: 'M3 7h.5M7 7h10m3.5 0h.5M3 12h6m3 0h.5M16 12h5M3 17h.5M7 17h.5M11 17h.5M15 17h6',

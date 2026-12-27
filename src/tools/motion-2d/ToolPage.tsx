@@ -11,6 +11,7 @@ import type { Binding, Moves, Point, Project, Rig, Role } from './types.ts';
 import { MAX_RIG_BYTES, readRig } from './rig-file.ts';
 import { emptyHistory, rigHistory } from './rig-history.ts';
 import { matchesAdvice, recommend } from './assistant.ts';
+import { PreviewBudget, previewScale } from './preview-budget';
 import MotionStage, { fittedView, focusView, zoomView } from './MotionStage';
 import LayerPicker from './LayerPicker';
 import { recordCompatible } from './record-compatible.ts';
@@ -126,8 +127,10 @@ export default function Motion2D() {
   const liveRig = useMemo(() => rig && draftPoint
     ? moveRigPoint(rig, pointTrack, selected, boneIndex, eyeIndex, chainIndex, jointIndex, draftPoint)
     : rig, [rig, draftPoint, pointTrack, selected, boneIndex, eyeIndex, chainIndex, jointIndex]);
-  const playback = useRef({ options, playing, rig: liveRig });
-  useLayoutEffect(() => { playback.current = { options, playing, rig: liveRig }; }, [options, playing, liveRig]);
+  const playback = useRef({ options, playing, rig: liveRig, editing: manual });
+  useLayoutEffect(() => {
+    playback.current = { options, playing, rig: liveRig, editing: manual };
+  }, [options, playing, liveRig, manual]);
   useEffect(() => () => job.current?.abort(), []);
   useEffect(() => {
     if (!project || !canvas.current || !stage.current) return;
@@ -143,9 +146,16 @@ export default function Motion2D() {
       let lastPhase = -1;
       let resizePending = true;
       let ready = false;
+      const budget = new PreviewBudget();
+      const mobile = matchMedia('(max-width: 768px)');
+      let wrapperWidth = wrapper.clientWidth;
       const resize = () => {
-        const scale = Math.min(1, 2048 / Math.max(project.w, project.h),
-          (wrapper.clientWidth * Math.min(devicePixelRatio, 2)) / project.w);
+        const { playing, editing } = playback.current;
+        const displayScale = wrapperWidth / source.w;
+        const useBudget = mobile.matches || Math.max(source.w, source.h) > 2048;
+        const density = useBudget ? previewScale(displayScale, devicePixelRatio, budget.quality, editing || !playing)
+          : Math.min(1, displayScale * Math.min(devicePixelRatio, 2));
+        const scale = Math.min(2048 / Math.max(source.w, source.h), density);
         const width = Math.max(1, Math.round(project.w * scale)), height = Math.max(1, Math.round(project.h * scale));
         if (element.width !== width || element.height !== height) {
           element.width = width;
@@ -153,11 +163,19 @@ export default function Motion2D() {
           resizePending = true;
         }
       };
-      const observer = new ResizeObserver(resize);
+      const observer = new ResizeObserver(() => { wrapperWidth = wrapper.clientWidth; resize(); });
       resize();
       observer.observe(wrapper);
+      const resetBudget = () => budget.reset();
+      document.addEventListener('visibilitychange', resetBudget);
       function render(time: number) {
-        const { playing: moving, options: values, rig: activeRig } = playback.current;
+        const { playing: moving, options: values, rig: activeRig, editing } = playback.current;
+        if (moving && !editing && !document.hidden && (mobile.matches || Math.max(source.w, source.h) > 2048)) {
+          budget.sample(time);
+        } else {
+          budget.reset();
+        }
+        resize();
         if (moving) nowPhase.current = (nowPhase.current + Math.min(100, time - prev) / ((values.duration ?? 5) * 1000)) % 1;
         prev = time;
         const rigChanged = lastRig !== activeRig;
@@ -183,6 +201,7 @@ export default function Motion2D() {
       frame = requestAnimationFrame(render);
       return () => {
         observer.disconnect();
+        document.removeEventListener('visibilitychange', resetBudget);
         cancelAnimationFrame(frame);
         instance.dispose();
         renderer.current = null;

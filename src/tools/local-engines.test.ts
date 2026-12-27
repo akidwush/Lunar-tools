@@ -254,3 +254,29 @@ test('Auto PDF paginates sections and enforces character limits', async () => {
   assert.equal((await PDFDocument.load(result.bytes)).getTitle(), 'Bagian');
   await assert.rejects(paginate({ sections: [{ ...s, content: 'a'.repeat(80001) }], filename: '' }));
 });
+
+
+test('10 flat text presets generate native Alight tracks and valid short-layer timing', async () => {
+  const { initialSettings, motions, planText, textXml } = await import('./text-2d/engine.ts');
+  assert.equal(Object.keys(motions).length, 10);
+  for (const motion of Object.keys(motions) as (keyof typeof motions)[]) {
+    const settings = { ...initialSettings, motion, extend: false, duration: 1000 };
+    const input = planText('Li na', settings);
+    const xml = textXml(input, settings);
+    assert.equal(input.units.length, 4);
+    assert.ok([...xml.matchAll(/<kf t="([\d.]+)"/g)].every(([, time]) => Number(time) <= 1));
+    if (motion === 'moveBounce') {
+      assert.equal((xml.match(/<nullobj /g) ?? []).length, 3);
+      assert.match(xml, /<text id="10" label="L" parent="9"/);
+    }
+    if (motion === 'elastic') assert.match(xml, /<rotation>.*local elastic.*<\/rotation>/);
+    for (const [, track] of xml.matchAll(/<location>([^]*?)<\/location>/g)) {
+      const times = [...track.matchAll(/<kf t="([\d.]+)"/g)].map(([, time]) => Number(time));
+      assert.ok(times.every((time, index) => !index || time >= times[index - 1]));
+    }
+    if (motion === 'randomInOut') {
+      assert.match(xml, /v="72.167000,112.667000,0.000000"/);
+      assert.equal((xml.match(/<location><kf [^<]+(?:<kf [^<]+){5}<\/location>/g) ?? []).length, 4);
+    }
+  }
+});

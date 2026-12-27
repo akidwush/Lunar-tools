@@ -359,39 +359,45 @@ test('existing user management accepts membership updates but rejects new admin 
  }finally{adminActive=false;}
 });
 
-test('Motion 2D catalog entry follows registration and owner activation',async()=>{
- const originalCategory=category;
- const autoTrace={...tool,id:'auto-trace',name:'Auto Trace',category_id:'tools',access_policy:'vvip',active:true,maintenance:false};
- const motion={...autoTrace,id:'motion-2d',name:'Motion 2D',access_policy:'member',active:false};
- const path='/api/tools/motion-2d';
- const visible=async(member:boolean)=>{
-  const response=await call('/api/catalog',{member});
-  assert.equal(response.status,200);
-  return (await response.json()).tools.map(({id,allowed}:{id:string;allowed:boolean})=>({id,allowed}));
- };
- try{
-  category={id:'tools',name:'Tools',active:true};
-  catalogRows=[];
-  assert.deepEqual(await visible(false),[]);
-  assert.equal((await call(path,{member:true})).status,404);
+for(const {id,name} of [
+ {id:'motion-2d',name:'Motion 2D'},
+ {id:'crypto-market',name:'Crypto Market Scanner'},
+ {id:'prompt-studio',name:'Prompt Studio'},
+]){
+ test(id+' catalog entry follows registration and owner activation',async()=>{
+  const originalCategory=category;
+  const autoTrace={...tool,id:'auto-trace',name:'Auto Trace',category_id:'tools',access_policy:'vvip',active:true,maintenance:false};
+  const pending={...autoTrace,id,name,access_policy:'member',active:false};
+  const path='/api/tools/'+id;
+  const visible=async(member:boolean)=>{
+   const response=await call('/api/catalog',{member});
+   assert.equal(response.status,200);
+   return (await response.json()).tools.map(({id,allowed}:{id:string;allowed:boolean})=>({id,allowed}));
+  };
+  try{
+   category={id:'tools',name:'Tools',active:true};
+   catalogRows=[];
+   assert.deepEqual(await visible(false),[]);
+   assert.equal((await call(path,{member:true})).status,404);
 
-  catalogRows=[autoTrace];
-  assert.deepEqual(await visible(false),[{id:'auto-trace',allowed:false}]);
-  assert.equal((await call(path,{member:true})).status,404);
+   catalogRows=[autoTrace];
+   assert.deepEqual(await visible(false),[{id:'auto-trace',allowed:false}]);
+   assert.equal((await call(path,{member:true})).status,404);
 
-  catalogRows=[autoTrace,motion];
-  assert.deepEqual(await visible(true),[{id:'auto-trace',allowed:false}]);
-  assert.equal((await call(path,{member:true})).status,403);
+   catalogRows=[autoTrace,pending];
+   assert.deepEqual(await visible(true),[{id:'auto-trace',allowed:false}]);
+   assert.equal((await call(path,{member:true})).status,403);
 
-  catalogRows=[autoTrace,{...motion,active:true}];
-  assert.deepEqual(await visible(false),[{id:'auto-trace',allowed:false},{id:'motion-2d',allowed:false}]);
-  assert.deepEqual(await visible(true),[{id:'auto-trace',allowed:false},{id:'motion-2d',allowed:true}]);
-  assert.equal((await call(path)).status,403);
-  const member=await call(path,{member:true});
-  assert.equal(member.status,200);
-  assert.equal((await member.json()).tool.id,'motion-2d');
- }finally{
-  catalogRows=undefined;
-  category=originalCategory;
- }
-});
+   catalogRows=[autoTrace,{...pending,active:true}];
+   assert.deepEqual(await visible(false),[{id:'auto-trace',allowed:false},{id,allowed:false}]);
+   assert.deepEqual(await visible(true),[{id:'auto-trace',allowed:false},{id,allowed:true}]);
+   assert.equal((await call(path)).status,403);
+   const member=await call(path,{member:true});
+   assert.equal(member.status,200);
+   assert.equal((await member.json()).tool.id,id);
+  }finally{
+   catalogRows=undefined;
+   category=originalCategory;
+  }
+ });
+}

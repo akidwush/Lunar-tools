@@ -4,7 +4,7 @@ Katalog Asu `d7ebeeed21e9c205fb3105ed5adc3af15cd0ee6f` memuat **53 ID** di `asse
 
 ## Sudah tersedia di baseline
 
-- [x] `motion2d` → Motion 2D
+- [x] `motion2d` → Motion 2D. Anggaran framebuffer adaptif Asu untuk pratinjau di ponsel dan kanvas besar.
 - [x] `avatarstudio` → Avatar Studio
 - [x] `virusscan` → Virus Scan
 - [x] `bmkg` → BMKG Indonesia
@@ -22,18 +22,18 @@ Katalog Asu `d7ebeeed21e9c205fb3105ed5adc3af15cd0ee6f` memuat **53 ID** di `asse
 - [x] `bigjpg-nexora` → Perbesar Gambar 4x
 - [x] `quotegenerator` → Quote Generator Lunar, kutipan monokrom dengan sorotan dan unduhan JPG. [Asu](https://github.com/akidwush/Asu-memek-work-bangsat/blob/d7ebeeed21e9c205fb3105ed5adc3af15cd0ee6f/assets/config.js#L822) · [Lunar](https://github.com/akidwush/Lunar-tools/blob/5de00854f2dc1367bce035d282ddec4507a6e519/docs/tools/quote-generator.md)
 - [x] `qrgen` → QR Generator
-- [x] `animelayers` → Anime Layer Splitter
+- [x] `animelayers` → Anime Layer Splitter. ZIP pemulihan memuat PNG di `layers/`, rekaman lengkap, dan status tiap layer.
 
 Tiga ID Lunar lainnya adalah `image-to-png`, `remove-bg-editor`, dan `winrate-calculator`. Dukungan PSD 16-bit dan pemilih layer yang bisa dicari menambah kemampuan pada ID yang sudah ada.
 
-## Tersedia di draft integrasi
+## Tersedia di main sejak PR #36
 
-- [ ] `motioncontrol` → `motion-control`. Direktori lokal dengan tautan ke provider yang dipilih pengguna. [PR #30](https://github.com/akidwush/Lunar-tools/pull/30)
-- [ ] `webencryption` → `web-encryption`. Port format arsip V2 dan impor V1 serta V2. Dekripsi dilakukan lokal melalui tool dengan hasil berupa source HTML. [PR #32](https://github.com/akidwush/Lunar-tools/pull/32)
-- [ ] `htmlvideo` → `html-video`. Subset offline Canvas2D/WebGL mandiri. [PR #34](https://github.com/akidwush/Lunar-tools/pull/34)
-- [ ] `text2d` → `text-2d`. Subset Blur dan Blur Up dengan Noto Sans OFL. [PR #35](https://github.com/akidwush/Lunar-tools/pull/35)
+- [x] `motioncontrol` → `motion-control`. Direktori lokal dengan tautan ke provider yang dipilih pengguna. [PR #30](https://github.com/akidwush/Lunar-tools/pull/30)
+- [x] `webencryption` → `web-encryption`. Port format arsip V2 dan impor V1 serta V2. Dekripsi dilakukan lokal melalui tool dengan hasil berupa source HTML. [PR #32](https://github.com/akidwush/Lunar-tools/pull/32)
+- [x] `htmlvideo` → `html-video`. Port parsial. Canvas2D/WebGL offline, clock timer deterministik, hingga 12 detik pada 12–60 FPS dan HD 720p. Komposisi CSS/DOM dan runtime eksternal masih di luar subset. [PR #34](https://github.com/akidwush/Lunar-tools/pull/34)
+- [x] `text2d` → `text-2d`. Port parsial. Sepuluh preset numerik native dengan Noto Sans OFL, termasuk Bounce Move dan Random In & Out. Style FX dan pustaka font sumber masih menunggu izin aset. [PR #35](https://github.com/akidwush/Lunar-tools/pull/35)
 
-Manifest draft integrasi memuat 26 ID. Status di bagian ini masih menunggu review dan merge ke `main`. [PR #31](https://github.com/akidwush/Lunar-tools/pull/31) menambah ekspor PSD 16-bit dan [PR #33](https://github.com/akidwush/Lunar-tools/pull/33) menambah pencarian layer pada tool yang sudah tersedia.
+PR #36 masuk ke `main` di `3895b18` dengan 26 ID. Manifest lanjutan memuat 28 ID, termasuk 25 pemetaan Asu dan tiga tool khusus Lunar. [PR #31](https://github.com/akidwush/Lunar-tools/pull/31) menambah ekspor PSD 16-bit dan [PR #33](https://github.com/akidwush/Lunar-tools/pull/33) menambah pencarian layer pada tool yang sudah tersedia.
 
 ## Suite FF dan ML
 
@@ -58,8 +58,9 @@ Tree Asu yang diperiksa mempunyai pemberitahuan lisensi untuk beberapa dependenc
 - [ ] `presetfinder` · Pencarian TikTok melalui TikWM.
 - [ ] `aiimage`, `aivideo` · Puter bergantung pada sesi dan kuota pengguna.
 - [ ] `animegallery`, `elevenlabs` · Galeri bergantung pada sumber gambar. Studio suara bergantung pada provider dan hak atas suara.
-- [ ] `promptgenerate`, `documentai` · Mode produksi bergantung pada model dan konfigurasi server.
-- [ ] `cryptomarket` · CoinGecko untuk market data dan jalur analisis tersendiri.
+- [x] `promptgenerate` → `prompt-studio`. Compiler asli menyusun prompt gambar dan video dari blueprint yang diisi pengguna. Analisis referensi dan pembuatan blueprint otomatis masih menunggu konfigurasi Gemini. [Dokumentasi](tools/prompt-studio.md)
+- [ ] `documentai` · Ringkasan, ekstraksi semantik, dan tanya jawab menunggu model dan konfigurasi server.
+- [x] `cryptomarket` → `crypto-market`. Engine analisis OHLCV berjalan lokal dengan data 15 menit, 1 jam, dan harian dari pengguna. Katalog pasar, trending, dan metrik global masih menunggu kontrak provider. [Dokumentasi](tools/crypto-market.md)
 - [ ] `ocrintel`, `ipintel`, `webintel` · Masing-masing bergantung pada OCR.Space, IPinfo, dan PageSpeed untuk perilaku referensi.
 - [ ] `alightpremium` · Akses layanan dan entitlement premium.
 - [ ] `fotolink` · Penyimpanan dan publikasi foto pengguna memerlukan kontrak penyedia.
