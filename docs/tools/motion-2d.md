@@ -11,7 +11,9 @@ mengikuti sumber. Slider Gerak berlaku pada pratinjau tanpa impor ulang.
 Posisi titik bisa diubah lewat drag atau dengan kontrol keyboard. Pratinjau
 mengikuti drag sebelum dilepas. Geser area kosong untuk pan, cubit untuk zoom,
 atau gunakan roda mouse. Kontrol pembesaran juga tersedia melalui tombol.
-Ketuk artwork untuk memilih layer di bawah titik. Urutan layer bisa diubah
+Ketuk artwork untuk memilih layer di bawah titik. Pemilih **Layer aktif**
+menampilkan thumbnail, jenis, dan status visibilitas. Cari berdasarkan nama
+atau jenis, lalu pilih layer untuk mengedit rig. Urutan layer bisa diubah
 dengan Majukan atau Mundurkan layer. Perubahan rig dapat diurungkan dan
 diulangi hingga 50 langkah, dengan satu langkah untuk setiap drag.
 
