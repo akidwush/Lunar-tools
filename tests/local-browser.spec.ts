@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { psdFixture } from '../src/tools/anime-layer-splitter/fixture';
+import { psdFixture, psd16Fixture } from '../src/tools/anime-layer-splitter/fixture';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
 import { implementedTools } from '../server/tools/manifest';
 test.use({ reducedMotion: 'reduce' });
 async function open(page: Page, id: string) {
-  await page.goto('http://127.0.0.1:5173/#/tools/' + id);
+  await page.goto('http://127.0.0.1:5173/#/tools/' + id, {waitUntil:'domcontentloaded'});
   await expect(page.locator('.local-tool')).toBeVisible();
 }
 function catalog(role: string) {
@@ -613,6 +613,36 @@ test('Anime Layer Splitter recovers an intact PNG from a damaged PSD and Motion 
   await page.locator('input[type=file]').setInputFiles({ name: 'recovered.zip', mimeType: 'application/zip', buffer });
   await expect(page.getByText('4 × 4 px · 1 layer')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('Anime Layer Splitter exports 16-bit PNG and hands the ZIP to Motion 2D', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'anime-layer-splitter');
+  const input = page.locator('input[type=file]');
+  const hdr = psd16Fixture();
+  hdr.writeUInt16BE(32,22);
+  await input.setInputFiles({ name: 'hdr-marker.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: hdr });
+  await expect(page.getByRole('alert')).toContainText('PSD 32-bit memakai sampel float');
+  await input.setInputFiles({ name: 'tone.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: psd16Fixture() });
+  await expect(page.getByText(/3 × 2 px · 16-bit · 1 \/ 1 layer/)).toBeVisible();
+  await expect(page.locator('.local-tool img')).toBeVisible();
+  await page.getByRole('button', { name: 'Ekspor layer' }).click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Unduh ZIP' }).click()]);
+  const { readFile } = await import('node:fs/promises');
+  const { unzip } = await import('../src/tools/motion-2d/core');
+  const buffer = await readFile(await file.path());
+  const entries = await unzip(new Blob([new Uint8Array(buffer)]));
+  const png = entries.get('001_Tone.png');
+  expect(png?.[24]).toBe(16);
+  expect(await sharp(png).metadata()).toMatchObject({ width: 2, height: 2, hasAlpha: true, depth: 'ushort' });
+  await page.screenshot({ path: 'artifacts/local/psd-16bit-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/psd-16bit-1440.png', fullPage: true });
+  await open(page, 'motion-2d');
+  await page.locator('input[type=file]').setInputFiles({ name: 'tone.zip', mimeType: 'application/zip', buffer });
+  await expect(page.getByText('3 × 2 px · 1 layer')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.screenshot({ path: 'artifacts/local/psd-16bit-motion-handoff.png', fullPage: true });
 });
 
 test('Virus Scan reports local file and URL findings without making remote requests', async ({ page, context }) => {

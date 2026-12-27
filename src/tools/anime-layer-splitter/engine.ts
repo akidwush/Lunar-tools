@@ -1,5 +1,6 @@
 type Bytes = Uint8Array<ArrayBuffer>;
 type Pixels = Uint8ClampedArray<ArrayBuffer>;
+type Depth = 8 | 16;
 type Entry = { name: string; bytes: Bytes };
 type Channel = { id: number; len: number; data?: Bytes; offset?: number };
 type LayerFailure = { index: number; name: string; message: string; channel?: number; byteOffset?: number };
@@ -27,7 +28,7 @@ type Layer = {
 export type Metadata = ReturnType<typeof layerMetadata>;
 export type Options = { preview: boolean; indices: number[]; full: boolean; fallback?: boolean };
 export type Update =
-  | { type: 'info'; width: number; height: number; layers: Metadata[] }
+  | { type: 'info'; width: number; height: number; depth: Depth; layers: Metadata[] }
   | { type: 'thumbnail'; index: number; blob: Blob }
   | { type: 'layer-error'; failure: LayerFailure }
   | { type: 'progress'; done: number; total: number }
@@ -177,7 +178,35 @@ function readLayerExtra(extra: Bytes, top: number, left: number) {
   return { mask, name, group, vectorMask };
 }
 
-function parsePSD(input: Bytes | ArrayBuffer) {
+function selectLayerInfo(bytes: Bytes, start: number, length: number, sectionEnd: number, depth: Depth) {
+  const base = { start, end: start + length };
+  if (depth === 8 && length >= 2 && (bytes[start] || bytes[start + 1])) return base;
+  const tagsStart = base.end + (length % 2);
+  const available = Math.min(sectionEnd, bytes.length);
+  if (tagsStart + 4 > available) return base;
+  const tags = reader(bytes.subarray(tagsStart, available));
+  tags.skip(tags.u32()); // Global layer mask precedes the document-level tagged blocks.
+  const wanted = depth === 16 ? 'Lr16' : 'Layr';
+  const validTag = (at: number) =>
+    tags.b[at] === 0x38 && tags.b[at + 1] === 0x42 && tags.b[at + 2] === 0x49 && tags.b[at + 3] === 0x4d;
+  while (tags.pos + 12 <= tags.b.length && validTag(tags.pos)) {
+    tags.skip(4);
+    const key = tags.str(4);
+    const size = tags.u32();
+    const body = tagsStart + tags.pos;
+    if (body + size > sectionEnd) throw Error('Panjang metadata layer PSD tidak valid.');
+    if (key === wanted) return { start: body, end: body + size };
+    tags.skip(size);
+    // Some PSD writers use even padding or omit it. Only accept exact block boundaries.
+    if (!validTag(tags.pos)) {
+      const padding = (4 - size % 4) % 4;
+      tags.skip(size % 2 && validTag(tags.pos + 1) ? 1 : Math.min(padding, tags.b.length - tags.pos));
+    }
+  }
+  return base;
+}
+
+function parsePSD(input: Bytes | ArrayBuffer): {width:number;height:number;depth:Depth;records:Layer[];profile:Bytes|null} {
   const r = reader(input);
   if (r.b.length > MAX_FILE) throw Error('PSD melebihi batas 64 MiB.');
   if (r.str(4) !== '8BPS' || r.u16() !== 1) throw Error('Hanya PSD standar, bukan PSB.');
@@ -194,19 +223,23 @@ function parsePSD(input: Bytes | ArrayBuffer) {
     height > MAX_DIM ||
     channels < 3 ||
     channels > 56 ||
-    depth !== 8 ||
     mode !== 3
   )
-    throw Error('Gunakan PSD RGB 8-bit dengan ukuran maksimal 4096 × 4096.');
+    throw Error('Gunakan PSD RGB 8 atau 16-bit dengan ukuran maksimal 4096 × 4096.');
+  if (depth === 32) throw Error('PSD 32-bit memakai sampel float yang tidak dapat diekspor lossless ke PNG. Pilih PSD RGB 8 atau 16-bit.');
+  if (depth !== 8 && depth !== 16) throw Error('Kedalaman warna PSD tidak didukung. Pilih RGB 8 atau 16-bit.');
+  const sampleBytes = depth / 8;
   r.skip(r.u32());
   const profile = readICC(r.bytes(r.u32()));
   const sectionLen = r.u32(),
     sectionEnd = r.pos + sectionLen;
   if (sectionLen < 4) throw Error('Bagian layer PSD terpotong.');
-  const infoLen = r.u32(),
-    availableEnd = Math.min(r.pos + infoLen, r.b.length);
-  if (infoLen < 2 || r.pos + infoLen > sectionEnd) throw Error('PSD tidak memiliki layer terpisah.');
-  const infoEnd = availableEnd;
+  const infoLen = r.u32();
+  if (r.pos + infoLen > sectionEnd) throw Error('Panjang bagian layer PSD tidak valid.');
+  const block = selectLayerInfo(r.b, r.pos, infoLen, sectionEnd, depth);
+  const infoEnd = Math.min(block.end, r.b.length);
+  if (block.start + 2 > infoEnd) throw Error('PSD tidak memiliki layer terpisah.');
+  r.seek(block.start);
   const count = Math.abs(r.i16());
   if (!count || count > MAX_LAYERS) throw Error('Jumlah layer harus 1–100.');
   const records: Layer[] = [];
@@ -255,7 +288,7 @@ function parsePSD(input: Bytes | ArrayBuffer) {
     }
     if (pixel) {
       budget += w * h + (maskStatus === 'applied' && mask ? mask.width * mask.height : 0);
-      if (budget > MAX_PIXELS)
+      if (budget * sampleBytes > MAX_PIXELS)
         throw Error('Total piksel layer dan mask terlalu besar untuk pemrosesan perangkat.');
     }
     records.push({
@@ -300,7 +333,7 @@ function parsePSD(input: Bytes | ArrayBuffer) {
     if (layer.group === 3) groups.pop();
   }
   if (!records.some((x) => x.pixel)) throw Error('Tidak ada layer RGB raster yang dapat diekstrak.');
-  return { width, height, records, profile };
+  return { width, height, depth, records, profile };
 }
 async function inflateBounded(bytes: Bytes, expected: number) {
   if (typeof DecompressionStream !== 'function')
@@ -323,8 +356,8 @@ async function inflateBounded(bytes: Bytes, expected: number) {
   if (p !== expected) throw Error('Channel ZIP tidak lengkap.');
   return out;
 }
-async function decodeChannel(c: Channel | undefined, w: number, h: number) {
-  const size = w * h;
+async function decodeChannel(c: Channel | undefined, w: number, h: number, depth: Depth) {
+  const sampleBytes = depth / 8, stride = w * sampleBytes, size = stride * h;
   if (!Number.isSafeInteger(size) || w < 1 || h < 1 || w > MAX_DIM || h > MAX_DIM)
     throw Error('Dimensi channel tidak valid.');
   if (!c?.data) throw Error('Posisi channel tidak tersedia di bagian layer PSD.');
@@ -336,12 +369,15 @@ async function decodeChannel(c: Channel | undefined, w: number, h: number) {
   }
   if (kind === 2 || kind === 3) {
     const out = await inflateBounded(r.bytes(r.b.length - r.pos), size);
-    if (kind === 3)
-      for (let y = 0; y < h; y++)
-        for (let x = 1; x < w; x++) {
-          const i = y * w + x;
-          out[i] = (out[i] + out[i - 1]) & 255;
-        }
+    if (kind === 3 && depth === 16) {
+      const words = new DataView(out.buffer, out.byteOffset, out.byteLength);
+      for (let row = 0; row < size; row += stride)
+        for (let i = row + 2; i < row + stride; i += 2)
+          words.setUint16(i, words.getUint16(i) + words.getUint16(i - 2));
+    } else if (kind === 3) {
+      for (let row = 0; row < size; row += stride)
+        for (let i = row + 1; i < row + stride; i++) out[i] += out[i - 1];
+    }
     return out;
   }
   if (kind !== 1) throw Error('Kompresi PSD tidak didukung: ' + kind);
@@ -355,17 +391,17 @@ async function decodeChannel(c: Channel | undefined, w: number, h: number) {
       if (code === 128) continue;
       if (code < 128) {
         const n = code + 1;
-        if (x + n > w) throw Error('RLE melebihi lebar layer.');
-        out.set(row.bytes(n), y * w + x);
+        if (x + n > stride) throw Error('RLE melebihi lebar layer.');
+        out.set(row.bytes(n), y * stride + x);
         x += n;
       } else {
         const n = 257 - code;
-        if (x + n > w) throw Error('RLE melebihi lebar layer.');
-        out.fill(row.u8(), y * w + x, y * w + x + n);
+        if (x + n > stride) throw Error('RLE melebihi lebar layer.');
+        out.fill(row.u8(), y * stride + x, y * stride + x + n);
         x += n;
       }
     }
-    if (x !== w) throw Error('Baris RLE tidak lengkap.');
+    if (x !== stride) throw Error('Baris RLE tidak lengkap.');
   }
   return out;
 }
@@ -381,39 +417,53 @@ class ChannelError extends Error {
   }
 }
 
-async function decodeLayerChannel(id: number, channel: Channel | undefined, width: number, height: number) {
+async function decodeLayerChannel(id: number, channel: Channel | undefined, width: number, height: number, depth: Depth) {
   try {
-    return await decodeChannel(channel, width, height);
+    return await decodeChannel(channel, width, height, depth);
   } catch (error) {
     throw new ChannelError(error instanceof Error ? error.message : 'Channel tidak dapat didekode.', id, channel?.offset);
   }
 }
 
-async function rgba(layer: Layer) {
-  const { width: w, height: h } = layer,
-    data = new Uint8ClampedArray(w * h * 4);
-  for (let i = 3; i < data.length; i += 4) data[i] = 255;
+async function rgba(layer: Layer, depth: Depth) {
+  const { width: w, height: h } = layer;
+  const wide = depth === 16, sampleBytes = depth / 8, pixelBytes = 4 * sampleBytes;
+  const data = new Uint8ClampedArray(w * h * pixelBytes);
+  const words = new DataView(data.buffer);
+  for (let i = 3 * sampleBytes; i < data.length; i += pixelBytes) {
+    if (wide) words.setUint16(i, 65535);
+    else data[i] = 255;
+  }
   for (const channel of layer.ch) {
     const offset = channel.id === -1 ? 3 : channel.id;
     if (offset < 0 || offset > 3 || channel.id === 3) continue;
-    const decoded = await decodeLayerChannel(channel.id, channel, w, h);
-    for (let i = 0; i < decoded.length; i++) data[i * 4 + offset] = decoded[i];
+    const decoded = await decodeLayerChannel(channel.id, channel, w, h, depth);
+    for (let source = 0, target = offset * sampleBytes; source < decoded.length;
+      source += sampleBytes, target += pixelBytes) {
+      data[target] = decoded[source];
+      if (wide) data[target + 1] = decoded[source + 1];
+    }
   }
   if (layer.maskStatus === 'applied' && layer.mask) {
     const { mask, left, top } = layer;
     const maskChannel = layer.ch.find((channel) => channel.id === -2);
     const maskPixels =
-      mask.width && mask.height ? await decodeLayerChannel(-2, maskChannel, mask.width, mask.height) : null;
+      mask.width && mask.height ? await decodeLayerChannel(-2, maskChannel, mask.width, mask.height, depth) : null;
+    const maskWords = maskPixels && wide ? new DataView(maskPixels.buffer, maskPixels.byteOffset, maskPixels.byteLength) : null;
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const mx = x + left - mask.left,
           my = y + top - mask.top;
-        const sample =
-          maskPixels && mx >= 0 && my >= 0 && mx < mask.width && my < mask.height
-            ? maskPixels[my * mask.width + mx]
-            : mask.background;
-        const alpha = (y * w + x) * 4 + 3;
-        data[alpha] = Math.floor((data[alpha] * sample) / 255);
+        const inside = maskPixels && mx >= 0 && my >= 0 && mx < mask.width && my < mask.height;
+        const i = my * mask.width + mx;
+        const alpha = (y * w + x) * pixelBytes + 3 * sampleBytes;
+        if (wide) {
+          const sample = inside && maskWords ? maskWords.getUint16(i * 2) : mask.background * 257;
+          words.setUint16(alpha, Math.floor(words.getUint16(alpha) * sample / 65535));
+        } else {
+          const sample = inside ? maskPixels[i] : mask.background;
+          data[alpha] = Math.floor(data[alpha] * sample / 255);
+        }
       }
   }
   return data;
@@ -545,15 +595,15 @@ async function deflate(rows: Bytes) {
   return compressed;
 }
 
-async function encodePNG(data: Bytes | Pixels, width: number, height: number, profileChunk?: Bytes | null) {
+async function encodePNG(data: Bytes | Pixels, width: number, height: number, depth: Depth, profileChunk?: Bytes | null) {
   const header = new Uint8Array(13),
     view = new DataView(header.buffer);
   view.setUint32(0, width);
   view.setUint32(4, height);
-  header[8] = 8;
+  header[8] = depth;
   header[9] = 6;
   // Encode straight RGBA without the canvas premultiply/unpremultiply round trip.
-  const stride = width * 4,
+  const stride = width * 4 * (depth / 8),
     rows = new Uint8Array((stride + 1) * height);
   for (let y = 0; y < height; y++)
     rows.set(data.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
@@ -580,15 +630,16 @@ async function pngColorProfile(profile: Bytes | null) {
   return pngChunk('iCCP', data);
 }
 
-function canvasPixels(pixels: Pixels, layer: Layer, width: number, height: number) {
-  const out = new Uint8Array(width * height * 4);
+function canvasPixels(pixels: Pixels, layer: Layer, width: number, height: number, depth: Depth) {
+  const pixelBytes = 4 * (depth / 8);
+  const out = new Uint8Array(width * height * pixelBytes);
   const x = Math.max(0, layer.left),
     y = Math.max(0, layer.top);
   const right = Math.min(width, layer.left + layer.width),
     bottom = Math.min(height, layer.top + layer.height);
   for (let row = y; right > x && row < bottom; row++) {
-    const start = ((row - layer.top) * layer.width + x - layer.left) * 4;
-    out.set(pixels.subarray(start, start + (right - x) * 4), (row * width + x) * 4);
+    const start = ((row - layer.top) * layer.width + x - layer.left) * pixelBytes;
+    out.set(pixels.subarray(start, start + (right - x) * pixelBytes), (row * width + x) * pixelBytes);
   }
   return out;
 }
@@ -632,11 +683,11 @@ function layerMetadata(layer: Layer) {
   };
 }
 
-async function thumbnail(data: Pixels, width: number, height: number) {
+async function thumbnail(data: Pixels, width: number, height: number, depth: Depth) {
   const scale = Math.min(1, 128 / Math.max(width, height));
   const w = Math.max(1, Math.round(width * scale)),
     h = Math.max(1, Math.round(height * scale));
-  if (typeof OffscreenCanvas === 'function' && width * height <= 1024 * 1024) {
+  if (depth === 8 && typeof OffscreenCanvas === 'function' && width * height <= 1024 * 1024) {
     const source = new OffscreenCanvas(width, height),
       out = new OffscreenCanvas(w, h);
     source.getContext('2d')!.putImageData(new ImageData(data, width, height), 0, 0);
@@ -647,12 +698,14 @@ async function thumbnail(data: Pixels, width: number, height: number) {
     return out.convertToBlob({ type: 'image/png' });
   }
   const out = new Uint8Array(w * h * 4);
+  const sampleBytes = depth / 8;
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      const offset = (Math.floor((y * height) / h) * width + Math.floor((x * width) / w)) * 4;
-      out.set(data.subarray(offset, offset + 4), (y * w + x) * 4);
+      const offset = (Math.floor((y * height) / h) * width + Math.floor((x * width) / w)) * 4 * sampleBytes;
+      for (let component = 0; component < 4; component++)
+        out[(y * w + x) * 4 + component] = data[offset + component * sampleBytes];
     }
-  return encodePNG(out, w, h);
+  return encodePNG(out, w, h, 8);
 }
 
 export async function runJob(
@@ -666,6 +719,7 @@ export async function runJob(
   }
   if (file.size > MAX_FILE) throw Error('PSD melebihi batas 64 MiB.');
   const psd = parsePSD(await file.arrayBuffer());
+  const sampleBytes = psd.depth / 8;
   if (
     options.fallback &&
     psd.records.reduce(
@@ -676,10 +730,10 @@ export async function runJob(
             (layer.maskStatus === 'applied' && layer.mask ? layer.mask.width * layer.mask.height : 0)
           : 0),
       0,
-    ) >
+    ) * sampleBytes >
       4 * 1024 * 1024
   )
-    throw Error('Browser tanpa Worker hanya mendukung hingga 4 juta piksel layer.');
+    throw Error('Browser tanpa Worker mendukung hingga 4 juta piksel layer untuk PSD 8-bit atau 2 juta untuk PSD 16-bit.');
   check();
   const raster = psd.records.filter((layer) => layer.pixel);
   const selected = new Set(options.indices);
@@ -689,13 +743,14 @@ export async function runJob(
   if (
     !options.preview &&
     options.full &&
-    psd.width * psd.height * layers.length > (options.fallback ? 4 * 1024 * 1024 : MAX_PIXELS)
+    psd.width * psd.height * layers.length * sampleBytes > (options.fallback ? 4 * 1024 * 1024 : MAX_PIXELS)
   )
     throw Error('Ekspor kanvas penuh melebihi batas piksel. Pilih lebih sedikit layer atau gunakan Trimmed.');
   const manifest = {
     format: 'nexora-psd-layers-v2',
     width: psd.width,
     height: psd.height,
+    depth: psd.depth,
     exportMode: mode,
     stacking: 'bottom-to-top',
     iccProfile: !!psd.profile,
@@ -727,14 +782,14 @@ export async function runJob(
   const profileChunk = options.preview ? null : await pngColorProfile(psd.profile);
   let total = 0;
   if (options.preview)
-    report({ type: 'info', width: psd.width, height: psd.height, layers: psd.records.map(layerMetadata) });
+    report({ type: 'info', width: psd.width, height: psd.height, depth: psd.depth, layers: psd.records.map(layerMetadata) });
   for (const [i, layer] of layers.entries()) {
     await yieldUI();
     check();
     let data: Pixels;
     try {
       if (layer.problem) throw Error(layer.problem);
-      data = await rgba(layer);
+      data = await rgba(layer, psd.depth);
     } catch (error) {
       const failure = {
         index: layer.index,
@@ -752,13 +807,13 @@ export async function runJob(
       report({
         type: 'thumbnail',
         index: layer.index,
-        blob: await thumbnail(data, layer.width, layer.height),
+        blob: await thumbnail(data, layer.width, layer.height, psd.depth),
       });
     } else {
       const width = options.full ? psd.width : layer.width,
         height = options.full ? psd.height : layer.height;
-      const pixels = options.full ? canvasPixels(data, layer, width, height) : data;
-      const png = await encodePNG(pixels, width, height, profileChunk);
+      const pixels = options.full ? canvasPixels(data, layer, width, height, psd.depth) : data;
+      const png = await encodePNG(pixels, width, height, psd.depth, profileChunk);
       check();
       total += png.size;
       if (total > MAX_OUTPUT) throw Error('Ekspor melebihi batas 96 MiB.');
