@@ -1,3 +1,4 @@
+import { layerStarts, type Timing } from './timing.ts';
 import { motions, randomOffsets, type Key, type Motion } from './presets.ts';
 
 export { motions } from './presets.ts';
@@ -9,17 +10,17 @@ const fixed = (number: number) => number.toFixed(6);
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
 })[char]!);
-export type Settings = {
+export type Settings = Timing & {
   motion: keyof typeof motions;
   unit: 'character' | 'word';
   duration: number;
-  stagger: number;
   spacing: number;
   extend: boolean;
   color: string;
 };
 export const initialSettings: Settings = {
   motion: 'blurUp', unit: 'character', duration: 2000, stagger: 80, spacing: 60, extend: true, color: '#faf7ff',
+  timing: 'fixed', spread: 0, randomness: 0, seed: 1,
 };
 
 type Unit = { word: string; value: string; x: number; y: number; start: number; end: number };
@@ -53,12 +54,13 @@ export function planText(text: string, settings: Settings): Plan {
       return [{ word: index + ':' + (settings.unit === 'word' ? token : word), value, x, y, fit }];
     });
   });
-  const duration = Math.max(1000, settings.duration + Math.max(0, units.length - 1) * settings.stagger);
+  const starts = layerStarts(units.length, settings);
+  const duration = Math.max(1000, settings.duration + Math.max(0, ...starts));
   const fontSize = Math.min(48, settings.spacing * 0.76) * Math.min(1, ...units.map(({ fit }) => fit));
   return {
     duration, fontSize,
     units: units.map(({ word, value, x, y }, index) => {
-      const start = index * settings.stagger;
+      const start = starts[index];
       return { word, value, x, y, start, end: settings.extend ? duration : start + settings.duration };
     }),
   };
@@ -130,6 +132,12 @@ function exportLayers(plan: Plan, settings: Settings) {
   const motion: Motion = motions[settings.motion];
   const wordMotion = motion.wordMotion;
   const groups = new Map<string, { parent: number; anchor: Unit }>();
+  const wordStarts = new Map<string, number>();
+  if (wordMotion) {
+    for (const { word, start } of plan.units) {
+      wordStarts.set(word, Math.min(wordStarts.get(word) ?? start, start));
+    }
+  }
   let id = 9;
   return plan.units.map((unit, index) => {
     if (!wordMotion) return textLayer(unit, id++, 8, plan.fontSize, settings, index);
@@ -138,8 +146,9 @@ function exportLayers(plan: Plan, settings: Settings) {
     if (!group) {
       group = { parent: id++, anchor: unit };
       groups.set(unit.word, group);
-      const scale = wordMotion.referenceMs / (plan.duration - unit.start);
-      parentXml = `  <nullobj id="${group.parent}" label="Null 1" parent="8" startTime="${unit.start}" endTime="${plan.duration}" fillType="none">
+      const start = wordStarts.get(unit.word) ?? unit.start;
+      const scale = wordMotion.referenceMs / (plan.duration - start);
+      parentXml = `  <nullobj id="${group.parent}" label="Null 1" parent="8" startTime="${start}" endTime="${plan.duration}" fillType="none">
     <transform><location>${keys(wordMotion.location, scale, position(unit.x, unit.y))}</location></transform>
   </nullobj>\n`;
     }

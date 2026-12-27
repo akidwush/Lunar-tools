@@ -1,7 +1,7 @@
 type Bytes = Uint8Array<ArrayBuffer>;
 type Pixels = Uint8ClampedArray<ArrayBuffer>;
 type Depth = 8 | 16;
-type Entry = { name: string; bytes: Bytes };
+type Entry = { name: string; blob: Blob; crc: number };
 type Channel = { id: number; len: number; data?: Bytes; offset?: number };
 type RecordStatus = 'SUCCESS' | 'FAILED' | 'SKIPPED';
 type LayerFailure = { index: number; name: string; message: string; channel?: number; byteOffset?: number };
@@ -475,11 +475,32 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, i) => {
   for (let j = 0; j < 8; j++) x = x & 1 ? 0xedb88320 ^ (x >>> 1) : x >>> 1;
   return x >>> 0;
 });
-function crc32(bytes: Bytes) {
-  let c = 0xffffffff;
-  for (const v of bytes) c = crcTable[(c ^ v) & 255] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
+function updateCRC(crc: number, bytes: Uint8Array) {
+  let value = crc;
+  for (const byte of bytes) value = crcTable[(value ^ byte) & 255] ^ (value >>> 8);
+  return value;
 }
+
+function crc32(bytes: Bytes) {
+  return (updateCRC(0xffffffff, bytes) ^ 0xffffffff) >>> 0;
+}
+
+async function blobCRC(blob: Blob, check: () => void) {
+  const reader = blob.stream().getReader();
+  let crc = 0xffffffff;
+  try {
+    for (;;) {
+      check();
+      const chunk = await reader.read();
+      if (chunk.done) return (crc ^ 0xffffffff) >>> 0;
+      crc = updateCRC(crc, chunk.value);
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
 function zipStore(files: Entry[]) {
   const parts = [],
     central = [];
@@ -491,9 +512,8 @@ function zipStore(files: Entry[]) {
     if (!entry || /[\\/:\x00-\x1f]/.test(entry) || entry === '.' || entry === '..')
       throw Error('Nama entri ZIP tidak valid.');
     const name = enc.encode(file.name),
-      bytes = file.bytes,
-      crc = crc32(bytes),
-      size = bytes.length;
+      { blob, crc } = file,
+      size = blob.size;
     const h = new Uint8Array(30 + name.length),
       d = new DataView(h.buffer);
     d.setUint32(0, 0x04034b50, true);
@@ -518,7 +538,7 @@ function zipStore(files: Entry[]) {
     v.setUint16(28, name.length, true);
     v.setUint32(42, offset, true);
     c.set(name, 46);
-    parts.push(h, bytes);
+    parts.push(h, blob);
     central.push(c);
     offset += h.length + size;
     centralSize += c.length;
@@ -768,7 +788,7 @@ export async function runJob(
       }
     >(),
   };
-  const files = [];
+  const files: Entry[] = [];
   const errors: LayerFailure[] = [];
   const profileChunk = options.preview ? null : await pngColorProfile(psd.profile);
   let total = 0;
@@ -809,7 +829,9 @@ export async function runJob(
       total += png.size;
       if (total > MAX_OUTPUT) throw Error('Ekspor melebihi batas 96 MiB.');
       const name = 'layers/' + String(layer.index + 1).padStart(3, '0') + '_' + safeName(layer.name) + '.png';
-      files.push({ name, bytes: new Uint8Array(await png.arrayBuffer()) });
+      const crc = await blobCRC(png, check);
+      check();
+      files.push({ name, blob: png, crc });
       manifest.layers.push({
         ...layerMetadata(layer),
         file: name,
@@ -852,11 +874,17 @@ export async function runJob(
   };
   const details = errors.map(({ index, name, message, channel, byteOffset }) =>
     `${index + 1}. ${name.replace(/[\x00-\x1f\x7f]/g, ' ')}${channel === undefined ? '' : ` · channel ${channel}`}${byteOffset === undefined ? '' : ` · byte ${byteOffset}`} · ${message}`);
+  function reportEntry(name: string, content: string) {
+    const bytes = encoder.encode(content);
+    return { name, blob: new Blob([bytes]), crc: crc32(bytes) };
+  }
   files.push(
-    { name: 'manifest.json', bytes: encoder.encode(JSON.stringify({ ...manifest, status, records, skipped }, null, 2)) },
-    { name: 'extraction-report.json', bytes: encoder.encode(JSON.stringify(reportData, null, 2)) },
-    { name: 'extraction-report.txt', bytes: encoder.encode([reportData.status,
-      `${reportData.extracted}/${reportData.selected} layer dipulihkan`, ...details, ...warnings.map(({ index, message }) => `${index + 1}. ${message}`)].join('\n')) },
+    reportEntry('manifest.json', JSON.stringify({ ...manifest, status, records, skipped }, null, 2)),
+    reportEntry('extraction-report.json', JSON.stringify(reportData, null, 2)),
+    reportEntry('extraction-report.txt', [
+      reportData.status, `${reportData.extracted}/${reportData.selected} layer dipulihkan`,
+      ...details, ...warnings.map(({ index, message }) => `${index + 1}. ${message}`),
+    ].join('\n')),
   );
   return zipStore(files);
 }

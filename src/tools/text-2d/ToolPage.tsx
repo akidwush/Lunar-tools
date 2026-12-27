@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import fontUrl from '../text-to-vector/NotoSans-Regular.ttf?url';
 import { Studio, save } from '../shared/Local';
 import { FONT_NAME, MAX_TEXT, initialSettings, motions, planText, textXml, type Settings } from './engine';
+import { timingModes } from './timing';
 import './styles.css';
 
 export default function Text2d() {
@@ -53,6 +54,28 @@ export default function Text2d() {
       <label>Warna teks<input type="color" value={settings.color}
         onChange={(event) => update('color', event.target.value)} /></label>
     </div>
+    <details className="text-2d-curve">
+      <summary>Kurva waktu</summary>
+      <div className="pair">
+        <label>Pola waktu<select value={settings.timing} onChange={(event) => {
+          const mode = (Object.keys(timingModes) as Settings['timing'][]).find((key) => key === event.target.value);
+          if (mode) update('timing', mode);
+        }}>
+          {Object.entries(timingModes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select></label>
+        {settings.timing !== 'fixed' && <>
+          <label>Rentang minimum ({settings.spread} ms)
+            <input type="range" min={0} max={10000} step={100} value={settings.spread}
+              onChange={(event) => update('spread', Number(event.target.value))} /></label>
+          <label>Variasi acak ({settings.randomness}%)
+            <input type="range" min={0} max={100} value={settings.randomness}
+              onChange={(event) => update('randomness', Number(event.target.value))} /></label>
+          <label>Benih acak
+            <input type="range" min={1} max={999} value={settings.seed}
+              onChange={(event) => update('seed', Number(event.target.value))} /></label>
+        </>}
+      </div>
+    </details>
     <label className="check"><input type="checkbox" checked={settings.extend}
       onChange={(event) => update('extend', event.target.checked)} /> Tahan layer sampai akhir</label>
     {plan && plan.units.length > 0 && <>

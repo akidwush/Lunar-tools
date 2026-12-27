@@ -555,6 +555,14 @@ test('Animasi Teks 2D exports native timed Alight layers with the bundled font',
   ]);
   expect(font.suggestedFilename()).toBe('NotoSans-Regular.ttf');
   expect((await readFile((await font.path())!)).readUInt32BE(0)).toBe(0x00010000);
+  await page.getByText('Kurva waktu', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Pola waktu' }).selectOption('smooth');
+  const [timedFile] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh XML' }).click(),
+  ]);
+  const timedXml = await readFile(await timedFile.path(), 'utf8');
+  expect([...timedXml.matchAll(/<text [^>]+startTime="(\d+)"/g)].map(([, value]) => Number(value)))
+    .toEqual([0, 62, 178, 240]);
   await page.screenshot({ path: 'artifacts/local/text-2d-export-390.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'artifacts/local/text-2d-export-1440.png', fullPage: true });

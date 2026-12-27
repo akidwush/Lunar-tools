@@ -280,3 +280,15 @@ test('10 flat text presets generate native Alight tracks and valid short-layer t
     }
   }
 });
+
+
+test('seeded text-timing starts are stable and word nulls start with their earliest child', async () => {
+  const { initialSettings, planText, textXml } = await import('./text-2d/engine.ts');
+  const settings = { ...initialSettings, motion: 'moveBounce', timing: 'random', seed: 2 } as const;
+  const plan = planText('Lunar', settings);
+  const starts = plan.units.map(({ start }) => start);
+  assert.deepEqual(planText('Lunar', settings).units.map(({ start }) => start), starts);
+  assert.notDeepEqual(planText('Lunar', { ...settings, seed: 3 }).units.map(({ start }) => start), starts);
+  const xml = textXml(plan, settings);
+  assert.match(xml, new RegExp(`<nullobj id="9" label="Null 1" parent="8" startTime="${Math.min(...starts)}"`));
+});
