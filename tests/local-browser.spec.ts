@@ -8,6 +8,10 @@ async function open(page: Page, id: string) {
   await page.goto('http://127.0.0.1:5173/#/tools/' + id, {waitUntil:'domcontentloaded'});
   await expect(page.locator('.local-tool')).toBeVisible();
 }
+async function chooseMotionLayer(page:Page,name:string){
+  await page.getByRole('button',{name:/^Layer aktif/}).click();
+  await page.getByRole('region',{name:'Pilih layer'}).getByRole('button',{name:new RegExp('^'+name+' ')}).click();
+}
 function catalog(role: string) {
   return {
     role,
@@ -584,7 +588,7 @@ test('Motion 2D imports a sparse PNG ZIP, edits the rig and exports a transparen
   const snapshot = () => stage.evaluate((node: HTMLCanvasElement) => node.toDataURL());
   const initial = await snapshot();
   await page.getByRole('button', { name: 'Rig manual' }).click();
-  await page.getByRole('combobox', { name: 'Layer', exact: true }).selectOption({ label: 'arm' });
+  await chooseMotionLayer(page,'arm');
   await page.getByRole('combobox', { name: 'Titik rig' }).selectOption('target');
   const x = page.getByRole('slider', { name: /^Posisi X/ });
   await expect(x).toBeVisible();
@@ -776,11 +780,15 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   const baseline = await saveRig();
   const undo = page.getByRole('button', { name: 'Urungkan', exact: true });
   const redo = page.getByRole('button', { name: 'Ulangi', exact: true });
-  const layer = page.getByRole('combobox', { name: 'Layer', exact: true });
   await expect(undo).toBeDisabled();
-  await layer.selectOption({ label: 'arm' });
+  await chooseMotionLayer(page,'arm');
   await page.getByRole('button', { name: 'Majukan layer' }).click();
-  const order = () => layer.locator('option').allTextContents();
+  const order = async () => {
+    await page.getByRole('button',{name:/^Layer aktif/}).click();
+    const names=await page.getByRole('list',{name:'Hasil layer'}).locator('strong').allTextContents();
+    await page.getByRole('region',{name:'Pilih layer'}).getByRole('button',{name:'Tutup'}).click();
+    return names;
+  };
   expect((await order()).indexOf('arm')).toBeLessThan((await order()).indexOf('face'));
   await undo.click();
   expect((await order()).indexOf('arm')).toBeGreaterThan((await order()).indexOf('face'));
@@ -885,4 +893,45 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   await page.screenshot({ path: 'artifacts/local/motion-2d-editor-390.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'artifacts/local/motion-2d-editor-1440.png', fullPage: true });
+});
+
+test('Motion 2D searches imported layers by name and part and uses the selection in the saved rig', async ({ page }) => {
+  const { motionFixture } = await import('./motion-2d-fixture');
+  const { readFile } = await import('node:fs/promises');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page,'motion-2d');
+  await page.locator('input[name=assets]').setInputFiles({
+    name:'character.zip', mimeType:'application/zip', buffer:await motionFixture(),
+  });
+  await expect(page.getByText('160 × 180 px · 7 layer')).toBeVisible();
+  const trigger=page.getByRole('button',{name:/^Layer aktif/});
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const search=page.getByRole('searchbox',{name:'Cari layer'});
+  const list=page.getByRole('list',{name:'Hasil layer'});
+  await expect(search).toBeFocused();
+  await search.fill('tidak-ada');
+  await expect(page.getByRole('region',{name:'Pilih layer'}).getByRole('status')).toContainText('Layer tidak ditemukan.');
+  await search.fill(' LENGAN ');
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await expect(list.locator('canvas')).toBeVisible();
+  await page.screenshot({path:'artifacts/local/motion-layer-picker-390.png',fullPage:true});
+  await page.keyboard.press('Escape');
+  await expect(search).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await search.fill('arm');
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await list.getByRole('button',{name:/^arm /}).click();
+  await expect(trigger).toHaveText('Layer aktif · arm');
+  await page.getByRole('checkbox',{name:'Tampilkan layer'}).uncheck();
+  await trigger.click();
+  await expect(list.getByRole('button',{name:/^arm .*Tersembunyi/})).toHaveAttribute('aria-current','true');
+  await page.setViewportSize({width:1440,height:900});
+  await page.screenshot({path:'artifacts/local/motion-layer-picker-1440.png',fullPage:true});
+  await page.getByRole('region',{name:'Pilih layer'}).getByRole('button',{name:'Tutup'}).click();
+  await page.getByText('File rig',{exact:true}).click();
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Simpan rig'}).click()]);
+  const output=JSON.parse(await readFile(await download.path(),'utf8'));
+  expect(output.layers.find((layer:{role:string})=>layer.role==='arm')).toMatchObject({visible:false});
 });

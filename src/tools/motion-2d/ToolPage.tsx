@@ -12,6 +12,7 @@ import { MAX_RIG_BYTES, readRig } from './rig-file.ts';
 import { emptyHistory, rigHistory } from './rig-history.ts';
 import { matchesAdvice, recommend } from './assistant.ts';
 import MotionStage, { fittedView, focusView, zoomView } from './MotionStage';
+import LayerPicker from './LayerPicker';
 import { recordCompatible } from './record-compatible.ts';
 import './styles.css';
 
@@ -482,7 +483,6 @@ export default function Motion2D() {
                 setPlaying(false); nowPhase.current = value; setPhase(value);
               }} />
             </label>
-            <div className="pair">
               <label>Preset
                 <select value={preset} onChange={(event) => {
                   const value = event.target.value;
@@ -496,14 +496,7 @@ export default function Motion2D() {
                   <option value="custom" disabled>Kustom</option>
                 </select>
               </label>
-              <label>Layer
-                <select value={selected} onChange={(event) => {
-                  chooseLayer(Number(event.target.value));
-                }}>
-                  {[...rig.layers].reverse().map((item) => <option key={item.id} value={item.id}>{project.layers[item.id].name}</option>)}
-                </select>
-              </label>
-            </div>
+            <LayerPicker project={project} rig={rig} selected={selected} onChoose={chooseLayer}/>
             {layer && (
               <div className="pair">
                 <button type="button" disabled={layerOrder >= rig.layers.length - 1}
