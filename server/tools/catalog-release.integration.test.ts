@@ -12,7 +12,7 @@ test('actual release plan binds registry and read-only adapter in preview and pr
  globalThis.fetch=async(input,init)=>{
   const url=new URL(String(input));calls.push({origin:url.origin,method:String(init?.method)});
   assert.ok(url.hostname.endsWith('.invalid'));
-  return Response.json(url.searchParams.has('id')?[]:url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'tools',active:true}]:[]);
+  return Response.json(url.searchParams.has('id')?[]:url.pathname.endsWith('/categories')?[{id:'converter',active:true},{id:'eksternal',active:true},{id:'tools',active:true}]:[]);
  };
  for(const stage of ['preview','production']){
   process.env.VERCEL_ENV=stage;

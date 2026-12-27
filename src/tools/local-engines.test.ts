@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
+import { inflateSync } from 'node:zlib';
 import { buildPayload, create, dimensions, toSvg } from './qr-generator/engine.ts';
 import { processPixels } from './image-to-png/engine.ts';
 import { convert } from './morse/engine.ts';
@@ -11,7 +12,41 @@ import { create as editor } from './remove-bg-editor/engine.ts';
 import { ranges } from './pdf-lab/ranges.ts';
 import { run, inspect, type Options } from './pdf-lab/engine.ts';
 import { runJob } from './anime-layer-splitter/engine.ts';
-import { psdFixture } from './anime-layer-splitter/fixture.ts';
+import { psdFixture, psd16Fixture } from './anime-layer-splitter/fixture.ts';
+import { decryptArchive, encryptArchive } from './web-encryption/engine.ts';
+
+test('Web Enkripsi round-trips UTF-8 in an inert Nexora V2 archive', async () => {
+  const source='\uFEFF<h1>こんにちは 🌙</h1><script>window.open("https://example.invalid")</script>\r\n';
+  const passphrase='fixture passphrase 1234';
+  const first=await encryptArchive(source,passphrase);
+  const second=await encryptArchive(source,passphrase);
+  const payloadText=first.match(/<script id="nexora-encrypted-payload" type="application\/json">([^<]+)<\/script>/)?.[1];
+  assert.ok(payloadText);
+  const payload=JSON.parse(payloadText);
+  assert.deepEqual([payload.version,payload.algorithm,payload.kdf,payload.iterations],[2,'AES-256-GCM','PBKDF2-SHA256',600000]);
+  assert.doesNotMatch(first,/こんにちは|window\.open|example\.invalid/);
+  assert.notEqual(first,second);
+  assert.equal(await decryptArchive(first,passphrase),source);
+  assert.equal(await decryptArchive(payloadText,passphrase),source);
+  await assert.rejects(decryptArchive(first,'incorrect passphrase'),/autentikasi/);
+  const position=payload.data[0]==='A'?'B':'A';
+  await assert.rejects(decryptArchive(JSON.stringify({...payload,data:position+payload.data.slice(1)}),passphrase),/autentikasi/);
+  await assert.rejects(decryptArchive(JSON.stringify({...payload,iterations:1}),passphrase),/parameter/);
+});
+
+test('Web Enkripsi opens an authenticated legacy fixture without evaluating the wrapper', async () => {
+  // Deterministic bytes are used solely as an interoperability fixture.
+  const source='<p>Legacy 🌙</p>';
+  const passphrase='fixture passphrase 1234';
+  const salt=Uint8Array.from({length:16},(_,i)=>i+1), iv=new Uint8Array(12).fill(8);
+  const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(passphrase),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:180000,hash:'SHA-256'},material,
+    {name:'AES-GCM',length:256},false,['encrypt']);
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(source));
+  const json=JSON.stringify({salt:Buffer.from(salt).toString('base64'),iv:Buffer.from(iv).toString('base64'),data:Buffer.from(data).toString('base64')});
+  const fixture='<script>throw Error("Do not run"); var P='+json+';function b64() {}</script>';
+  assert.equal(await decryptArchive(fixture,passphrase),source);
+});
 
 test('QR payloads, byte limit, escaping and export constraints', () => {
   assert.equal(
@@ -130,6 +165,45 @@ test('PSD recovery exports intact layer pixels across known boundaries and repor
   }
   const broken = new File([Uint8Array.from(psdFixture().subarray(0, 180))], 'unsafe.psd');
   await assert.rejects(runJob(broken, { preview: true, indices: [], full: false }, () => {}), /terpotong|Offset/);
+});
+
+test('PSD RGB 16-bit preserves all RGBA sample words in cropped and full-canvas PNGs', async () => {
+  const { unzip } = await import('./motion-2d/core.ts');
+  const pixels = [
+    [0x1234, 0xabab, 0x6543, 0x4003],
+    [0x1235, 0xabab, 0xfedc, 0x1005],
+    [0x00ff, 0x02ff, 1, 0xf033],
+    [0xffff, 0x0212, 0x8002, 0x0123],
+  ];
+  for (const full of [false, true]) {
+    const file = new File([Uint8Array.from(psd16Fixture(!full))], 'tone.psd');
+    const zip = await runJob(file, { preview: false, indices: [0], full }, () => {});
+    assert.ok(zip);
+    const entries = await unzip(zip);
+    const manifest = JSON.parse(new TextDecoder().decode(entries.get('manifest.json')));
+    assert.deepEqual([manifest.format, manifest.width, manifest.height, manifest.depth], ['nexora-psd-layers-v2', 3, 2, 16]);
+    assert.deepEqual([manifest.layers[0].x, manifest.layers[0].maskStatus], [full ? 0 : 1, 'applied']);
+    const png = Buffer.from(entries.get(manifest.layers[0].file)!);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20), png[24], png[25]], [full ? 3 : 2, 2, 16, 6]);
+    const chunks: Buffer[] = [];
+    for (let at = 8; at < png.length;) {
+      const size = png.readUInt32BE(at);
+      if (png.toString('ascii',at + 4,at + 8) === 'IDAT') chunks.push(png.subarray(at + 8,at + 8 + size));
+      at += 12 + size;
+    }
+    const rowSamples = full ? 12 : 8;
+    const scanlines = inflateSync(Buffer.concat(chunks));
+    const transparent = full ? [0, 0, 0, 0] : [];
+    for (let y = 0; y < 2; y++) {
+      const start = y * (1 + rowSamples * 2);
+      assert.equal(scanlines[start],0);
+      const actual = Array.from({length:rowSamples}, (_,i) => scanlines.readUInt16BE(start + 1 + i * 2));
+      assert.deepEqual(actual,[...transparent,...pixels[y * 2],...pixels[y * 2 + 1]]);
+    }
+  }
+  const hdr = psd16Fixture();
+  hdr.writeUInt16BE(32,22);
+  await assert.rejects(runJob(new File([Uint8Array.from(hdr)],'hdr.psd'), { preview: true, indices: [], full: false }, () => {}), /32-bit.*lossless/);
 });
 test('PDF Lab round trips every mode', async () => {
   const doc = await PDFDocument.create();

@@ -1,0 +1,9 @@
+# HTML → Video
+
+Use a complete local HTML file or paste its source. The tool previews one native Canvas2D, WebGL, or WebGL2 canvas and saves a silent H.264 MP4. In a document with multiple canvases, set `data-export` on the canvas to capture. The selected size sets the iframe viewport and video dimensions. Canvas pixels are fitted against black without stretching.
+
+The supported animation clock provides `requestAnimationFrame` timestamps, `performance.now()`, `Date.now()` and seeded `Math.random()`. The same sequential clock starts at frame zero for preview and export. Use that clock for drawing. Wall-clock timers, CSS/DOM composition, cross-frame content, remote scripts, modules, fonts fetched over the network, and audio are outside the supported subset. MP4 needs browser support for WebCodecs AVC. Inputs are capped at 200,000 bytes, the source canvas at 921,600 pixels, and exports at 6 seconds at 30 FPS.
+
+The sandbox executes inline scripts in a frame with an opaque origin and no popup, form, or top-level-navigation permission. CSP restricts resource loading. Only the bounded Canvas bitmap is consumed by the preview and video encoder through a disposable message port. The browser sandbox is not an operating-system process or network isolation boundary. Use HTML from sources you trust. The tool has no upload endpoint.
+
+The model comes from Asu's [HTML Motion Lab](https://github.com/akidwush/Asu-memek-work-bangsat/tree/d7ebeeed21e9c205fb3105ed5adc3af15cd0ee6f/html-video-engine), which includes the [Nexora Studio source record](https://github.com/akidwush/Asu-memek-work-bangsat/blob/d7ebeeed21e9c205fb3105ed5adc3af15cd0ee6f/html-video-engine/SOURCE.json). Lunar shares the Motion 2D WebCodecs encoder and AVC muxer. No third-party bundles or scene assets are needed. The manifest registers the tool under Converter with Member access and an inactive default.

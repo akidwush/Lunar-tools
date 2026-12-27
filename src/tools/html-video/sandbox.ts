@@ -1,0 +1,183 @@
+// Native canvas subset of the Asu HTML Motion Lab. The bootstrap must be
+// self-contained because its source runs inside the opaque preview frame.
+export const MAX_HTML_BYTES = 200_000;
+const CHANNEL = 'lunar-canvas-preview';
+const CSP = [
+  "default-src 'none'", "base-uri 'none'", "form-action 'none'",
+  "script-src 'unsafe-inline'", "style-src 'unsafe-inline'",
+  'img-src data: blob:', 'font-src data:', "connect-src 'none'",
+  "frame-src 'none'", "worker-src 'none'", "object-src 'none'",
+].join('; ');
+
+function installCanvasClock(channel: string) {
+  const callbacks = new Map<number, FrameRequestCallback>();
+  const epoch = 1577836800000;
+  let time = 0;
+  let next = 1;
+  let seed = 0x1e0f5a7d;
+  let error = '';
+  let last = -1;
+  let capturing = false;
+  let connected = false;
+  window.requestAnimationFrame = (callback) => {
+    const id = next++;
+    callbacks.set(id, callback);
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => { callbacks.delete(id); };
+  Date.now = () => epoch + time;
+  Object.defineProperty(performance, 'now', { value: () => time });
+  Math.random = () => {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    return (seed >>> 0) / 4294967296;
+  };
+
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, attributes?: object) {
+    const options = ['webgl', 'webgl2', 'experimental-webgl'].includes(kind)
+      ? { ...attributes, preserveDrawingBuffer: true }
+      : attributes;
+    return Reflect.apply(getContext, this, [kind, options]);
+  } as typeof getContext;
+  Object.defineProperty(window, 'devicePixelRatio', { value: 1 });
+  window.addEventListener('error', (event) => { error = event.message || 'Skrip HTML gagal.'; });
+  window.addEventListener('webglcontextlost', () => { error = 'Konteks WebGL terputus.'; }, true);
+  window.addEventListener('unhandledrejection', () => { error = 'Skrip HTML gagal menjalankan tugas asinkron.'; });
+
+  window.addEventListener('message', (event) => {
+    if (connected || event.source !== parent || event.data !== channel || event.ports.length !== 1) return;
+    connected = true;
+    const port = event.ports[0];
+    port.onmessage = async ({ data }) => {
+      if (capturing || !Number.isInteger(data) || data !== last + 1 || data >= 180) return;
+      capturing = true;
+      try {
+        if (error) throw Error(error);
+        time = data * 1000 / 30;
+        const batch = Array.from(callbacks.values());
+        callbacks.clear();
+        for (const draw of batch) draw(time);
+        await Promise.resolve();
+        const canvases = document.querySelectorAll('canvas');
+        const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-export]') ??
+          (canvases.length === 1 ? canvases[0] : null);
+        if (!canvas) throw Error('Gunakan satu canvas atau tandai canvas utama dengan data-export.');
+        if (!canvas.width || !canvas.height || canvas.width * canvas.height > 1280 * 720)
+          throw Error('Ukuran canvas sumber melebihi 921.600 piksel.');
+        const bitmap = await createImageBitmap(canvas);
+        last = data;
+        port.postMessage({ index: data, bitmap }, [bitmap]);
+      } catch (failure) {
+        port.postMessage({ index: data, error: String(failure).slice(0, 240) });
+      } finally {
+        capturing = false;
+      }
+    };
+  });
+}
+
+function sandboxDocument(source: string) {
+  if (!/^\s*(?:<!doctype\s+html\s*>\s*)?<html(?:\s|>)/i.test(source) ||
+      new TextEncoder().encode(source).length > MAX_HTML_BYTES)
+    throw Error('Gunakan dokumen HTML lengkap dengan ukuran maksimal 200 KB.');
+  // A detached template is inert, including its fetchable elements. Its contents
+  // are serialized into the iframe only. No user nodes reach the app document.
+  const template = document.createElement('template');
+  template.innerHTML = source;
+  if (template.content.querySelector('base, meta[http-equiv], iframe, frame, frameset, object, embed, audio, video, link, script[src], script[type=module], script[type=importmap]'))
+    throw Error('Gunakan HTML mandiri dengan skrip inline. Modul eksternal, iframe, dan media tidak didukung.');
+  const bootstrap = `(${installCanvasClock.toString()})(${JSON.stringify(CHANNEL)});`;
+  return `<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="${CSP}">
+<script>${bootstrap}</script>${template.innerHTML}`;
+}
+
+export async function withCanvasScene<T>(
+  source: string,
+  view: HTMLCanvasElement,
+  signal: AbortSignal,
+  use: (capture: (index: number) => Promise<void>) => Promise<T>,
+): Promise<T> {
+  signal.throwIfAborted();
+  const scene = sandboxDocument(source);
+  const context = view.getContext('2d', { alpha: false });
+  if (!context) throw Error('Kanvas pratinjau tidak tersedia.');
+  const frame = document.createElement('iframe');
+  frame.sandbox.add('allow-scripts');
+  frame.referrerPolicy = 'no-referrer';
+  frame.tabIndex = -1;
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = `position:fixed;left:-10000px;top:0;border:0;width:${view.width}px;height:${view.height}px;pointer-events:none`;
+  frame.srcdoc = scene;
+
+  const { port1, port2 } = new MessageChannel();
+  let fail: (reason: unknown) => void = () => {};
+  const abort = () => fail(signal.reason);
+  // Load and capture are sequential. Each stage has its own deadline and abort.
+  function wait<R>(start: (resolve: (value: R) => void) => void) {
+    signal.throwIfAborted();
+    return new Promise<R>((resolve, reject) => {
+      const timer = window.setTimeout(() => fail(Error('Sandbox tidak menyelesaikan frame tepat waktu.')), 8000);
+      fail = (reason) => {
+        window.clearTimeout(timer);
+        reject(reason);
+      };
+      start((value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      });
+    });
+  }
+
+  signal.addEventListener('abort', abort);
+  try {
+    await wait<void>((resolve) => {
+      frame.onload = () => {
+        // End a session if its document navigates after initialization.
+        frame.onload = () => { frame.remove(); fail(Error('Dokumen sandbox mencoba berpindah halaman.')); };
+        resolve();
+      };
+      document.body.append(frame);
+    });
+    frame.contentWindow?.postMessage(CHANNEL, '*', [port2]);
+    return await use(async (index) => {
+      const bitmap = await wait<ImageBitmap>((resolve) => {
+        port1.onmessage = ({ data }) => {
+          if (data?.index !== index || !(data.bitmap instanceof ImageBitmap)) {
+            if (data?.bitmap instanceof ImageBitmap) data.bitmap.close();
+            fail(Error(typeof data?.error === 'string' ? data.error.slice(0, 240) : 'Frame sandbox tidak valid.'));
+            return;
+          }
+          if (!data.bitmap.width || !data.bitmap.height || data.bitmap.width * data.bitmap.height > 1280 * 720) {
+            data.bitmap.close();
+            fail(Error('Ukuran frame sandbox tidak valid.'));
+            return;
+          }
+          // Drop unsolicited messages until the next capture request.
+          port1.onmessage = ({ data: extra }) => {
+            if (extra?.bitmap instanceof ImageBitmap) extra.bitmap.close();
+          };
+          resolve(data.bitmap);
+        };
+        port1.postMessage(index);
+      });
+      try {
+        signal.throwIfAborted();
+        const scale = Math.min(view.width / bitmap.width, view.height / bitmap.height);
+        const width = bitmap.width * scale;
+        const height = bitmap.height * scale;
+        context.fillStyle = '#000';
+        context.fillRect(0, 0, view.width, view.height);
+        context.drawImage(bitmap, (view.width - width) / 2, (view.height - height) / 2, width, height);
+      } finally {
+        bitmap.close();
+      }
+    });
+  } finally {
+    signal.removeEventListener('abort', abort);
+    port1.close();
+    frame.remove();
+  }
+}

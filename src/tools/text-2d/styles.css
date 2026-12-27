@@ -1,0 +1,41 @@
+@font-face {
+  font-family: 'Lunar Animation Noto';
+  src: url('../text-to-vector/NotoSans-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+.text-2d-preview {
+  display: block;
+  width: min(100%, 360px);
+  margin-inline: auto;
+  background: #000;
+  border-radius: 8px;
+  font-family: 'Lunar Animation Noto', sans-serif;
+}
+.text-2d-timeline {
+  display: grid;
+  gap: 6px;
+  max-height: 160px;
+  overflow: auto;
+}
+.text-2d-track {
+  display: grid;
+  grid-template-columns: 5ch minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.text-2d-track > span:first-child {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.text-2d-track > span:last-child {
+  border-radius: 6px;
+  background: var(--field);
+}
+.text-2d-track i {
+  display: block;
+  min-width: 2px;
+  height: 7px;
+  border-radius: 6px;
+  background: var(--accent);
+}

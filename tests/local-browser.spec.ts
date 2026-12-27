@@ -1,12 +1,19 @@
 import { test, expect, type Page } from '@playwright/test';
-import { psdFixture } from '../src/tools/anime-layer-splitter/fixture';
+import { psdFixture, psd16Fixture } from '../src/tools/anime-layer-splitter/fixture';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
 import { implementedTools } from '../server/tools/manifest';
 test.use({ reducedMotion: 'reduce' });
 async function open(page: Page, id: string) {
-  await page.goto('http://127.0.0.1:5173/#/tools/' + id);
-  await expect(page.locator('.local-tool')).toBeVisible();
+  await page.goto('http://127.0.0.1:5173/#/tools/' + id, {waitUntil:'domcontentloaded'});
+  const selector = id === 'auto-trace' ? '.lt-trace' : id === 'image-upscale' ? '.upscale-page' : '.local-tool';
+  const section = page.locator(selector);
+  await expect(section).toBeVisible();
+  return section;
+}
+async function chooseMotionLayer(page:Page,name:string){
+  await page.getByRole('button',{name:/^Layer aktif/}).click();
+  await page.getByRole('region',{name:'Pilih layer'}).getByRole('button',{name:new RegExp('^'+name+' ')}).click();
 }
 function catalog(role: string) {
   return {
@@ -14,6 +21,7 @@ function catalog(role: string) {
     categories: [
       { id: 'tools', name: 'Tools' },
       { id: 'converter', name: 'Converter' },
+      { id: 'eksternal', name: 'Eksternal' },
     ],
     tools: implementedTools.map((t) => ({
       id: t.id,
@@ -32,14 +40,81 @@ test.beforeEach(async ({ page }) => {
     }),
   );
 });
+test('Motion Control filters the local directory and opens only the selected external site',async({page,context})=>{
+  await page.setViewportSize({width:390,height:844});
+  let opened=0;
+  const target='https://huggingface.co/spaces/neksjgg/wan22-animate-character-replace';
+  await context.route(target,route=>{
+    opened++;
+    return route.fulfill({contentType:'text/html',body:'<title>External fixture</title>'});
+  });
+  await page.goto('http://127.0.0.1:5173/');
+  await page.getByPlaceholder('Cari tools').fill('Motion Control');
+  await page.getByRole('button',{name:/Motion Control/}).click();
+  await expect(page.locator('.local-tool')).toBeVisible();
+  const list=page.getByRole('list',{name:'Layanan Motion Control'});
+  await expect(list.getByRole('listitem')).toHaveCount(6);
+  await page.getByRole('button',{name:'Transfer gerakan'}).click();
+  await expect(list.getByRole('listitem')).toHaveCount(3);
+  await page.getByRole('button',{name:'Animasi karakter'}).click();
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  const replace=page.getByRole('button',{name:'Ganti karakter'});
+  await replace.click();
+  await expect(replace).toHaveAttribute('aria-pressed','true');
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  expect(opened).toBe(0);
+  const link=list.getByRole('link',{name:'Buka Wan Character Replace di tab baru'});
+  await expect(link).toHaveAttribute('href',target);
+  await expect(link).toHaveAttribute('rel','noopener noreferrer');
+  await page.screenshot({path:'artifacts/local/motion-control-filter-mobile.png'});
+  const popup=page.waitForEvent('popup');
+  await link.click();
+  const external=await popup;
+  await expect(external).toHaveTitle('External fixture');
+  expect(opened).toBe(1);
+});
+
+test('Web Enkripsi exports and reopens HTML locally as source text', async ({ page, context }) => {
+  const {readFile}=await import('node:fs/promises');
+  const outgoing:string[]=[];
+  context.on('request',request=>{
+    if (/^https?:/.test(request.url()) && (!request.url().startsWith('http://127.0.0.1:5173/') || request.method()==='POST'))
+      outgoing.push(request.url());
+  });
+  await page.setViewportSize({width:390,height:844});
+  await open(page,'web-encryption');
+  const source='<h1>Lunar 🌙</h1><script>document.body.innerHTML="Fixture script"</script>';
+  const passphrase='fixture passphrase 1234';
+  await page.getByRole('textbox',{name:'Source HTML'}).fill(source);
+  await page.getByLabel('Passphrase').fill(passphrase);
+  await page.getByRole('button',{name:'Enkripsi',exact:true}).click();
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name:'Unduh HTML'}).click()]);
+  const buffer=await readFile(await download.path());
+  expect(buffer.toString()).toContain('nexora-encrypted-payload');
+  expect(buffer.toString()).not.toContain('Fixture script');
+  await page.getByRole('combobox',{name:'Operasi'}).selectOption('decrypt');
+  await page.locator('input[type=file]').setInputFiles({name:'archive.html',mimeType:'text/html',buffer});
+  await page.getByLabel('Passphrase').fill('incorrect passphrase');
+  await page.getByRole('button',{name:'Dekripsi',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('autentikasi arsip gagal');
+  await page.getByLabel('Passphrase').fill(passphrase);
+  await page.getByRole('button',{name:'Dekripsi',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'Source HTML terdekripsi'})).toHaveValue(source);
+  await expect(page.getByText('Fixture script',{exact:true})).toHaveCount(0);
+  expect(outgoing).toEqual([]);
+  await page.screenshot({path:'artifacts/local/web-encryption-390.png',fullPage:true});
+  await page.setViewportSize({width:1440,height:900});
+  await page.screenshot({path:'artifacts/local/web-encryption-1440.png',fullPage:true});
+});
 for (const width of [360, 390, 412, 768, 1024, 1440])
-  test('local tools fit ' + width, async ({ page }) => {
+  test('all implemented tool routes fit ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
-    for (const t of implementedTools.filter((t) => t.mode === 'offline' || t.id === 'bmkg' || t.id === 'space-explorer')) {
-      await open(page, t.id);
+    for (const t of implementedTools) {
+      const section = await open(page, t.id);
       await page.keyboard.press('Tab');
-      const section = page.locator('.local-tool');
-      await expect(section.locator('h2')).toHaveText(t.name);
+      if (t.id === 'auto-trace') await expect(section.getByRole('button', { name: t.name })).toBeVisible();
+      else if (t.id === 'image-upscale') await expect(section.getByRole('button', { name: 'Perbesar gambar 4×' })).toBeVisible();
+      else await expect(section.locator('h2')).toHaveText(t.name);
       if (t.id === 'qr-generator') {
         await page.locator('input[name=url]').fill('lunar.tools');
         await page.getByText('Buat QR').click();
@@ -146,6 +221,104 @@ test('Auto PDF generates a two-section preview and download', async ({ page }) =
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByText('Unduh PDF').click()]);
   expect(file.suggestedFilename()).toBe('lunar-document.pdf');
 });
+test('HTML to Video previews local Canvas and downloads an animated MP4', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'html-video');
+  const source = `<!doctype html><html><body><canvas></canvas><script>
+    const canvas = document.querySelector('canvas');
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+    const ctx = canvas.getContext('2d');
+    function draw(ms) {
+      ctx.fillStyle = ms < 1000 ? '#ff0000' : '#0000ff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script></body></html>`;
+  await page.getByLabel('File HTML').setInputFiles({
+    name: 'canvas-color.html', mimeType: 'text/html', buffer: Buffer.from(source),
+  });
+  await expect(page.getByLabel('Kode HTML')).toHaveValue(source);
+  await page.getByLabel('Ukuran').selectOption('portrait');
+  await page.getByRole('button', { name: 'Pratinjau', exact: true }).click();
+  const frame = page.locator('iframe[sandbox]');
+  await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
+  await expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer');
+  expect(await frame.evaluate((node: HTMLIFrameElement) => node.contentDocument)).toBeNull();
+  const preview = page.getByLabel('Pratinjau animasi');
+  await expect(preview).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('Pratinjau selesai.', { timeout: 10000 });
+  expect(await preview.evaluate((node: HTMLCanvasElement) =>
+    Array.from(node.getContext('2d')!.getImageData(8, 8, 1, 1).data))).toEqual([0, 0, 255, 255]);
+  await expect(frame).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Ekspor MP4' }).click();
+  await expect(page.getByRole('status')).toHaveText('MP4 siap diunduh.', { timeout: 20000 });
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Unduh MP4' }).click(),
+  ]);
+  expect(await download.failure()).toBeNull();
+  expect(download.suggestedFilename()).toBe('lunar-html.mp4');
+  const path = info.outputPath('canvas-color.mp4');
+  await download.saveAs(path);
+  const { readFile } = await import('node:fs/promises');
+  const mp4 = await readFile(path);
+  expect(mp4.toString('ascii', 4, 8)).toBe('ftyp');
+  expect(mp4.includes(Buffer.from('avc1'))).toBe(true);
+  const video = page.getByLabel('Hasil MP4');
+  await expect(video).toBeVisible();
+  expect(await video.evaluate(async (el: HTMLVideoElement) => {
+    if (!el.videoWidth) await new Promise<void>((resolve) => el.addEventListener('loadedmetadata', () => resolve(), { once: true }));
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d')!;
+    async function sample(time: number) {
+      await new Promise<void>((resolve) => {
+        el.addEventListener('seeked', () => resolve(), { once: true });
+        el.currentTime = time;
+      });
+      context.drawImage(el, 0, 0, 1, 1);
+      const [red, , blue] = context.getImageData(0, 0, 1, 1).data;
+      return red > blue ? 'red' : 'blue';
+    }
+    return [el.videoWidth, el.videoHeight, el.duration, await sample(0.25), await sample(2.5)];
+  })).toEqual([360, 640, 4, 'red', 'blue']);
+  await page.screenshot({ path: 'artifacts/local/html-video-export-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/html-video-export-1440.png', fullPage: true });
+});
+
+test('HTML to Video previews native WebGL, stops and rejects external scripts', async ({ page }) => {
+  await open(page, 'html-video');
+  const source = page.getByLabel('Kode HTML');
+  await source.fill('<!doctype html><html><script src="https://example.org/example.js"></script><canvas></canvas></html>');
+  await page.getByRole('button', { name: 'Pratinjau', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Gunakan HTML mandiri');
+  await expect(page.locator('iframe[sandbox]')).toHaveCount(0);
+  await source.fill(`<!doctype html><html><canvas></canvas><script>
+    const canvas = document.querySelector('canvas');
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+    const gl = canvas.getContext('webgl');
+    function draw() {
+      gl.clearColor(0, 1, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script></html>`);
+  await page.getByRole('button', { name: 'Pratinjau', exact: true }).click();
+  const preview = page.getByLabel('Pratinjau animasi');
+  await expect(preview).toBeVisible();
+  expect(await preview.evaluate((node: HTMLCanvasElement) =>
+    Array.from(node.getContext('2d')!.getImageData(8, 8, 1, 1).data))).toEqual([0, 255, 0, 255]);
+  await page.getByRole('button', { name: 'Hentikan' }).click();
+  await expect(page.getByRole('status')).toHaveText('Proses dihentikan.');
+  await expect(page.locator('iframe[sandbox]')).toHaveCount(0);
+});
+
 test('BMKG uses same-origin execution and displays forecast', async ({ page }) => {
   await page.route('**/api/tools/bmkg/execute', (route) => {
     expect(route.request().postDataJSON()).toEqual({ section: 'weather', adm4: '31.71.03.1001' });
@@ -322,6 +495,60 @@ test('Quote Generator highlights selected text and exports the visible quote as 
   expect([info.format, info.width, info.height]).toEqual(['jpeg', 1080, 1350]);
   await author.fill('Dika');
   await expect(page.getByRole('button', { name: 'Unduh JPG' })).toHaveCount(0);
+});
+
+test('Animasi Teks 2D exports native timed Alight layers with the bundled font', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'text-2d');
+  await expect(page.getByRole('button', { name: 'Unduh XML' })).toBeDisabled();
+  await page.getByRole('textbox', { name: 'Teks', exact: true }).fill('Lunar & Bulan\nOrbit');
+  await page.getByLabel('Unit animasi').selectOption('word');
+  await page.getByLabel('Preset').selectOption('blur');
+  await page.getByLabel('Tahan layer sampai akhir').uncheck();
+  const preview = page.getByRole('img', { name: 'Pratinjau tata letak teks' });
+  await expect(preview.locator('text')).toHaveText(['Lunar', '&', 'Bulan', 'Orbit']);
+  await expect(page.getByText('4 layer · 2,24 detik · 60 FPS')).toBeVisible();
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Unduh XML' }).click(),
+  ]);
+  expect(file.suggestedFilename()).toBe('lunar-teks-2d.xml');
+  expect(await file.failure()).toBeNull();
+  const { readFile } = await import('node:fs/promises');
+  const xml = await readFile((await file.path())!, 'utf8');
+  expect(xml).toContain('&amp;');
+  expect(await page.evaluate((value) => {
+    const doc = new DOMParser().parseFromString(value, 'application/xml');
+    const scene = doc.documentElement;
+    return {
+      tag: scene.tagName,
+      fps: scene.getAttribute('fps'),
+      duration: scene.getAttribute('totalTime'),
+      layers: Array.from(doc.querySelectorAll('text'), (layer) => [
+        layer.querySelector('content')?.textContent, layer.getAttribute('startTime'),
+        layer.getAttribute('endTime'), layer.getAttribute('font'), layer.getAttribute('parent'),
+        layer.querySelector('location kf')?.getAttribute('v'),
+        layer.querySelector('effect property kf')?.getAttribute('v'),
+      ]),
+    };
+  }, xml)).toEqual({
+    tag: 'scene', fps: '60', duration: '2240',
+    layers: [
+      ['Lunar', '0', '2000', 'imported?name=NotoSans-Regular.ttf', '8', '192.000000,-40.000000,0.000000', '0.150000'],
+      ['&', '80', '2080', 'imported?name=NotoSans-Regular.ttf', '8', '396.000000,-40.000000,0.000000', '0.150000'],
+      ['Bulan', '160', '2160', 'imported?name=NotoSans-Regular.ttf', '8', '600.000000,-40.000000,0.000000', '0.150000'],
+      ['Orbit', '240', '2240', 'imported?name=NotoSans-Regular.ttf', '8', '396.000000,40.000000,0.000000', '0.150000'],
+    ],
+  });
+  const [font] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Unduh font Noto Sans' }).click(),
+  ]);
+  expect(font.suggestedFilename()).toBe('NotoSans-Regular.ttf');
+  expect((await readFile((await font.path())!)).readUInt32BE(0)).toBe(0x00010000);
+  await page.screenshot({ path: 'artifacts/local/text-2d-export-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/text-2d-export-1440.png', fullPage: true });
 });
 
 test('Text to Vector loads a real font and exports editable SVG and Alight XML paths', async ({ page }) => {
@@ -517,7 +744,7 @@ test('Motion 2D imports a sparse PNG ZIP, edits the rig and exports a transparen
   const snapshot = () => stage.evaluate((node: HTMLCanvasElement) => node.toDataURL());
   const initial = await snapshot();
   await page.getByRole('button', { name: 'Rig manual' }).click();
-  await page.getByRole('combobox', { name: 'Layer', exact: true }).selectOption({ label: 'arm' });
+  await chooseMotionLayer(page,'arm');
   await page.getByRole('combobox', { name: 'Titik rig' }).selectOption('target');
   const x = page.getByRole('slider', { name: /^Posisi X/ });
   await expect(x).toBeVisible();
@@ -579,6 +806,36 @@ test('Anime Layer Splitter recovers an intact PNG from a damaged PSD and Motion 
   await page.locator('input[type=file]').setInputFiles({ name: 'recovered.zip', mimeType: 'application/zip', buffer });
   await expect(page.getByText('4 × 4 px · 1 layer')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('Anime Layer Splitter exports 16-bit PNG and hands the ZIP to Motion 2D', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'anime-layer-splitter');
+  const input = page.locator('input[type=file]');
+  const hdr = psd16Fixture();
+  hdr.writeUInt16BE(32,22);
+  await input.setInputFiles({ name: 'hdr-marker.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: hdr });
+  await expect(page.getByRole('alert')).toContainText('PSD 32-bit memakai sampel float');
+  await input.setInputFiles({ name: 'tone.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: psd16Fixture() });
+  await expect(page.getByText(/3 × 2 px · 16-bit · 1 \/ 1 layer/)).toBeVisible();
+  await expect(page.locator('.local-tool img')).toBeVisible();
+  await page.getByRole('button', { name: 'Ekspor layer' }).click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Unduh ZIP' }).click()]);
+  const { readFile } = await import('node:fs/promises');
+  const { unzip } = await import('../src/tools/motion-2d/core');
+  const buffer = await readFile(await file.path());
+  const entries = await unzip(new Blob([new Uint8Array(buffer)]));
+  const png = entries.get('001_Tone.png');
+  expect(png?.[24]).toBe(16);
+  expect(await sharp(png).metadata()).toMatchObject({ width: 2, height: 2, hasAlpha: true, depth: 'ushort' });
+  await page.screenshot({ path: 'artifacts/local/psd-16bit-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'artifacts/local/psd-16bit-1440.png', fullPage: true });
+  await open(page, 'motion-2d');
+  await page.locator('input[type=file]').setInputFiles({ name: 'tone.zip', mimeType: 'application/zip', buffer });
+  await expect(page.getByText('3 × 2 px · 1 layer')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.screenshot({ path: 'artifacts/local/psd-16bit-motion-handoff.png', fullPage: true });
 });
 
 test('Virus Scan reports local file and URL findings without making remote requests', async ({ page, context }) => {
@@ -679,11 +936,15 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   const baseline = await saveRig();
   const undo = page.getByRole('button', { name: 'Urungkan', exact: true });
   const redo = page.getByRole('button', { name: 'Ulangi', exact: true });
-  const layer = page.getByRole('combobox', { name: 'Layer', exact: true });
   await expect(undo).toBeDisabled();
-  await layer.selectOption({ label: 'arm' });
+  await chooseMotionLayer(page,'arm');
   await page.getByRole('button', { name: 'Majukan layer' }).click();
-  const order = () => layer.locator('option').allTextContents();
+  const order = async () => {
+    await page.getByRole('button',{name:/^Layer aktif/}).click();
+    const names=await page.getByRole('list',{name:'Hasil layer'}).locator('strong').allTextContents();
+    await page.getByRole('region',{name:'Pilih layer'}).getByRole('button',{name:'Tutup'}).click();
+    return names;
+  };
   expect((await order()).indexOf('arm')).toBeLessThan((await order()).indexOf('face'));
   await undo.click();
   expect((await order()).indexOf('arm')).toBeGreaterThan((await order()).indexOf('face'));
@@ -788,4 +1049,45 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   await page.screenshot({ path: 'artifacts/local/motion-2d-editor-390.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'artifacts/local/motion-2d-editor-1440.png', fullPage: true });
+});
+
+test('Motion 2D searches imported layers by name and part and uses the selection in the saved rig', async ({ page }) => {
+  const { motionFixture } = await import('./motion-2d-fixture');
+  const { readFile } = await import('node:fs/promises');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page,'motion-2d');
+  await page.locator('input[name=assets]').setInputFiles({
+    name:'character.zip', mimeType:'application/zip', buffer:await motionFixture(),
+  });
+  await expect(page.getByText('160 × 180 px · 7 layer')).toBeVisible();
+  const trigger=page.getByRole('button',{name:/^Layer aktif/});
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const search=page.getByRole('searchbox',{name:'Cari layer'});
+  const list=page.getByRole('list',{name:'Hasil layer'});
+  await expect(search).toBeFocused();
+  await search.fill('tidak-ada');
+  await expect(page.getByRole('region',{name:'Pilih layer'}).getByRole('status')).toContainText('Layer tidak ditemukan.');
+  await search.fill(' LENGAN ');
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await expect(list.locator('canvas')).toBeVisible();
+  await page.screenshot({path:'artifacts/local/motion-layer-picker-390.png',fullPage:true});
+  await page.keyboard.press('Escape');
+  await expect(search).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await search.fill('arm');
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await list.getByRole('button',{name:/^arm /}).click();
+  await expect(trigger).toHaveText('Layer aktif · arm');
+  await page.getByRole('checkbox',{name:'Tampilkan layer'}).uncheck();
+  await trigger.click();
+  await expect(list.getByRole('button',{name:/^arm .*Tersembunyi/})).toHaveAttribute('aria-current','true');
+  await page.setViewportSize({width:1440,height:900});
+  await page.screenshot({path:'artifacts/local/motion-layer-picker-1440.png',fullPage:true});
+  await page.getByRole('region',{name:'Pilih layer'}).getByRole('button',{name:'Tutup'}).click();
+  await page.getByText('File rig',{exact:true}).click();
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Simpan rig'}).click()]);
+  const output=JSON.parse(await readFile(await download.path(),'utf8'));
+  expect(output.layers.find((layer:{role:string})=>layer.role==='arm')).toMatchObject({visible:false});
 });
