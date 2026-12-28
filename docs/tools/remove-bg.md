@@ -2,11 +2,13 @@
 
 `remove-bg` · tools · offline · kontrak v1
 
-JPG, PNG, dan WebP statis hingga 15 MiB, 3 MP, dan 8192 px per sisi. Worker
+JPG, PNG, dan WebP statis hingga 15 MiB, 16 MP, dan 8192 px per sisi. Worker
 memeriksa dimensi pada header sebelum decoding dan memeriksa ulang dimensi
-hasil decode. U²-NetP menerima tensor RGB NCHW 320 × 320. Mask yang dinormalisasi
-di-resample ke dimensi sumber dan dikalikan dengan alpha asli. Ekspor PNG
-menggunakan dimensi sumber. Mode perbandingan menampilkan gambar asli dan hasil.
+hasil decode. **Perkecil ke 3 MP dan hapus latar** memproses sumber di atas 3 MP
+dengan rasio dan orientasi sumber. Gambar hingga 3 MP memakai dimensi sumber.
+U²-NetP menerima tensor RGB NCHW 320 × 320. Mask yang dinormalisasi di-resample
+ke dimensi kerja dan dikalikan dengan alpha sumber. Ekspor PNG dan mode
+perbandingan memakai dimensi kerja yang sama.
 
 `src/tools/remove-bg/` memuat ONNX Runtime Web 1.22.0 dalam worker WASM
 single-threaded. Aplikasi menyajikan model, runtime, dan WASM dari origin Lunar.
@@ -16,8 +18,10 @@ Tidak ada upload gambar atau API pemrosesan. Pemrosesan dibatalkan dengan
 menghentikan worker ketika pengguna memilih Batalkan, mengganti input aktif,
 berpindah halaman, atau mencapai batas 75 detik.
 
-Tombol **Buka editor latar** memindahkan sumber dan PNG melalui transfer
-sekali pakai di memori. Transfer kedaluwarsa setelah 60 detik. Rute editor
+Tombol **Buka editor latar** memindahkan sumber kerja dan PNG melalui transfer
+sekali pakai di memori. Untuk sumber di atas 3 MP, editor menerima salinan PNG
+yang sudah diperkecil agar dimensinya cocok dengan hasil. Transfer kedaluwarsa
+setelah 60 detik. Rute editor
 tetap memeriksa aksesnya sendiri dan memulai kanvas dengan PNG hasil. Kuas
 pulihkan memakai piksel gambar asli. Reset memakai matte awal.
 
@@ -38,7 +42,9 @@ endpoint, tombol, konfigurasi, atau permintaan live Vector Ink baru.
 
 ## Pengujian
 
-`src/tools/remove-bg/raster.test.ts` memeriksa dimensi, MIME, anggaran piksel
-dan tensor. `tests/local-browser.spec.ts` menjalankan WASM dan bobot asli
+`src/tools/remove-bg/raster.test.ts` memeriksa dimensi, MIME, anggaran piksel,
+skala, dan tensor. `tests/local-browser.spec.ts` menjalankan WASM dan bobot asli
 di Chromium, memeriksa alfa PNG unduhan, inferensi kedua tanpa koneksi,
-serta pemulihan piksel dan undo di editor.
+serta pemulihan piksel dan undo di editor. JPEG sintetis 4032 × 3024 dengan
+orientasi EXIF 6 juga diuji hingga ekspor PNG potret 1500 × 2000 dan pemulihan
+piksel di editor.

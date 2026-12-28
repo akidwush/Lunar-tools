@@ -2,11 +2,11 @@ import { env, InferenceSession, Tensor } from 'onnxruntime-web/wasm';
 import glueUrl from 'onnxruntime-web/dist/ort-wasm-simd-threaded.mjs?url';
 import wasmUrl from 'onnxruntime-web/dist/ort-wasm-simd-threaded.wasm?url';
 import modelUrl from './u2netp.onnx?url';
-import { IMAGE_ERROR, MODEL_SIDE, checkRasterFile, matte, modelInput, validRasterSize } from './raster';
+import { IMAGE_ERROR, MODEL_SIDE, checkRasterFile, matte, modelInput, processingSize, validSourceSize } from './raster';
 
 export type Reply =
   | { stage: 'model' | 'inference' }
-  | { stage: 'done'; png: Blob; width: number; height: number }
+  | { stage: 'done'; png: Blob; width: number; height: number; source?: File }
   | { stage: 'error'; message: string };
 
 env.wasm.numThreads = 1;
@@ -25,22 +25,27 @@ function post(reply: Reply) {
 async function remove(file: File) {
   await checkRasterFile(file);
   const bitmap = await createImageBitmap(file).catch(() => { throw new Error(IMAGE_ERROR); });
-  const { width, height } = bitmap;
-  const sample = new OffscreenCanvas(MODEL_SIDE, MODEL_SIDE);
-  const sampleContext = sample.getContext('2d');
-  if (!validRasterSize(width, height)) {
+  if (!validSourceSize(bitmap.width, bitmap.height)) {
     bitmap.close();
     throw new Error(IMAGE_ERROR);
   }
+  const [width, height] = processingSize(bitmap.width, bitmap.height);
+  const resized = width !== bitmap.width || height !== bitmap.height;
+  const sample = new OffscreenCanvas(MODEL_SIDE, MODEL_SIDE);
+  const sampleContext = sample.getContext('2d');
   const image = new OffscreenCanvas(width, height);
   const imageContext = image.getContext('2d');
   try {
     if (!sampleContext || !imageContext) throw new Error('Kanvas tidak tersedia pada browser ini.');
     sampleContext.drawImage(bitmap, 0, 0, MODEL_SIDE, MODEL_SIDE);
-    imageContext.drawImage(bitmap, 0, 0);
+    if (resized) imageContext.imageSmoothingQuality = 'high';
+    imageContext.drawImage(bitmap, 0, 0, width, height);
   } finally {
     bitmap.close();
   }
+  const source = resized
+    ? new File([await image.convertToBlob({ type: 'image/png' })], file.name.replace(/\.[^.]+$/, '') + '.png', { type: 'image/png' })
+    : undefined;
 
   if (!session) {
     post({ stage: 'model' });
@@ -65,7 +70,7 @@ async function remove(file: File) {
   imageContext.globalCompositeOperation = 'destination-in';
   imageContext.imageSmoothingQuality = 'high';
   imageContext.drawImage(sample, 0, 0, width, height);
-  post({ stage: 'done', png: await image.convertToBlob({ type: 'image/png' }), width, height });
+  post({ stage: 'done', png: await image.convertToBlob({ type: 'image/png' }), width, height, source });
 }
 
 self.onmessage = async ({ data: file }: MessageEvent<File>) => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import { matte, modelInput, MODEL_SIDE, rasterDimensions, validRasterSize } from './raster.ts';
+import { checkRasterFile, matte, modelInput, MODEL_SIDE, processingSize, rasterDimensions, validSourceSize } from './raster.ts';
 
 test('reads the three accepted raster headers before decoding pixels', async () => {
   for (const format of ['png', 'jpeg', 'webp'] as const) {
@@ -14,11 +14,24 @@ test('reads the three accepted raster headers before decoding pixels', async () 
   }
 });
 
-test('rejects over-budget dimensions and missing image frames', () => {
-  assert.equal(validRasterSize(2000, 1501), false);
-  assert.equal(validRasterSize(8193, 1), false);
-  assert.equal(validRasterSize(0, 1), false);
+test('bounds source dimensions and preserves size for images already within the working budget', () => {
+  assert.equal(validSourceSize(4032, 3024), true);
+  assert.equal(validSourceSize(4001, 4000), false);
+  assert.equal(validSourceSize(8193, 1), false);
+  assert.equal(validSourceSize(0, 1), false);
+  assert.deepEqual(processingSize(2000, 1500), [2000, 1500]);
+  assert.deepEqual(processingSize(4032, 3024), [2000, 1500]);
+  assert.deepEqual(processingSize(3024, 4032), [1500, 2000]);
+  assert.deepEqual(processingSize(8192, 300), [8192, 300]);
   assert.equal(rasterDimensions(new DataView(new ArrayBuffer(16)), 'image/jpeg'), undefined);
+});
+
+test('reports a decodable-size hint separately from malformed file headers', async () => {
+  const bytes = await sharp({ create: { width: 32, height: 24, channels: 4, background: '#334455' } }).png().toBuffer();
+  bytes.writeUInt32BE(8192, 16);
+  bytes.writeUInt32BE(2048, 20);
+  await assert.rejects(checkRasterFile(new File([new Uint8Array(bytes)], 'large.png', { type: 'image/png' })), /16 MP/);
+  await assert.rejects(checkRasterFile(new File(['invalid'], 'bad.png', { type: 'image/png' })), /yang valid/);
 });
 
 test('normalizes RGB to the model tensor layout and clamps its output to an alpha matte', () => {

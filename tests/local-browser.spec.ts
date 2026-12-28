@@ -489,6 +489,14 @@ test('catalog shows the same IDs before and after login', async ({ page }) => {
   }
 });
 
+const REMOVE_BG_FLOWER = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="192">
+  <rect width="256" height="192" fill="#80c4e6"/>
+  <path d="M130 183Q112 129 132 82" stroke="#146d3c" stroke-width="9" fill="none"/>
+  <path d="M127 148Q85 147 73 115Q118 109 127 148M126 165Q160 129 183 133Q176 167 126 165" fill="#1a934e"/>
+  <g fill="#d02147"><circle cx="109" cy="63" r="26"/><circle cx="155" cy="63" r="26"/>
+  <circle cx="132" cy="41" r="26"/><circle cx="131" cy="84" r="26"/></g>
+  <circle cx="132" cy="62" r="17" fill="#ffc629"/></svg>`;
+
 test('Remove BG uses real local inference and hands the original and matte to the editor', async ({ page, context }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -504,13 +512,7 @@ test('Remove BG uses real local inference and hands the original and matte to th
   const input = page.locator('input[type=file]');
   await input.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('bad') });
   await expect(page.getByRole('alert')).toContainText('Pilih JPG');
-  const photo = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="192">
-    <rect width="256" height="192" fill="#80c4e6"/>
-    <path d="M130 183Q112 129 132 82" stroke="#146d3c" stroke-width="9" fill="none"/>
-    <path d="M127 148Q85 147 73 115Q118 109 127 148M126 165Q160 129 183 133Q176 167 126 165" fill="#1a934e"/>
-    <g fill="#d02147"><circle cx="109" cy="63" r="26"/><circle cx="155" cy="63" r="26"/>
-    <circle cx="132" cy="41" r="26"/><circle cx="131" cy="84" r="26"/></g>
-    <circle cx="132" cy="62" r="17" fill="#ffc629"/></svg>`)).png().toBuffer();
+  const photo = await sharp(Buffer.from(REMOVE_BG_FLOWER)).png().toBuffer();
   await input.setInputFiles({ name: 'flower.png', mimeType: 'image/png', buffer: photo });
   await page.getByRole('button', { name: 'Hapus latar' }).click();
   await expect(page.getByRole('button', { name: 'Unduh PNG' })).toBeVisible({ timeout: 70_000 });
@@ -556,6 +558,55 @@ test('Remove BG uses real local inference and hands the original and matte to th
   await page.getByRole('button', { name: 'Urungkan' }).click();
   await expect.poll(async () => (await pixel())[3]).toBeLessThan(40);
   await page.screenshot({ path: 'artifacts/local/remove-bg-editor-result-390.png', fullPage: true });
+});
+
+test('Remove BG resizes a camera JPEG with EXIF orientation for download and editing', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await open(page, 'remove-bg');
+  const portrait = await sharp(Buffer.from(REMOVE_BG_FLOWER)).resize(3024, 4032, { fit: 'fill' }).png().toBuffer();
+  const photo = await sharp(portrait).rotate(270).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+  const metadata = await sharp(photo).metadata();
+  expect([metadata.width, metadata.height, metadata.orientation]).toEqual([4032, 3024, 6]);
+  await page.locator('input[type=file]').setInputFiles({ name: 'kamera.jpg', mimeType: 'image/jpeg', buffer: photo });
+  const action = page.getByRole('button', { name: 'Perkecil ke 3 MP dan hapus latar' });
+  await expect(action).toBeEnabled();
+  await action.press('Enter');
+
+  const downloadButton = page.getByRole('button', { name: 'Unduh PNG' });
+  await expect(downloadButton).toBeVisible({ timeout: 75_000 });
+  const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()]);
+  const { data, info } = await sharp(await download.path()).raw().toBuffer({ resolveWithObject: true });
+  expect(download.suggestedFilename()).toBe('kamera-tanpa-latar.png');
+  expect([info.width, info.height, info.channels]).toEqual([1500, 2000, 4]);
+  expect(data[(10 * info.width + 10) * 4 + 3]).toBeLessThan(40);
+  expect(data[(646 * info.width + 773) * 4 + 3]).toBeGreaterThan(180);
+
+  await page.getByRole('button', { name: 'Lihat sumber' }).click();
+  const original = page.getByAltText('Gambar yang diperkecil');
+  await expect.poll(() => original.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([1500, 2000]);
+  await page.getByRole('button', { name: 'Lihat hasil' }).click();
+  for (const width of [360, 390, 412, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(downloadButton).toBeVisible();
+    if (width === 360 || width === 1440) {
+      await page.screenshot({ path: `artifacts/local/remove-bg-camera-${width}.png`, fullPage: true });
+    }
+  }
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByRole('button', { name: 'Buka editor latar' }).click();
+  const canvas = page.getByLabel('Kanvas gambar');
+  await expect(canvas).toBeVisible();
+  const pixel = () => canvas.evaluate((element: HTMLCanvasElement) =>
+    element.getContext('2d')?.getImageData(100, 100, 1, 1).data[3]);
+  await expect.poll(pixel).toBeLessThan(40);
+  await page.getByLabel('Alat').selectOption('restore');
+  const bounds = await canvas.boundingBox();
+  if (!bounds) throw Error('Editor canvas has no bounds');
+  await canvas.click({ position: { x: 100 * bounds.width / info.width, y: 100 * bounds.height / info.height } });
+  await expect.poll(pixel).toBe(255);
 });
 
 test('SVG → Alight XML previews and exports the selected modes and settings', async ({ page }) => {
