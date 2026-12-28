@@ -75,7 +75,7 @@ declare next_version integer;
 begin
  if not lunar_private.platform_owner(p_actor) then raise exception 'owner only' using errcode='42501'; end if;
  update public.website_settings set config=p_config,version=version+1 where singleton and version=p_version returning version into next_version;
- if not found then raise exception 'version conflict' using errcode='40001'; end if;
+ if not found then raise exception 'version conflict' using errcode='PT409'; end if;
  insert into public.audit_log(actor,action,entity_id) values(p_actor,'website.save','website');
  return next_version;
 end;
@@ -92,7 +92,7 @@ begin
   update public.announcements set title=p_title,body=p_body,status=p_status,starts_at=p_starts,ends_at=p_ends,version=version+1,updated_at=now()
    where id=p_id and version=p_version returning id into saved_id;
  end if;
- if saved_id is null then raise exception 'version conflict' using errcode='40001'; end if;
+ if saved_id is null then raise exception 'version conflict' using errcode='PT409'; end if;
  insert into public.audit_log(actor,action,entity_id) values(p_actor,'announcement.save',saved_id::text);
  return saved_id;
 end;
@@ -117,7 +117,7 @@ language plpgsql security invoker set search_path='' as $$
 begin
  if not lunar_private.platform_owner(p_actor) then raise exception 'owner only' using errcode='42501'; end if;
  update public.feedback set status=p_status,version=version+1 where id=p_id and version=p_version;
- if not found then raise exception 'version conflict' using errcode='40001'; end if;
+ if not found then raise exception 'version conflict' using errcode='PT409'; end if;
  insert into public.audit_log(actor,action,entity_id) values(p_actor,'feedback.review',p_id::text);
 end;
 $$;

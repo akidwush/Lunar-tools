@@ -4,7 +4,7 @@ import {dateText} from '../platform/client';
 import type {Announcement,AuditEntry,Feedback,Listing,Overview,SettingsRow,SiteSettings} from '../../server/platform';
 
 export type PlatformPanel='overview'|'website'|'announcements'|'audit'|'feedback';
-const formError=(error:unknown)=>error instanceof Error&&error.message==='UPSTREAM_REJECTED'?'Data berubah atau gagal disimpan. Muat ulang sebelum mencoba lagi.':
+const formError=(error:unknown)=>error instanceof Error&&error.message==='PLATFORM_VERSION_CONFLICT'?'Data sudah berubah. Muat ulang sebelum menyimpan.':
  error instanceof Error&&error.message==='INVALID_PLATFORM_INPUT'?'Periksa kembali nilai dan tautan.':'Permintaan gagal. Coba lagi.';
 const initial:SiteSettings={name:'',logo:'',banner:'',video:'',about:'',support:'',links:[],maintenance:false,maintenanceMessage:''};
 
