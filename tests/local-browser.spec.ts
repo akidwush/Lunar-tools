@@ -609,6 +609,25 @@ test('Remove BG resizes a camera JPEG with EXIF orientation for download and edi
   await expect.poll(pixel).toBe(255);
 });
 
+test('Remove BG still downloads a PNG when the background editor is unavailable', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.route('**/api/tools/remove-bg-editor', (route) => route.fulfill({
+    status: 403,
+    json: { error: 'TOOL_ACCESS_DENIED' },
+  }));
+  const blocked = page.waitForResponse((response) => response.url().endsWith('/api/tools/remove-bg-editor') && response.status() === 403);
+  await open(page, 'remove-bg');
+  await blocked;
+  const photo = await sharp(Buffer.from(REMOVE_BG_FLOWER)).png().toBuffer();
+  await page.locator('input[type=file]').setInputFiles({ name: 'flower.png', mimeType: 'image/png', buffer: photo });
+  await page.getByRole('button', { name: 'Hapus latar' }).click();
+  const downloadButton = page.getByRole('button', { name: 'Unduh PNG' });
+  await expect(downloadButton).toBeVisible({ timeout: 75_000 });
+  await expect(page.getByRole('button', { name: 'Buka editor latar' })).toHaveCount(0);
+  const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()]);
+  expect(await sharp(await download.path()).metadata()).toMatchObject({ width: 256, height: 192, hasAlpha: true });
+});
+
 test('SVG → Alight XML previews and exports the selected modes and settings', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await open(page, 'svg-to-alight-xml');

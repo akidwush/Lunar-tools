@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { checkTool } from '../../public/catalog';
 import { openEditor } from '../remove-bg-editor/transfer';
 import { Studio, save, useUrl } from '../shared/Local';
 import { IMAGE_ERROR, IMAGE_TYPES, MAX_IMAGE_PIXELS, checkRasterFile } from './raster';
@@ -19,6 +20,7 @@ export default function RemoveBackground() {
   const [stage, setStage] = useState<Stage>('idle');
   const [error, setError] = useState('');
   const [original, setOriginal] = useState(false);
+  const [editorAvailable, setEditorAvailable] = useState(false);
   const file = selection?.file;
   const source = result?.source ?? (selection?.needsResize ? undefined : file);
   const sourceUrl = useUrl(source);
@@ -38,6 +40,14 @@ export default function RemoveBackground() {
   useEffect(() => () => {
     chosen.current++;
     terminate();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void checkTool('remove-bg-editor').then((access) => {
+      if (active && access?.allowed === true) setEditorAvailable(true);
+    }, () => {});
+    return () => { active = false; };
   }, []);
 
   async function choose(next: File) {
@@ -116,11 +126,11 @@ export default function RemoveBackground() {
       )}
       {result && file && source && (
         <>
-          <div className="pair">
+          <div className={editorAvailable ? 'pair' : undefined}>
             <button aria-pressed={original} onClick={() => setOriginal(!original)}>
               Lihat {original ? 'hasil' : result.source ? 'sumber' : 'asli'}
             </button>
-            <button onClick={() => openEditor({ source, result: result.png })}>Buka editor latar</button>
+            {editorAvailable && <button onClick={() => openEditor({ source, result: result.png })}>Buka editor latar</button>}
           </div>
           <button className="primary" onClick={() => save(result.png, file.name.replace(/\.[^.]+$/, '') + '-tanpa-latar.png')}>
             Unduh PNG

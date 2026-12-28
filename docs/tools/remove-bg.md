@@ -18,12 +18,13 @@ Tidak ada upload gambar atau API pemrosesan. Pemrosesan dibatalkan dengan
 menghentikan worker ketika pengguna memilih Batalkan, mengganti input aktif,
 berpindah halaman, atau mencapai batas 75 detik.
 
-Tombol **Buka editor latar** memindahkan sumber kerja dan PNG melalui transfer
-sekali pakai di memori. Untuk sumber di atas 3 MP, editor menerima salinan PNG
-yang sudah diperkecil agar dimensinya cocok dengan hasil. Transfer kedaluwarsa
-setelah 60 detik. Rute editor
-tetap memeriksa aksesnya sendiri dan memulai kanvas dengan PNG hasil. Kuas
-pulihkan memakai piksel gambar asli. Reset memakai matte awal.
+Tombol **Buka editor latar** tersedia setelah pemeriksaan akses editor berhasil.
+Tombol memindahkan sumber kerja dan PNG melalui transfer sekali pakai di memori
+yang kedaluwarsa setelah 60 detik. Untuk sumber di atas 3 MP, editor menerima
+salinan PNG yang sudah diperkecil agar dimensinya cocok dengan hasil. Rute
+editor memeriksa ulang aksesnya dan memulai kanvas dengan PNG hasil. Kuas
+pulihkan memakai piksel sumber kerja. Reset memakai matte awal. PNG tetap
+dapat diunduh ketika editor tidak tersedia.
 
 ## Model dan sumber
 
@@ -47,4 +48,4 @@ skala, dan tensor. `tests/local-browser.spec.ts` menjalankan WASM dan bobot asli
 di Chromium, memeriksa alfa PNG unduhan, inferensi kedua tanpa koneksi,
 serta pemulihan piksel dan undo di editor. JPEG sintetis 4032 × 3024 dengan
 orientasi EXIF 6 juga diuji hingga ekspor PNG potret 1500 × 2000 dan pemulihan
-piksel di editor.
+piksel di editor. Browser juga menguji unduhan PNG saat API menolak akses editor.
