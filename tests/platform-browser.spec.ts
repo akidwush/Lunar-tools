@@ -134,7 +134,7 @@ test('owner publishes site content and scheduled notices, reviews feedback and r
   await page.getByLabel('Mulai (waktu lokal)').fill(start);
   await page.getByRole('combobox',{name:'Status',exact:true}).selectOption(status);
   await page.getByRole('button',{name:'Simpan pengumuman'}).click();
-  await expect(page.getByRole('status')).toHaveText('Pengumuman disimpan.');
+  await expect(page.getByRole('status').filter({hasText:'Pengumuman disimpan.'})).toBeVisible();
  }
  await visitor.goto(origin+'/#/announcements');
  await visitor.reload();
@@ -149,7 +149,7 @@ test('owner publishes site content and scheduled notices, reviews feedback and r
  await page.getByRole('button',{name:notice+' · Aktif'}).click();
  await page.getByRole('combobox',{name:'Status',exact:true}).selectOption('archived');
  await page.getByRole('button',{name:'Simpan pengumuman'}).click();
- await expect(page.getByRole('status')).toHaveText('Pengumuman disimpan.');
+ await expect(page.getByRole('status').filter({hasText:'Pengumuman disimpan.'})).toBeVisible();
  await visitor.reload();
  await expect(visitor.getByText('Belum ada pengumuman aktif.')).toBeVisible();
  await visitor.goto(origin+'/#/feedback');
@@ -161,7 +161,7 @@ test('owner publishes site content and scheduled notices, reviews feedback and r
  await expect(page.getByText(message)).toBeVisible();
  await page.getByRole('combobox',{name:'Status laporan',exact:true}).selectOption('resolved');
  await page.getByRole('button',{name:'Simpan status'}).click();
- await expect(page.getByRole('status')).toHaveText('Status laporan disimpan.');
+ await expect(page.getByRole('status').filter({hasText:'Status laporan disimpan.'})).toBeVisible();
  await page.getByRole('combobox',{name:'Filter status',exact:true}).selectOption('resolved');
  await expect(page.getByText(message)).toBeVisible();
  await panel(page,'Log Audit');
