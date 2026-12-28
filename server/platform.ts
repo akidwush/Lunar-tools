@@ -2,7 +2,7 @@ import {createHmac} from 'node:crypto';
 import {uuid} from './auth-core.ts';
 import {SupabaseError, type environmentTransport} from './supabase-transport.ts';
 
-import type {Announcement,AuditEntry,Feedback,Listing,Overview,SettingsRow,SiteSettings} from '../src/platform/contracts.d.ts';
+import type {Announcement,AuditEntry,Feedback,Listing,Overview,PublicAnnouncement,SettingsRow,SiteSettings} from '../src/platform/contracts.d.ts';
 
 const invalid=()=>Object.assign(Error('INVALID_PLATFORM_INPUT'),{status:400});
 const readText=(value:unknown,max:number,min=0)=>{
@@ -26,7 +26,7 @@ function revision(value:unknown){
 function config(value:unknown):SiteSettings{
  const b=object(value);
  if(typeof b.maintenance!=='boolean'||!Array.isArray(b.links)||b.links.length>8)throw invalid();
- return {name:readText(b.name,80),logo:webUrl(b.logo),banner:webUrl(b.banner),video:webUrl(b.video),about:readText(b.about,4000),
+ return {name:readText(b.name,80),logo:webUrl(b.logo),...(b.favicon===undefined?{}:{favicon:webUrl(b.favicon)}),banner:webUrl(b.banner),video:webUrl(b.video),about:readText(b.about,4000),
   support:readText(b.support,4000),maintenance:b.maintenance,maintenanceMessage:readText(b.maintenanceMessage,300),
   links:b.links.map(raw=>{const item=object(raw);const url=webUrl(item.url);if(!url)throw invalid();return {label:readText(item.label,50,1),url}})};
 }
@@ -66,7 +66,7 @@ export async function platformRequest(db:DB,{path,method,params,actor,body,addre
   try{
    const [[settings],announcements]=await Promise.all([
     db<SettingsRow[]>('website_settings?select=config,version&singleton=eq.true&limit=1'),
-    db<Pick<Announcement,'id'|'title'|'body'|'starts_at'>[]>('announcements?select=id,title,body,starts_at&status=eq.active&starts_at=lte.'+now+'&or=(ends_at.is.null,ends_at.gt.'+now+')&order=starts_at.desc,id.asc&limit=50'),
+    db<PublicAnnouncement[]>('announcements?select=id,title,body,starts_at,version&status=eq.active&starts_at=lte.'+now+'&or=(ends_at.is.null,ends_at.gt.'+now+')&order=starts_at.desc,id.asc&limit=50'),
    ]);
    return {settings:settings?.config??{},announcements};
   }catch(error){

@@ -6,7 +6,7 @@ import type {Announcement,AuditEntry,Feedback,Listing,Overview,SettingsRow,SiteS
 export type PlatformPanel='overview'|'website'|'announcements'|'audit'|'feedback';
 const formError=(error:unknown)=>error instanceof Error&&error.message==='PLATFORM_VERSION_CONFLICT'?'Data sudah berubah. Muat ulang sebelum menyimpan.':
  error instanceof Error&&error.message==='INVALID_PLATFORM_INPUT'?'Periksa kembali nilai dan tautan.':'Permintaan gagal. Coba lagi.';
-const initial:SiteSettings={name:'',logo:'',banner:'',video:'',about:'',support:'',links:[],maintenance:false,maintenanceMessage:''};
+const initial:SiteSettings={name:'',logo:'',favicon:'',banner:'',video:'',about:'',support:'',links:[],maintenance:false,maintenanceMessage:''};
 
 function useResource<T>(path:string){
  const [result,setResult]=useState<{path:string;data?:T;error?:string}>();
@@ -40,6 +40,7 @@ function Preview({config}:{config:SiteSettings}){
  return <section aria-label="Pratinjau website" className="platform-stack platform-preview">
   <h2>Pratinjau website</h2>
   <div className="platform-brand">{config.logo&&<img src={config.logo} width={40} height={40} referrerPolicy="no-referrer" alt=""/>}<strong>{config.name||'Lunartools.my.id'}</strong></div>
+  {config.favicon&&<div className="platform-brand"><img src={config.favicon} width={24} height={24} referrerPolicy="no-referrer" alt="Pratinjau favicon"/>Favicon</div>}
   {config.video?<video src={config.video} poster={config.banner||undefined} controls preload="none"/>:config.banner&&<img src={config.banner} referrerPolicy="no-referrer" alt="Banner"/>}
   {config.maintenance&&<p role="status">{config.maintenanceMessage||'Website sedang maintenance.'}</p>}
   {config.about&&<section><h3>About Developer</h3><p className="platform-copy">{config.about}</p></section>}
@@ -61,7 +62,7 @@ function WebsiteEditor({row,onReload}:{row:SettingsRow;onReload:()=>void}){
   event.preventDefault();
   setError('');
   setNotice('');
-  const urls=[draft.logo,draft.banner,draft.video,...draft.links.map(link=>link.url)].filter(Boolean);
+  const urls=[draft.logo,draft.favicon,draft.banner,draft.video,...draft.links.map(link=>link.url)].filter((value):value is string=>Boolean(value));
   if(urls.some(value=>{
    try{const url=new URL(value);return url.protocol!=='https:'||!!url.username||!!url.password}catch{return true}
   })){
@@ -81,7 +82,7 @@ function WebsiteEditor({row,onReload}:{row:SettingsRow;onReload:()=>void}){
   <form className="platform-stack" onSubmit={showPreview}>
    <fieldset disabled={busy} className="platform-stack">
     <legend>Identitas website</legend>
-    {([['name','Nama website'],['logo','URL logo'],['banner','URL banner'],['video','URL video']] as const).map(([key,label])=><label key={key}>{label}
+    {([['name','Nama website'],['logo','URL logo'],['favicon','URL favicon'],['banner','URL banner'],['video','URL video']] as const).map(([key,label])=><label key={key}>{label}
      <input type={key==='name'?'text':'url'} maxLength={key==='name'?80:500} value={draft[key]} onChange={event=>change(key,event.target.value)}/>
     </label>)}
    </fieldset>

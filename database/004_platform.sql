@@ -74,7 +74,12 @@ language plpgsql security invoker set search_path='' as $$
 declare next_version integer;
 begin
  if not lunar_private.platform_owner(p_actor) then raise exception 'owner only' using errcode='42501'; end if;
- update public.website_settings set config=p_config,version=version+1 where singleton and version=p_version returning version into next_version;
+ -- Settings clients from before favicon support omit the key. An explicit
+ -- empty string clears the override, while omission preserves the saved icon.
+ update public.website_settings set
+  config=case when not (p_config ? 'favicon') and config ? 'favicon'
+    then p_config || jsonb_build_object('favicon',config->'favicon') else p_config end,
+  version=version+1 where singleton and version=p_version returning version into next_version;
  if not found then raise exception 'version conflict' using errcode='PT409'; end if;
  insert into public.audit_log(actor,action,entity_id) values(p_actor,'website.save','website');
  return next_version;

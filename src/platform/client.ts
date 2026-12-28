@@ -1,8 +1,8 @@
 import {api} from '../auth/client';
-import type {Announcement,SiteSettings} from './contracts';
+import type {PublicAnnouncement,SiteSettings} from './contracts';
 import {useEffect,useState} from 'react';
 
-export type Website={settings:Partial<SiteSettings>;announcements:Pick<Announcement,'id'|'title'|'body'|'starts_at'>[]};
+export type Website={settings:Partial<SiteSettings>;announcements:PublicAnnouncement[]};
 const empty:Website={settings:{},announcements:[]};
 export function useWebsite(){
  const [data,setData]=useState<Website>(empty);
@@ -18,7 +18,7 @@ export function useWebsite(){
    }).catch(()=>{if(live&&request===serial)setState('error')});
   }
   function publicPage(){
-   if(/^#\/(about|support|announcements)$/.test(location.hash))refresh();
+   if(/^#\/(about|support|announcements|menu)$/.test(location.hash))refresh();
   }
   refresh();
   window.addEventListener('hashchange',publicPage);
@@ -26,5 +26,18 @@ export function useWebsite(){
   return()=>{live=false;window.removeEventListener('hashchange',publicPage);window.removeEventListener('focus',publicPage)};
  },[]);
  return {data,state};
+}
+export function useFavicon(url?:string){
+ useEffect(()=>{
+  if(!url)return;
+  // Keep the document's existing icon declarations as the fallback.
+  const icon=document.createElement('link');
+  icon.rel='icon';
+  icon.href=url;
+  icon.referrerPolicy='no-referrer';
+  icon.dataset.websiteFavicon='';
+  document.head.append(icon);
+  return()=>icon.remove();
+ },[url]);
 }
 export const dateText=(iso:string)=>new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short'}).format(new Date(iso));

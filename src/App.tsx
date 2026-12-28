@@ -2,9 +2,9 @@ import ToolGlyph from './tools/ToolGlyph';
 import {useCatalog} from './public/useCatalog';
 import ToolPage from './public/ToolPage';
 import {api} from './auth/client';
-import {useWebsite} from './platform/client';
+import {useFavicon,useWebsite} from './platform/client';
 import {Library,Profile,PublicFeedback,SitePage} from './platform/PublicPages';
-import {listenForDownloads} from './platform/library';
+import {isAnnouncementRead,listenForDownloads,useLibrary} from './platform/library';
 import type {Catalog} from './public/catalog';
 import {useState,useEffect,useMemo} from 'react';
 import {motion,AnimatePresence,MotionConfig,type Transition} from 'framer-motion';
@@ -55,6 +55,9 @@ return <div className="min-h-[100dvh] w-full bg-[#020204] text-white flex justif
 export default function App({videoUrl=null}:{videoUrl?:string|null}){
 const {data:catalog,error,retry}=useCatalog();const website=useWebsite();
 useEffect(listenForDownloads,[]);
+useFavicon(website.data.settings.favicon);
+const {announcementReads}=useLibrary();
+const unread=website.data.announcements.filter(item=>!isAnnouncementRead(item,announcementReads)).length;
 useEffect(()=>{if(website.data.settings.name)document.title=website.data.settings.name},[website.data.settings.name]);const role=catalog?.role||'guest';
 const [path,setPath]=useState(()=>window.location.hash.slice(1).replace(/^\//,''));
 useEffect(()=>{const sync=()=>{setPath(window.location.hash.slice(1).replace(/^\//,''));window.scrollTo(0,0)};window.addEventListener('hashchange',sync);return()=>window.removeEventListener('hashchange',sync)},[]);
@@ -62,5 +65,5 @@ const navigate:Navigate=page=>{if(page==='login'){window.location.href='/login';
 const home=()=>{window.location.hash='/'};
 const currentTool=path.startsWith('tools/')?catalog?.tools.find(t=>t.id===path.slice(6)):undefined;
 const title=currentTool?.name|| (path.startsWith('tools/')?'Tool':undefined)||menuItems.find(x=>x[0]===path)?.[1]||(path==='menu'?'Menu':'Halaman tidak tersedia');
-return <MotionConfig reducedMotion="user">{!path?<Dashboard catalog={catalog} error={error} retry={retry} videoUrl={videoUrl} navigate={navigate} settings={website.data.settings}/>:<main className="route-shell"><motion.section key={path} initial={{opacity:0,x:18}} animate={{opacity:1,x:0}} transition={IOS_SPRING}><header className="route-header"><motion.button aria-label="Kembali ke dashboard" whileTap={{scale:.9}} onClick={home} className="route-back vision-glass"><ArrowLeft size={21}/></motion.button><h1>{title}</h1></header>{path==='menu'?<nav className="route-menu">{menuItems.filter(([id])=>id==='login'?role==='guest':id!=='profile'||role!=='guest').map(([id,label,Icon])=><motion.button key={id} whileTap={{scale:.97}} className="vision-glass route-item" onClick={()=>navigate(id)}><Icon size={20}/>{label}</motion.button>)}{role!=='guest'&&<button className="vision-glass route-item" onClick={async()=>{try{await api('auth/logout',{});location.href='/'}catch{retry()}}}>Keluar</button>}</nav>:path.startsWith('tools/')?<ToolPage key={path} id={path.slice(6)} tool={currentTool} maintenanceMessage={website.data.settings.maintenanceMessage}/>:path==='about'||path==='support'||path==='announcements'?<SitePage kind={path} {...website}/>:path==='history'||path==='library'?<Library history={path==='history'} catalog={catalog}/>:path==='profile'?<Profile/>:path==='feedback'?<PublicFeedback/>:<section className="route-card vision-glass"><p>Halaman tidak tersedia.</p></section>}</motion.section></main>}</MotionConfig>;
+return <MotionConfig reducedMotion="user">{!path?<Dashboard catalog={catalog} error={error} retry={retry} videoUrl={videoUrl} navigate={navigate} settings={website.data.settings}/>:<main className="route-shell"><motion.section key={path} initial={{opacity:0,x:18}} animate={{opacity:1,x:0}} transition={IOS_SPRING}><header className="route-header"><motion.button aria-label="Kembali ke dashboard" whileTap={{scale:.9}} onClick={home} className="route-back vision-glass"><ArrowLeft size={21}/></motion.button><h1>{title}</h1></header>{path==='menu'?<nav className="route-menu">{menuItems.filter(([id])=>id==='login'?role==='guest':id!=='profile'||role!=='guest').map(([id,label,Icon])=><motion.button key={id} whileTap={{scale:.97}} className="vision-glass route-item" aria-label={id==='announcements'&&unread?label+', '+unread+' belum dibaca':undefined} onClick={()=>navigate(id)}><Icon size={20}/>{label}{id==='announcements'&&unread>0&&<span className="platform-unread" aria-hidden="true">{unread}</span>}</motion.button>)}{role!=='guest'&&<button className="vision-glass route-item" onClick={async()=>{try{await api('auth/logout',{});location.href='/'}catch{retry()}}}>Keluar</button>}</nav>:path.startsWith('tools/')?<ToolPage key={path} id={path.slice(6)} tool={currentTool} maintenanceMessage={website.data.settings.maintenanceMessage}/>:path==='about'||path==='support'||path==='announcements'?<SitePage kind={path} {...website}/>:path==='history'||path==='library'?<Library history={path==='history'} catalog={catalog}/>:path==='profile'?<Profile/>:path==='feedback'?<PublicFeedback/>:<section className="route-card vision-glass"><p>Halaman tidak tersedia.</p></section>}</motion.section></main>}</MotionConfig>;
 }

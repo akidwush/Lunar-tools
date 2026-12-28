@@ -2,15 +2,23 @@ import {useEffect,useState,type FormEvent} from 'react';
 import {api} from '../auth/client';
 import type {Catalog} from '../public/catalog';
 import {dateText,type Website} from './client';
-import {clearDownloads,useLibrary} from './library';
+import {clearDownloads,isAnnouncementRead,markAnnouncementRead,removeDownload,useLibrary} from './library';
 
 export function SitePage({kind,data,state}:{kind:'about'|'support'|'announcements';data:Website;state:string}){
+ const {announcementReads}=useLibrary();
  const text=kind==='about'?data.settings.about:data.settings.support;
  return <section className="route-card vision-glass platform-stack">
   {state==='loading'?<p role="status">Memuat…</p>:state==='error'?<p role="alert">Gagal memuat halaman.</p>:
-   kind==='announcements'?(data.announcements.length?<ul className="platform-list">{data.announcements.map(item=><li key={item.id}>
-    <h2>{item.title}</h2><time dateTime={item.starts_at}>{dateText(item.starts_at)}</time><p className="platform-copy">{item.body}</p>
-   </li>)}</ul>:<p>Belum ada pengumuman aktif.</p>):<>
+   kind==='announcements'?(data.announcements.length?<><p role="status">{data.announcements.filter(item=>!isAnnouncementRead(item,announcementReads)).length} belum dibaca</p>
+   <ul className="platform-list">{data.announcements.map(item=>{
+    const read=isAnnouncementRead(item,announcementReads);
+    return <li key={item.id}>
+     <h2>{item.title}</h2><time dateTime={item.starts_at}>{dateText(item.starts_at)}</time><p className="platform-copy">{item.body}</p>
+     <button type="button" className="route-item vision-glass platform-entry-action" aria-disabled={read}
+      aria-label={(read?'Sudah dibaca: ':'Tandai dibaca: ')+item.title}
+      onClick={()=>{if(!read)markAnnouncementRead(item)}}>{read?'Sudah dibaca':'Tandai dibaca'}</button>
+    </li>;
+   })}</ul></>:<p>Belum ada pengumuman aktif.</p>):<>
     {text?<p className="platform-copy">{text}</p>:<p>Informasi belum dipublikasikan.</p>}
     {!!data.settings.links?.length&&<nav className="platform-stack" aria-label="Tautan resmi">{data.settings.links.map(({label,url},index)=><a key={index} className="route-item vision-glass" href={url} target="_blank" rel="noopener noreferrer">{label}</a>)}</nav>}
    </>}
@@ -55,8 +63,9 @@ export function Library({history,catalog}:{history:boolean;catalog:Catalog|null}
  const data=useLibrary();
  const names=new Map(catalog?.tools.map(tool=>[tool.id,tool.name])??[]);
  return <section className="route-card vision-glass platform-stack">
-  {history? data.downloads.length?<><ul className="platform-list">{data.downloads.map(({tool,name,at},index)=><li key={index}>
+  {history? data.downloads.length?<><ul className="platform-list">{data.downloads.map(({id,tool,name,at})=><li key={id}>
    <strong>{name}</strong><p>{names.get(tool)??tool} · {dateText(new Date(at).toISOString())}</p>
+   <button type="button" className="route-item vision-glass platform-entry-action" aria-label={'Hapus dari riwayat: '+name} onClick={()=>removeDownload(id)}>Hapus</button>
   </li>)}</ul><button className="route-item vision-glass" type="button" onClick={()=>clearDownloads()}>Bersihkan riwayat</button></>:<p>Belum ada unduhan yang dimulai dari browser ini.</p>:
    ([['Favorit',data.favorites],['Terakhir digunakan',data.recent]] as const).map(([label,ids])=><section key={label} className="platform-stack">
     <h2>{label}</h2>

@@ -38,3 +38,23 @@ test('feedback persists a keyed bucket without storing the client address',async
  assert.match(JSON.stringify(writes),/"p_key":"[0-9a-f]{64}"/);
  assert.doesNotMatch(JSON.stringify(writes),/127\.0\.0\.1|fixture-key/);
 });
+
+test('favicon is optional for older clients and validates HTTPS like other media',async()=>{
+ const writes:unknown[]=[];
+ const db:ReturnType<typeof environmentTransport>['db']=async <T>(path:string,options?:{body?:unknown})=>{
+  assert.equal(path,'rpc/platform_save_settings');
+  writes.push(options?.body);
+  return 2 as T;
+ };
+ const save=(config:unknown)=>platformRequest(db,{...base,actor:owner,path:'/api/admin/website',method:'POST',body:async()=>({config,version:1})});
+ await assert.rejects(save({...settings,favicon:'http://example.invalid/favicon.ico'}),{message:'INVALID_PLATFORM_INPUT'});
+ await assert.rejects(save({...settings,favicon:'https://user:secret@example.invalid/favicon.ico'}),{message:'INVALID_PLATFORM_INPUT'});
+ await save(settings);
+ await save({...settings,favicon:'https://example.invalid/favicon.ico'});
+ await save({...settings,favicon:''});
+ assert.deepEqual(writes,[
+  {p_actor:owner,p_config:settings,p_version:1},
+  {p_actor:owner,p_config:{...settings,favicon:'https://example.invalid/favicon.ico'},p_version:1},
+  {p_actor:owner,p_config:{...settings,favicon:''},p_version:1},
+ ]);
+});

@@ -7,6 +7,7 @@ const visitor='66666666-7777-4888-8999-000000000000';
 const mail='member@example.invalid';
 const brand='Lunar Studio Uji';
 const notice='Jadwal studio untuk uji';
+const favicon='https://example.invalid/fixture-favicon.svg';
 const message='Bagikan langkah reproduksi laporan uji.';
 const fixture={settings:{},version:1,announcements:[] as Record<string,unknown>[],reports:[] as Record<string,unknown>[]};
 
@@ -79,6 +80,9 @@ test('owner publishes site content and scheduled notices, reviews feedback and r
  const publicContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await connect(admin,'owner');
  await connect(publicContext,'guest');
+ for(const context of [admin,publicContext])await context.route(favicon,route=>route.fulfill({
+  contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="7" fill="#8b5cf6"/></svg>',
+ }));
  const page=await admin.newPage();
  const visitor=await publicContext.newPage();
  await page.goto(origin+'/atmin112');
@@ -94,18 +98,22 @@ test('owner publishes site content and scheduled notices, reviews feedback and r
  await page.getByLabel('Support Developer').fill('Kanal dukungan untuk pengujian.');
  await page.getByRole('button',{name:'Tambah tautan resmi'}).click();
  await page.getByLabel('Label tautan').fill('Kanal resmi uji');
- await page.getByLabel('URL resmi').fill('http://example.invalid/');
+ await page.getByLabel('URL resmi').fill('https://example.invalid/');
+ await page.getByLabel('URL favicon').fill('http://example.invalid/fixture-favicon.svg');
  await page.getByRole('button',{name:'Pratinjau',exact:true}).click();
  await expect(page.getByRole('alert')).toContainText('URL HTTPS');
- await page.getByLabel('URL resmi').fill('https://example.invalid/');
+ await page.getByLabel('URL favicon').fill(favicon);
  await page.getByRole('button',{name:'Pratinjau',exact:true}).click();
  await expect(page.getByRole('region',{name:'Pratinjau website'})).toContainText(brand);
+ await expect(page.getByRole('img',{name:'Pratinjau favicon'})).toHaveAttribute('src',favicon);
  await visitor.goto(origin+'/#/about');
  await expect(visitor.getByText('Halaman pengelola untuk pengujian.')).toHaveCount(0);
+ await expect(visitor.locator('link[data-website-favicon]')).toHaveCount(0);
  await page.getByRole('button',{name:'Simpan pengaturan'}).click();
  await expect(page.getByRole('status')).toHaveText('Pengaturan disimpan.');
  await visitor.reload();
  await expect(visitor.getByText('Halaman pengelola untuk pengujian.')).toBeVisible();
+ await expect(visitor.locator('link[rel=icon][data-website-favicon]')).toHaveAttribute('href',favicon);
  await visitor.goto(origin+'/#/support');
  await expect(visitor.getByText('Kanal dukungan untuk pengujian.')).toBeVisible();
  await expect(visitor.getByRole('link',{name:'Kanal resmi uji'})).toHaveAttribute('href','https://example.invalid/');
@@ -113,6 +121,7 @@ test('owner publishes site content and scheduled notices, reviews feedback and r
  await expect(page.getByRole('heading',{name:'Management Pengguna',level:1})).toBeVisible();
  await panel(page,'Pengaturan Website');
  await expect(page.getByLabel('Nama website')).toHaveValue(brand);
+ await expect(page.getByLabel('URL favicon')).toHaveValue(favicon);
  await page.screenshot({path:'artifacts/platform/admin-website-390.png',fullPage:true});
  await page.getByLabel('Maintenance website').check();
  await page.getByLabel('Pesan maintenance').fill('Pemeliharaan untuk pengujian.');
@@ -123,6 +132,7 @@ test('owner publishes site content and scheduled notices, reviews feedback and r
  await visitor.reload();
  await expect(visitor.getByText('Pemeliharaan untuk pengujian.')).toBeVisible();
  await page.getByLabel('Maintenance website').uncheck();
+ await page.getByLabel('URL favicon').fill('');
  await page.getByRole('button',{name:'Pratinjau',exact:true}).click();
  await page.getByRole('button',{name:'Simpan pengaturan'}).click();
  await expect(page.getByRole('status')).toHaveText('Pengaturan disimpan.');
@@ -136,9 +146,11 @@ test('owner publishes site content and scheduled notices, reviews feedback and r
   await page.getByRole('button',{name:'Simpan pengumuman'}).click();
   await expect(page.getByRole('status').filter({hasText:'Pengumuman disimpan.'})).toBeVisible();
  }
- await visitor.goto(origin+'/#/announcements');
- await visitor.reload();
+ await visitor.goto(origin+'/#/menu');
+ await expect(visitor.locator('link[data-website-favicon]')).toHaveCount(0);
+ await visitor.getByRole('button',{name:'Pengumuman, 1 belum dibaca'}).click();
  await expect(visitor.getByRole('heading',{name:notice})).toBeVisible();
+ await expect(visitor.getByRole('status')).toHaveText('1 belum dibaca');
  await expect(visitor.getByText('Pengumuman masa depan')).toHaveCount(0);
  await expect(visitor.getByText('Draf uji')).toHaveCount(0);
  for(const width of [360,390,412,1440]){
@@ -146,6 +158,25 @@ test('owner publishes site content and scheduled notices, reviews feedback and r
   await fits(visitor);
   if(width===360||width===1440)await visitor.screenshot({path:'artifacts/platform/announcements-'+width+'.png',fullPage:true});
  }
+ await visitor.getByRole('button',{name:'Tandai dibaca: '+notice}).click();
+ await expect(visitor.getByRole('status')).toHaveText('0 belum dibaca');
+ await visitor.reload();
+ await expect(visitor.getByRole('button',{name:'Sudah dibaca: '+notice})).toBeDisabled();
+ expect(await visitor.evaluate(()=>JSON.parse(localStorage.getItem('lunar-library-v1')??'{}').announcementReads)).toEqual([
+  {id:expect.any(String),version:1},
+ ]);
+ await visitor.goto(origin+'/#/menu');
+ await expect(visitor.getByRole('button',{name:'Pengumuman',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:notice+' · Aktif'}).click();
+ await page.getByLabel('Isi pengumuman').fill('Isi pengumuman versi kedua.');
+ await page.getByRole('button',{name:'Simpan pengumuman'}).click();
+ await expect(page.getByRole('status').filter({hasText:'Pengumuman disimpan.'})).toBeVisible();
+ await visitor.reload();
+ await visitor.getByRole('button',{name:'Pengumuman, 1 belum dibaca'}).click();
+ await expect(visitor.getByText('Isi pengumuman versi kedua.')).toBeVisible();
+ await expect(visitor.getByRole('button',{name:'Tandai dibaca: '+notice})).toBeEnabled();
+ await visitor.setViewportSize({width:390,height:844});
+ await visitor.screenshot({path:'artifacts/platform/announcement-unread-390.png',fullPage:true});
  await page.getByRole('button',{name:notice+' · Aktif'}).click();
  await page.getByRole('combobox',{name:'Status',exact:true}).selectOption('archived');
  await page.getByRole('button',{name:'Simpan pengumuman'}).click();
@@ -187,6 +218,10 @@ test('member profile and local library retain only tool and download metadata',a
  await page.goto(origin+'/#/profile');
  await expect(page.getByText(mail)).toBeVisible();
  await expect(page.getByText('VIP berlaku sampai')).toBeVisible();
+ await page.evaluate(()=>{
+  const legacy={tool:'qr-generator',name:'legacy.png',at:1700000000000};
+  localStorage.setItem('lunar-library-v1',JSON.stringify({downloads:[legacy,legacy]}));
+ });
  await page.goto(origin+'/#/tools/qr-generator');
  await page.getByRole('button',{name:'Simpan favorit'}).click();
  await page.locator('input[name=url]').fill('example.org');
@@ -198,6 +233,15 @@ test('member profile and local library retain only tool and download metadata',a
  await page.reload();
  await expect(page.getByText('qr.png')).toBeVisible();
  await expect(page.getByRole('link',{name:/unduh/i})).toHaveCount(0);
+ const legacy=page.getByRole('button',{name:'Hapus dari riwayat: legacy.png'});
+ await expect(legacy).toHaveCount(2);
+ await legacy.first().click();
+ await page.reload();
+ await expect(legacy).toHaveCount(1);
+ await expect(page.getByText('qr.png')).toBeVisible();
+ await page.getByRole('button',{name:'Hapus dari riwayat: qr.png'}).click();
+ await expect(page.getByText('qr.png')).toHaveCount(0);
+ await expect(legacy).toHaveCount(1);
  await page.screenshot({path:'artifacts/platform/history-390.png',fullPage:true});
  await page.getByRole('button',{name:'Bersihkan riwayat'}).click();
  await expect(page.getByText('Belum ada unduhan yang dimulai dari browser ini.')).toBeVisible();
