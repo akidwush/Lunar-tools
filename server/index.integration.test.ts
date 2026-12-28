@@ -52,6 +52,7 @@ before(async()=>{
    const page=Number(url.searchParams.get('page')||1),size=Number(url.searchParams.get('per_page')||50);
    return json(res,200,{users:all.slice((page-1)*size,page*size)});
   }
+  if(url.pathname==='/rest/v1/website_settings')return json(res,404,{code:'PGRST205'});
   if(url.pathname==='/rest/v1/profiles')return json(res,200,url.searchParams.get('id')?.startsWith('in.')?[profile,otherProfile]:[profile]);
   if(url.pathname==='/rest/v1/admin_users'){
    const admins=adminActive?[{user_id:id,active:true,authority}]:[];

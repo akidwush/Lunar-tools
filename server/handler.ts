@@ -4,14 +4,15 @@ type Admin={user_id:string;active?:boolean;authority?:string};
 type Category={id:string;active:boolean};
 type Tool={id:string;category_id:string;active:boolean;maintenance:boolean;access_policy:string};
 type Session={access_token:string;refresh_token:string;expires_in?:number;user?:User};
-type Context={role:string;admin:boolean;authority?:string|null;user:User|null};
+type Context={role:string;admin:boolean;authority?:string|null;user:User|null;profile?:{suspended:boolean;vvip_until:string|null}};
 import {environmentTransport} from './supabase-transport.ts';
 import {confirmOwnerCatalog,previewOwnerCatalog} from './tools/owner-catalog-sync.ts';
 type Body=Record<string,unknown>;
-const publicErrors=new Set(["SESSION_REFRESH_REQUIRED","INVALID_SESSION","BODY_TOO_LARGE","INVALID_JSON","AUTH_USERS_INVALID","ORIGIN_REJECTED","INVALID_CREDENTIALS","INVALID_REGISTRATION","SIGNUP_SESSION_UNAVAILABLE","NO_SESSION","TOOL_NOT_FOUND","INVALID_ID","TOOL_MAINTENANCE","TOOL_ACCESS_DENIED","INVALID_SEARCH","INVALID_PAGE","AUTH_SEARCH_LIMIT","PROFILE_MISSING","INVALID_USER_CHANGE","ADMIN_AUTHORITY_LOCKED","INVALID_CATEGORY","INVALID_TOOL","TOOL_NOT_IMPLEMENTED","NOT_FOUND","ADMIN_REQUIRED","TOOL_MAINTENANCE","TOOL_ACCESS_DENIED","UPSTREAM_REJECTED","SUPABASE_NOT_CONFIGURED","SERVICE_UNAVAILABLE","RATE_LIMITED","ACCOUNT_SUSPENDED","OWNER_REQUIRED","CATALOG_PLAN_STALE","INVALID_CATALOG_CONFIRMATION"]);
+const publicErrors=new Set(["SESSION_REFRESH_REQUIRED","INVALID_SESSION","BODY_TOO_LARGE","INVALID_JSON","AUTH_USERS_INVALID","ORIGIN_REJECTED","INVALID_CREDENTIALS","INVALID_REGISTRATION","SIGNUP_SESSION_UNAVAILABLE","NO_SESSION","TOOL_NOT_FOUND","INVALID_ID","TOOL_MAINTENANCE","TOOL_ACCESS_DENIED","INVALID_SEARCH","INVALID_PAGE","AUTH_SEARCH_LIMIT","PROFILE_MISSING","INVALID_USER_CHANGE","ADMIN_AUTHORITY_LOCKED","INVALID_CATEGORY","INVALID_TOOL","TOOL_NOT_IMPLEMENTED","NOT_FOUND","ADMIN_REQUIRED","TOOL_MAINTENANCE","TOOL_ACCESS_DENIED","UPSTREAM_REJECTED","SUPABASE_NOT_CONFIGURED","SERVICE_UNAVAILABLE","RATE_LIMITED","ACCOUNT_SUSPENDED","OWNER_REQUIRED","CATALOG_PLAN_STALE","INVALID_CATALOG_CONFIRMATION","INVALID_PLATFORM_INPUT","SITE_MAINTENANCE"]);
 export function publicErrorMessage(e:unknown):string{return e instanceof Error&&publicErrors.has(e.message)?e.message:'SERVICE_UNAVAILABLE';}
 const statusOf=(e:unknown)=>e instanceof Error&&'status' in e&&typeof e.status==='number'?e.status:undefined;
-import {createRateLimiter} from './rate-limit.ts';
+import {clientAddress,createRateLimiter} from './rate-limit.ts';
+import {checkWebsiteMaintenance,platformRequest} from './platform.ts';
 import {implementedTools,isImplementedTool} from './tools/manifest.ts';
 import {toolRegistry} from './tools/registry.ts';
 import {previewEnabled,previewOwnerEnabled,previewEntries} from './preview-catalog.ts';
@@ -44,7 +45,7 @@ async function identity(req:IncomingMessage):Promise<Context>{
  if(!user?.id||user.is_anonymous)throw err(401,'INVALID_SESSION');
  const [profile,admin]=await Promise.all([one<Profile>('profiles?id=eq.'+eq(user.id)),one<Admin>('admin_users?user_id=eq.'+eq(user.id))]);
  const role=effectiveRole(user,profile,Date.now(),admin);
- return {role,admin:role!=='suspended'&&admin?.active===true&&['admin','super_admin'].includes(admin.authority||''),authority:role!=='suspended'&&admin?.active?admin.authority:null,user:{id:user.id,email:user.email}};
+ return {role,admin:role!=='suspended'&&admin?.active===true&&['admin','super_admin'].includes(admin.authority||''),authority:role!=='suspended'&&admin?.active?admin.authority:null,user:{id:user.id,email:user.email},profile:{suspended:profile?.suspended===true,vvip_until:profile?.vvip_until??null}};
 }
 function requireAdmin(ctx:Context):asserts ctx is Context&{admin:true;user:User}{if(!ctx.admin||!ctx.user)throw err(ctx.user?403:401,'ADMIN_REQUIRED');}
 async function ownsCatalog(ctx:Context){
@@ -70,9 +71,15 @@ const cookie=(value:string,age:number)=>'__Host-lunar='+value+'; Path=/; HttpOnl
 export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  const send=(status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
  try{
- const path=new URL(req.url||'/','http://localhost').pathname;const method=req.method||'';
+ const requestUrl=new URL(req.url||'/','http://localhost');
+ const path=requestUrl.pathname;const method=req.method||'';
+ const platform={path,method,params:requestUrl.searchParams,body:()=>json(req,40000),address:clientAddress(req,{trustProxy:process.env.TRUST_PROXY==='true'}),secret};
  if(path==='/api/health'&&method==='GET')return send(configured?200:503,{configured});
  if(!['GET','HEAD'].includes(method)&&(!req.headers.origin||!allowedOrigins.has(req.headers.origin)))throw err(403,'ORIGIN_REJECTED');
+ if((path==='/api/website'&&method==='GET')||(path==='/api/feedback'&&method==='POST')){
+  if(path==='/api/feedback')rate(req,'feedback');
+  return send(200,await platformRequest(db,platform));
+ }
  if(path==='/api/auth/login'&&method==='POST'){
  rate(req);const b=await json(req);
  if(typeof b.email!=='string'||b.email.length>254||typeof b.password!=='string'||b.password.length>200||!b.password)throw err(400,'INVALID_CREDENTIALS');
@@ -110,6 +117,7 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
   const category=tool?await one<Category>('categories?id=eq.'+eq(tool.category_id)):null;
   if(!tool)throw err(404,'TOOL_NOT_FOUND');
   if(!canUse(ctx.role,tool,category))throw err(tool.active&&category?.active&&tool.maintenance?503:403,tool.maintenance?'TOOL_MAINTENANCE':'TOOL_ACCESS_DENIED');
+  if(await checkWebsiteMaintenance(db))throw err(503,'SITE_MAINTENANCE');
   if(operation[2]==='config')return send(200,implementation.config());
   const body=await json(req,implementation.maxBodyBytes);
   const controller=new AbortController();
@@ -120,9 +128,14 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
   try{const result=await implementation.execute(body,{signal:controller.signal,ownerId:ctx.user?.id});return send(result.status,result.body);}
   finally{req.removeListener('aborted',disconnect);res.removeListener('close',closed);}
  }
- if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');const tool=await one<Tool>('tools?id=eq.'+eq(id));if(!tool&&previewOwnerEnabled(process.env,ctx)){const categories=await db<Category[]>('categories?active=eq.true');const entry=previewEntries(await db<Tool[]>('tools?select=id'),categories).find(t=>t.id===id);if(entry)return send(200,{allowed:true,tool:entry});}if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one<Category>('categories?id=eq.'+eq(tool.category_id));if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');return send(200,{allowed:true,tool});}
+ if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');const tool=await one<Tool>('tools?id=eq.'+eq(id));if(!tool&&previewOwnerEnabled(process.env,ctx)){const categories=await db<Category[]>('categories?active=eq.true');const entry=previewEntries(await db<Tool[]>('tools?select=id'),categories).find(t=>t.id===id);if(entry){if(await checkWebsiteMaintenance(db))throw err(503,'SITE_MAINTENANCE');return send(200,{allowed:true,tool:entry});}}if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one<Category>('categories?id=eq.'+eq(tool.category_id));if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');if(await checkWebsiteMaintenance(db))throw err(503,'SITE_MAINTENANCE');return send(200,{allowed:true,tool});}
  if(path.startsWith('/api/admin/')){
  requireAdmin(ctx);
+ if(/^\/api\/admin\/(overview|website|announcements|feedback|audit)$/.test(path)){
+  if(!await ownsCatalog(ctx))throw err(403,'OWNER_REQUIRED');
+  const result=await platformRequest(db,{...platform,actor:ctx.user.id});
+  if(result!==undefined)return send(200,result);
+ }
  if(path==='/api/admin/catalog-sync'&&(method==='GET'||method==='POST')){
   if(!catalogSyncEnabled||!url||!secret||!await ownsCatalog(ctx))throw err(403,'OWNER_REQUIRED');
   if(method==='GET')return send(200,await previewOwnerCatalog(db,secret,url,ctx.user.id));
@@ -187,7 +200,6 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  if(b.version<1)throw err(400,'INVALID_TOOL');
  const result=await db('rpc/save_tool',{method:'POST',body:{p_actor:ctx.user.id,p_id:b.id,p_name:b.name.trim(),p_category:b.category_id,p_policy:b.access_policy,p_active:b.active,p_order:b.sort_order,p_version:b.version,p_maintenance:b.maintenance,p_message:b.maintenance_message.trim()}});return send(200,result);
  }
- if(path==='/api/admin/audit'&&method==='GET')return send(200,await db('audit_log?order=id.desc&limit=100'));
  }
  throw err(404,'NOT_FOUND');
  }catch(e){return send(statusOf(e)||503,{error:statusOf(e)?publicErrorMessage(e):'SERVICE_UNAVAILABLE'});}
