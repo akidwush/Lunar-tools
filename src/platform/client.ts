@@ -1,5 +1,5 @@
 import {api} from '../auth/client';
-import type {Announcement,SiteSettings} from '../../server/platform';
+import type {Announcement,SiteSettings} from './contracts';
 import {useEffect,useState} from 'react';
 
 export type Website={settings:Partial<SiteSettings>;announcements:Pick<Announcement,'id'|'title'|'body'|'starts_at'>[]};

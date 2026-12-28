@@ -1,7 +1,7 @@
 import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
 import {api} from '../auth/client';
 import {dateText} from '../platform/client';
-import type {Announcement,AuditEntry,Feedback,Listing,Overview,SettingsRow,SiteSettings} from '../../server/platform';
+import type {Announcement,AuditEntry,Feedback,Listing,Overview,SettingsRow,SiteSettings} from '../platform/contracts';
 
 export type PlatformPanel='overview'|'website'|'announcements'|'audit'|'feedback';
 const formError=(error:unknown)=>error instanceof Error&&error.message==='PLATFORM_VERSION_CONFLICT'?'Data sudah berubah. Muat ulang sebelum menyimpan.':

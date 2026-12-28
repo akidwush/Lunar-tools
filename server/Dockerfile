@@ -5,6 +5,7 @@ COPY package.json ./
 RUN npm install --no-audit --no-fund --ignore-scripts
 COPY tsconfig.server-build.json ./
 COPY server/ ./server/
+COPY src/platform/contracts.d.ts ./src/platform/contracts.d.ts
 RUN npx tsc -p tsconfig.server-build.json
 
 FROM node:22-alpine
