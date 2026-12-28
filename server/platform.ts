@@ -41,7 +41,9 @@ function config(value:unknown):SiteSettings{
 }
 function date(value:unknown){
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)||!Number.isFinite(Date.parse(value)))throw invalid();
- return new Date(value).toISOString();
+ const normalized=new Date(value).toISOString();
+ if(normalized.slice(0,19)!==value.slice(0,19))throw invalid();
+ return normalized;
 }
 const actions=['user.manage','tool.save','category.save','catalog.sync.insert','website.save','announcement.save','feedback.review'];
 const feedbackStatuses=['new','reviewing','resolved'];

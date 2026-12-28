@@ -132,7 +132,7 @@ test('owner publishes site content and scheduled notices, reviews feedback and r
   await page.getByLabel('Judul').fill(title);
   await page.getByLabel('Isi pengumuman').fill('Isi '+title);
   await page.getByLabel('Mulai (waktu lokal)').fill(start);
-  await page.getByLabel('Status',{exact:true}).selectOption(status);
+  await page.getByRole('combobox',{name:'Status',exact:true}).selectOption(status);
   await page.getByRole('button',{name:'Simpan pengumuman'}).click();
   await expect(page.getByRole('status')).toHaveText('Pengumuman disimpan.');
  }
@@ -147,25 +147,25 @@ test('owner publishes site content and scheduled notices, reviews feedback and r
   if(width===360||width===1440)await visitor.screenshot({path:'artifacts/platform/announcements-'+width+'.png',fullPage:true});
  }
  await page.getByRole('button',{name:notice+' · Aktif'}).click();
- await page.getByLabel('Status',{exact:true}).selectOption('archived');
+ await page.getByRole('combobox',{name:'Status',exact:true}).selectOption('archived');
  await page.getByRole('button',{name:'Simpan pengumuman'}).click();
  await expect(page.getByRole('status')).toHaveText('Pengumuman disimpan.');
  await visitor.reload();
  await expect(visitor.getByText('Belum ada pengumuman aktif.')).toBeVisible();
  await visitor.goto(origin+'/#/feedback');
- await visitor.getByLabel('Jenis').selectOption('bug');
+ await visitor.getByRole('combobox',{name:'Jenis',exact:true}).selectOption('bug');
  await visitor.getByLabel('Pesan').fill(message);
  await visitor.getByRole('button',{name:'Kirim laporan'}).click();
  await expect(visitor.getByRole('status')).toHaveText('Laporan diterima.');
  await panel(page,'Laporan Pengguna');
  await expect(page.getByText(message)).toBeVisible();
- await page.getByLabel('Status laporan').selectOption('resolved');
+ await page.getByRole('combobox',{name:'Status laporan',exact:true}).selectOption('resolved');
  await page.getByRole('button',{name:'Simpan status'}).click();
  await expect(page.getByRole('status')).toHaveText('Status laporan disimpan.');
- await page.getByLabel('Filter status').selectOption('resolved');
+ await page.getByRole('combobox',{name:'Filter status',exact:true}).selectOption('resolved');
  await expect(page.getByText(message)).toBeVisible();
  await panel(page,'Log Audit');
- await page.getByLabel('Filter aktivitas').selectOption('website.save');
+ await page.getByRole('combobox',{name:'Filter aktivitas',exact:true}).selectOption('website.save');
  await expect(page.getByText('website',{exact:true}).last()).toBeVisible();
  await expect(page.getByText('private_fixture_token')).toHaveCount(0);
  for(const width of [360,390,412,1440]){
