@@ -4,6 +4,7 @@ import {useEffect,useState} from 'react';
 
 export type Website={settings:Partial<SiteSettings>;announcements:PublicAnnouncement[]};
 const empty:Website={settings:{},announcements:[]};
+const announcementRefreshMs=30_000;
 export function useWebsite(){
  const [data,setData]=useState<Website>(empty);
  const [state,setState]=useState<'loading'|'ready'|'error'>('loading');
@@ -23,7 +24,15 @@ export function useWebsite(){
   refresh();
   window.addEventListener('hashchange',publicPage);
   window.addEventListener('focus',publicPage);
-  return()=>{live=false;window.removeEventListener('hashchange',publicPage);window.removeEventListener('focus',publicPage)};
+  const timer=window.setInterval(()=>{
+   if(document.visibilityState==='visible'&&/^#\/(announcements|menu)$/.test(location.hash))refresh();
+  },announcementRefreshMs);
+  return()=>{
+   live=false;
+   window.clearInterval(timer);
+   window.removeEventListener('hashchange',publicPage);
+   window.removeEventListener('focus',publicPage);
+  };
  },[]);
  return {data,state};
 }

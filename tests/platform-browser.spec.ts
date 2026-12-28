@@ -31,7 +31,7 @@ async function connect(context:BrowserContext,who:'owner'|'member'|'guest'){
    reply({error:'SITE_MAINTENANCE'},503):reply({allowed:true});
   if(url.pathname==='/api/website'){
    const now=Date.now();
-   return reply({settings:fixture.settings,announcements:fixture.announcements.filter(item=>item.status==='active'&&Date.parse(String(item.starts_at))<=now)});
+   return reply({settings:fixture.settings,announcements:fixture.announcements.filter(item=>item.status==='active'&&Date.parse(String(item.starts_at))<=now&&(!item.ends_at||Date.parse(String(item.ends_at))>now))});
   }
   if(url.pathname==='/api/feedback'){
    fixture.reports.push({...request.postDataJSON(),id:visitor,version:1,created_at:new Date().toISOString(),status:'new'});
@@ -249,4 +249,53 @@ test('member profile and local library retain only tool and download metadata',a
  await expect(page.getByRole('link',{name:'QR Generator'})).toHaveCount(2);
  if(real)expect((await context.request.get(origin+'/api/admin/feedback')).status()).toBe(403);
  await context.close();
+});
+
+
+test('visible announcement center and menu follow the server schedule without reload',async({browser,page})=>{
+ const ownerContext=await browser.newContext();
+ try{
+  await connect(ownerContext,'owner');
+  await connect(page.context(),'guest');
+  const editor=await ownerContext.newPage();
+  await editor.goto(origin+'/atmin112');
+  await expect(editor.getByRole('heading',{name:'Management Pengguna',level:1})).toBeVisible();
+  const title='Pengumuman dengan jadwal aktif';
+  async function save(id:string|null,version:number,startsAt:string,endsAt:string|null){
+   return editor.evaluate(async input=>{
+    const response=await fetch('/api/admin/announcements',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
+    if(!response.ok)throw Error('Fixture announcement rejected: '+response.status);
+    const result:{id:string}=await response.json();
+    return result.id;
+   },{id,version,title,body:'Jadwal diuji dari sesi owner.',status:'active',starts_at:startsAt,ends_at:endsAt});
+  }
+  const past='2020-01-01T00:00:00Z';
+  const id=await save(null,0,'2099-01-01T00:00:00Z',null);
+  await page.setViewportSize({width:390,height:844});
+  await page.bringToFront();
+  await page.clock.install();
+  await page.goto(origin+'/#/announcements');
+  await expect(page.getByText('Belum ada pengumuman aktif.')).toBeVisible();
+
+  await save(id,1,past,null);
+  await page.clock.fastForward(30_000);
+  await expect(page.getByRole('heading',{name:title})).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('1 belum dibaca');
+  await page.screenshot({path:'artifacts/platform/announcement-schedule-390.png',fullPage:true});
+
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(origin+'/#/menu');
+  await expect(page.getByRole('button',{name:'Pengumuman, 1 belum dibaca'})).toBeVisible();
+  await page.screenshot({path:'artifacts/platform/announcement-schedule-menu-1440.png',fullPage:true});
+  await save(id,2,past,'2021-01-01T00:00:00Z');
+  await page.clock.fastForward(30_000);
+  await expect(page.getByRole('button',{name:'Pengumuman',exact:true})).toBeVisible();
+
+  let websiteReads=0;
+  page.on('request',request=>{if(new URL(request.url()).pathname==='/api/website')websiteReads++});
+  await page.getByRole('button',{name:'Riwayat Unduhan',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Riwayat Unduhan'})).toBeVisible();
+  await page.clock.fastForward(30_000);
+  expect(websiteReads).toBe(0);
+ }finally{await ownerContext.close()}
 });
