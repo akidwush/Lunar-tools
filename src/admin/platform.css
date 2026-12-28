@@ -1,0 +1,27 @@
+.platform-stack{display:grid;gap:14px;min-width:0}
+.platform-stack fieldset{min-width:0}
+.platform-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:14px;margin:0}
+.platform-metrics div,.platform-list>li{border-top:1px solid var(--admin-line,#ffffff26);padding-block:10px;overflow-wrap:anywhere}
+.platform-metrics dd{margin:6px 0 0;font-size:1.4rem;font-weight:650;font-variant-numeric:tabular-nums}
+.platform-metrics dt,.platform-list time,.platform-list small{font-size:.85rem;color:var(--admin-muted,#ded1f2)}
+.platform-list{list-style:none;padding:0;margin:0}
+.platform-list>li{display:grid;gap:5px}
+.platform-brand,.platform-inline{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.platform-brand img{object-fit:contain}
+.platform-copy{white-space:pre-wrap;overflow-wrap:anywhere}
+.platform-preview{border:1px solid var(--admin-line,#ffffff26);border-radius:12px;padding:14px;overflow-wrap:anywhere}
+.platform-preview :is(video,img){max-width:100%;max-height:240px}
+.platform-pagination{align-items:center;justify-content:space-between}
+.platform-stack :is(textarea,input,select){min-width:0;max-width:100%}
+.route-card.platform-stack label{display:grid;gap:6px}
+.route-card.platform-stack :is(textarea,select){background:#21182f;color:inherit;border:1px solid #ffffff40;border-radius:10px;min-height:44px;padding:10px}
+.platform-star{display:flex;margin:0 0 14px auto;justify-content:center;align-items:center;gap:7px;width:auto}
+.platform-maintenance{padding:12px;border:1px solid #aa82cf;border-radius:12px;overflow-wrap:anywhere}
+.admin-drawer nav{overflow-y:auto;min-height:0}
+
+.admin-core .platform-stack textarea{background:var(--admin-surface);color:inherit;border:1px solid var(--admin-line);border-radius:10px;padding:10px;resize:vertical}
+.hero img{width:100%;height:100%;object-fit:cover}
+
+.platform-entry-action{justify-self:start;width:auto}
+.platform-entry-action[aria-disabled=true]{cursor:default;color:#ded1f2}
+.platform-unread{margin-inline-start:auto;padding:2px 8px;border-radius:12px;background:#cfadff;color:#21182f;font-weight:650}

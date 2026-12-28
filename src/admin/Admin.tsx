@@ -1,9 +1,10 @@
 import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
-import {ChevronDown,Search,Menu,X,Users as UsersIcon,Wrench,Layers} from 'lucide-react';
+import {ChevronDown,Search,Menu,X,Users as UsersIcon,Wrench,Layers,LayoutDashboard,Settings,Calendar,ClipboardList,MessageSquare} from 'lucide-react';
 import Categories,{type Category} from './Categories';
 import {api} from '../auth/client';
 import Users from './Users';
 import CatalogSync from './CatalogSync';
+import Platform,{type PlatformPanel} from './Platform';
 
 type Tool={
  id:string;name:string;category_id:string;access_policy:'guest'|'member'|'vvip';
@@ -13,11 +14,11 @@ type Status='loading'|'login'|'denied'|'ready';
 const accessLabel:Record<Tool['access_policy'],string>={guest:'Publik',member:'Member',vvip:'VIP'};
 
 export default function Admin(){
- const [panel,setPanel]=useState<'users'|'tools'|'categories'>('users');
+ const [panel,setPanel]=useState<'users'|'tools'|'categories'|PlatformPanel>('users');
  const [drawer,setDrawer]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null);
  const menu=useRef<HTMLButtonElement>(null);
- const sections=[{id:'users',label:'Management Pengguna',Icon:UsersIcon},{id:'tools',label:'Management Tools',Icon:Wrench},{id:'categories',label:'Management Kategori',Icon:Layers}] as const;
+ const sections=[{id:'overview',label:'Ringkasan',Icon:LayoutDashboard},{id:'users',label:'Management Pengguna',Icon:UsersIcon},{id:'tools',label:'Management Tools',Icon:Wrench},{id:'categories',label:'Management Kategori',Icon:Layers},{id:'website',label:'Pengaturan Website',Icon:Settings},{id:'announcements',label:'Pengumuman',Icon:Calendar},{id:'audit',label:'Log Audit',Icon:ClipboardList},{id:'feedback',label:'Laporan Pengguna',Icon:MessageSquare}] as const;
  const title=sections.find(section=>section.id===panel)?.label;
  useEffect(()=>{
   const media=window.matchMedia('(min-width: 761px)');
@@ -96,6 +97,7 @@ export default function Admin(){
    </form>:
    status==='denied'?<section className="vision-glass admin-panel"><p>Akun bukan admin aktif.</p><button disabled={busy} onClick={logout}>Keluar</button></section>:
    <>
+    {panel!=='users'&&panel!=='tools'&&panel!=='categories'&&<Platform key={panel} panel={panel}/>}
     <div hidden={panel!=='users'}><Users/></div>
     <div hidden={panel!=='categories'}><Categories categories={cats} onSaved={load}/></div>
     <div hidden={panel!=='tools'} className="admin-tools-workspace">

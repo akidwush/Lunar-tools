@@ -1,5 +1,6 @@
 import { useState, useEffect, type ReactNode } from 'react';
 import './local.css';
+import {markDownload} from '../../platform/library';
 
 export function Studio({ children, title }: { children: ReactNode; title: string }) {
   return (
@@ -47,5 +48,6 @@ export function save(blob: Blob, name: string) {
   a.href = URL.createObjectURL(blob);
   a.download = name;
   a.click();
+  markDownload(name);
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

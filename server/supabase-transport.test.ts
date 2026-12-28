@@ -45,3 +45,9 @@ test('transport refuses redirects',async()=>{
  const t=createSupabaseTransport(settings,async(_,init)=>{assert.equal(init?.redirect,'error');throw new TypeError('redirect rejected')});
  await assert.rejects(t.db('tools'),{code:'TRANSPORT_FAILURE'});
 });
+
+test('platform version conflicts preserve HTTP 409 without leaking upstream details',async()=>{
+ const t=createSupabaseTransport(settings,async()=>Response.json({code:'PT409',message:settings.secret},{status:409}));
+ await assert.rejects(t.db('rpc/platform_save_settings'),
+  {status:409,code:'PT409',message:'PLATFORM_VERSION_CONFLICT'});
+});
