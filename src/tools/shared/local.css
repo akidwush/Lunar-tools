@@ -1,9 +1,9 @@
 .local-tool {
-  --ink: #faf7ff;
-  --muted: #ded1f2;
-  --accent: #cfadff;
-  --field: #211a30;
-  --surface: #44305f;
+  --ink: var(--lunar-ink);
+  --muted: var(--lunar-muted);
+  --accent: var(--lunar-accent);
+  --field: var(--lunar-bg);
+  --surface: var(--lunar-surface);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
@@ -28,9 +28,9 @@
 }
 .local-tool :is(input, select, textarea, button, a, output) {
   background: var(--field);
-  border: 1px solid #ffffff29;
-  border-radius: 12px;
-  padding: 10px 12px;
+  border: 1px solid var(--lunar-line);
+  border-radius: 8px;
+  padding: 8px 10px;
   min-height: 44px;
   width: 100%;
   min-width: 0;
@@ -41,14 +41,26 @@
 .local-tool input[type='range'] {
   padding: 0;
 }
+.local-tool :is(input:not([type='checkbox'], [type='range']), select, textarea) {
+  font-size: 1rem;
+}
+.local-tool input[type='file']::file-selector-button {
+  margin-inline-end: 8px;
+  color: var(--accent);
+  cursor: pointer;
+}
 .local-tool :is(button, a) {
   cursor: pointer;
   text-align: center;
   background: var(--surface);
   font-weight: 600;
 }
+.local-tool :is(button, a):hover:not(:disabled) {
+  border-color: var(--lunar-muted);
+}
 .local-tool :is(button, a).primary {
   background: var(--accent);
+  border-color: var(--accent);
   color: var(--field);
 }
 .local-tool :disabled {
@@ -87,9 +99,12 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
 }
 .local-tool .check input {
   width: 22px;
+  height: 22px;
+  min-height: 0;
 }
 .local-tool progress {
   width: 100%;

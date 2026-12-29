@@ -6,7 +6,8 @@ const pendingCount = implementedTools.length - 2;
 const owner='11111111-2222-4333-8444-555555555555';
 const member='66666666-7777-4888-8999-000000000000';
 
-async function mockAdmin(page:Page,{canSync=false}:{canSync?:boolean}={}){
+async function mockAdmin(page:Page,{canSync=false,signedIn=true}:{canSync?:boolean;signedIn?:boolean}={}){
+ let signed=signedIn;
  const users=[
   {id:owner,email:'owner@example.invalid',role:'vvip',authority:'super_admin',suspended:false,vvip_until:null},
   {id:member,email:'member@example.invalid',role:'member',authority:null,suspended:false,vvip_until:null}
@@ -28,7 +29,14 @@ async function mockAdmin(page:Page,{canSync=false}:{canSync?:boolean}={}){
  await page.route('**/api/**',async route=>{
   const url=new URL(route.request().url());
   const send=(data:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
-  if(url.pathname==='/api/session')return send({role:'vvip',admin:true,authority:'super_admin',user:{id:owner,email:'owner@example.invalid'}});
+  if(url.pathname==='/api/auth/login'){
+   expect(route.request().postDataJSON()).toEqual({email:users[0].email,password:'admin-fixture-password'});
+   signed=true;
+   return send({ok:true});
+  }
+  if(url.pathname==='/api/session')return signed
+   ?send({role:'vvip',admin:true,authority:'super_admin',user:{id:owner,email:'owner@example.invalid'}})
+   :send({role:'guest',admin:false,user:null});
   if(url.pathname==='/api/admin/catalog')return send({tools,categories,canSync,implementations:implementedTools.map(({id,name})=>({id,name}))});
   if(url.pathname==='/api/admin/catalog-sync'&&canSync){
    const registrations=pending();
@@ -58,7 +66,7 @@ async function mockAdmin(page:Page,{canSync=false}:{canSync?:boolean}={}){
   return send({error:'NOT_FOUND'},404);
  });
  await page.goto('http://127.0.0.1:5173/atmin112');
- await expect(page.getByRole('heading',{name:'Management Pengguna',level:1})).toBeVisible();
+ await expect(page.getByRole('heading',{name:signedIn?'Management Pengguna':'Masuk admin',level:signedIn?1:2})).toBeVisible();
 }
 
 async function navigate(page:Page,name:string){
@@ -187,3 +195,32 @@ for(const width of [360,390,412,768,1024,1440]){
   }
  });
 }
+
+test('admin tool editor becomes visible and receives keyboard focus at 360px', async ({ page }) => {
+ await page.setViewportSize({width:360,height:800});
+ await mockAdmin(page);
+ await navigate(page,'Management Tools');
+ const row=page.getByRole('button',{name:/Auto Trace/});
+ await row.press('Enter');
+ const title=page.getByRole('heading',{name:'Edit tool'});
+ await expect(title).toBeFocused();
+ await expect(title).toBeInViewport();
+ const active=page.getByRole('checkbox',{name:'Aktif',exact:true});
+ await expect(active).toBeChecked();
+ await active.uncheck();
+ await page.screenshot({path:'artifacts/admin/mobile-360-tool-edit.png',fullPage:true});
+ await page.getByRole('button',{name:'Batal',exact:true}).click();
+ await expect(row).toBeFocused();
+ await row.press('Enter');
+ await expect(active).toBeChecked();
+});
+
+test('owner signs in through the mobile admin form', async ({ page }) => {
+ await page.setViewportSize({width:390,height:844});
+ await mockAdmin(page,{signedIn:false});
+ await page.getByLabel('Email').fill('owner@example.invalid');
+ await page.getByLabel('Kata sandi').fill('admin-fixture-password');
+ await page.getByRole('button',{name:'Masuk',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Management Pengguna',level:1})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Buka menu'})).toBeVisible();
+});
