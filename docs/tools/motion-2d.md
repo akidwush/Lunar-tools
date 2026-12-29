@@ -62,11 +62,17 @@ chroma. Jumlah frame aktual mengikuti kecepatan perekaman perangkat. Tombol
 Batalkan menghentikan pekerjaan di batas layer atau frame berikutnya dan
 menghentikan track saat membatalkan perekaman. Gagal memuat berkas baru
 mempertahankan proyek yang sedang dibuka.
+Jika pemeriksaan akses masih menunggu jaringan, **Batalkan** langsung membuka
+kembali kontrol. Respons pemeriksaan lama diabaikan. Setiap percobaan baru
+tetap memeriksa akses sebelum memproses file.
 
 Tes unit meliputi IK, siklus rambut, blink, manifest, serta jadwal frame. Tes
 Chromium meliputi ZIP sintetis dengan tujuh layer, perubahan target IK,
 urutan layer, undo/redo, simpan/muat rig, validasi file rusak, pan/pinch lewat
 emulasi sentuh, ekspor 120 PNG, dan MediaRecorder ketika WebCodecs dimatikan.
+Regresi pembatalan menahan respons pemeriksaan akses saat impor ZIP hasil
+Anime Layer Splitter dan saat ekspor. Percobaan berikutnya diuji sampai ZIP
+urutan PNG berhasil diunduh.
 Uji build menghasilkan WebM 960 × 1080 dengan 120 frame, 30 FPS dan durasi
 empat detik dari arsip 1120 × 1260. Ponsel fisik, Safari/Firefox, pengukuran
 performa perangkat, dan impor langsung di editor pihak ketiga belum diuji.

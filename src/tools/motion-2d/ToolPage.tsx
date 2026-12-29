@@ -44,14 +44,23 @@ function isPreset(value: string): value is keyof typeof presets { return Object.
 function isRole(value: string): value is Role { return roles.some((role) => role === value); }
 
 async function confirmAccess(signal: AbortSignal) {
+  signal.throwIfAborted();
+  let onAbort: (() => void) | undefined;
   try {
-    await checkTool('motion-2d');
+    const cancelled = new Promise<never>((_, reject) => {
+      onAbort = () => reject(signal.reason);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+    await Promise.race([checkTool('motion-2d'), cancelled]);
+    signal.throwIfAborted();
   } catch (error) {
+    signal.throwIfAborted();
     if (error instanceof Error && error.message === 'TOOL_MAINTENANCE') throw Error('Motion 2D sedang maintenance.');
     if (error instanceof Error && error.message === 'TOOL_ACCESS_DENIED') throw Error('Akses Motion 2D tidak diizinkan untuk akun ini.');
     throw Error('Akses Motion 2D tidak dapat diperiksa.');
+  } finally {
+    if (onAbort) signal.removeEventListener('abort', onAbort);
   }
-  signal.throwIfAborted();
 }
 
 type Track = 'pivot' | 'bone' | 'joint' | 'target' | 'eye';
