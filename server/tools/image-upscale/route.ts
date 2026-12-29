@@ -1,15 +1,25 @@
 import {createSecuredUpscaleEngine} from './secured-engine.ts';
 import type {ImageInput} from './providers/primary.ts';
+import {createHd4Engine,hd4Config,Hd4Error} from './hd4.ts';
 
 export const MAX_UPSCALE_JSON_BYTES=4_010_000;
 let engine:ReturnType<typeof createSecuredUpscaleEngine>|undefined;
+export function upscaleMode(){return process.env.HD4_PROVIDER_AUTHORIZED==='true'?'hd4':'legacy';}
 export function upscaleAvailable(){
- return process.env.VERCEL!=='1'&&process.env.UPSCALE_PROVIDER_AUTHORIZED==='true';
+ return upscaleMode()==='hd4'?!!hd4Config():process.env.VERCEL!=='1'&&process.env.UPSCALE_PROVIDER_AUTHORIZED==='true';
 }
+let hd4:ReturnType<typeof createHd4Engine>|undefined;
 export async function runImageUpscale(body:Record<string,unknown>,context:{signal:AbortSignal;ownerId?:string}){
  const owner=context.ownerId;
  if(!owner)return {status:401,body:{error:'TOOL_ACCESS_DENIED'}};
  if(!upscaleAvailable())return {status:503,body:{error:'SERVICE_UNAVAILABLE'}};
+ if(upscaleMode()==='hd4'){
+  if(body.action!=='enhance-v4'||Object.keys(body).some(key=>key!=='action'&&key!=='imageData'))return {status:400,body:{error:'HD4_INPUT_INVALID'}};
+  const config=hd4Config();if(!config)return {status:503,body:{error:'SERVICE_UNAVAILABLE'}};
+  hd4??=createHd4Engine(config);
+  try{return {status:200,body:await hd4(body.imageData,context.signal)}}
+  catch(e){return {status:e instanceof Hd4Error?e.status:context.signal.aborted?499:502,body:{error:e instanceof Hd4Error?e.code:'HD4_REQUEST_FAILED'}}}
+ }
  engine??=createSecuredUpscaleEngine();
  try{
   context.signal.throwIfAborted();

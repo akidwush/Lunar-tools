@@ -8,18 +8,19 @@ export function publicIPv4(address:string):boolean{
  const [a,b,c]=address.split('.').map(Number);
  return !(a===0||a===10||a===127||a>=224||a===169&&b===254||a===172&&b>=16&&b<=31||a===192&&(b===168||b===0||b===88&&c===99)||a===100&&b>=64&&b<=127||a===198&&(b===18||b===19||b===51&&c===100)||a===203&&b===0&&c===113);
 }
-export function allowedDestination(value:string,kind:'provider'|'result'):URL{
+export function allowedDestination(value:string,kind:'provider'|'result'|'hd4',approvedEndpoint?:string):URL{
  const url=new URL(value);
  if(url.protocol!=='https:'||url.username||url.password||url.port||url.hash)throw Error('UPSCALE_DESTINATION');
+ if(kind==='hd4'){if(!approvedEndpoint||url.href!==approvedEndpoint||url.search||isIP(url.hostname))throw Error('UPSCALE_DESTINATION');return url;}
  if(kind==='result'){trustedResult(value);return url;}
  if(url.hostname==='bigjpg.jpghd.com'||url.hostname==='bigjpg-ebon.vercel.app'||/^[a-z0-9-]+\.oss-[a-z0-9-]+\.aliyuncs\.com$/.test(url.hostname))return url;
  throw Error('UPSCALE_DESTINATION');
 }
 // IPv4-only fail-closed transport: IPv6 is never connected to.
-export function createSecureTransport(kind:'provider'|'result',maxBytes:number):typeof fetch{
+export function createSecureTransport(kind:'provider'|'result'|'hd4',maxBytes:number,approvedEndpoint?:string):typeof fetch{
  return async(input,init)=>{
   if(typeof input!=='string'&&!(input instanceof URL))throw Error('UPSCALE_REQUEST_TYPE');
-  const url=allowedDestination(String(input),kind);
+  const url=allowedDestination(String(input),kind,approvedEndpoint);
   const signal=AbortSignal.any([init?.signal??new AbortController().signal,AbortSignal.timeout(120000)]);
   signal.throwIfAborted();
   const addresses=await lookup(url.hostname,{all:true,family:4});

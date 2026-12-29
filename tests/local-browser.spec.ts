@@ -1669,3 +1669,27 @@ test('the configured catalog banner stays 16:9 on mobile and desktop', async ({ 
     expect(box.width).toBeLessThanOrEqual(width);
   }
 });
+
+test('HD4 variant keeps native upload, actual dimensions, compare and download',async({page})=>{
+ const source=await sharp({create:{width:8,height:6,channels:4,background:'#663399'}}).png().toBuffer();
+ const result=await sharp({create:{width:20,height:15,channels:4,background:'#663399'}}).webp().toBuffer();
+ let executions=0;
+ await page.setViewportSize({width:390,height:844});
+ await page.route('**/api/tools/image-upscale/config',route=>route.fulfill({json:{available:true,mode:'hd4'}}));
+ await page.route('**/api/tools/image-upscale/execute',route=>{
+  executions++;
+  expect(route.request().postDataJSON()).toEqual({action:'enhance-v4',imageData:'data:image/png;base64,'+source.toString('base64')});
+  return route.fulfill({json:{state:'success',engine:'hd4',imageData:'data:image/webp;base64,'+result.toString('base64'),width:20,height:15,actualScale:2.5}});
+ });
+ const section=await open(page,'image-upscale');
+ await expect(section.getByText('Image HD Enhancer V4 · Skala otomatis')).toBeVisible();
+ await expect(section.getByLabel('Skala',{exact:true})).toHaveCount(0);
+ await section.locator('input[type=file]').setInputFiles({name:'source.png',mimeType:'image/png',buffer:source});
+ await section.getByRole('button',{name:'Tingkatkan gambar'}).click();
+ await expect(section.getByText('8 × 6 → 20 × 15 (2.5×)')).toBeVisible();
+ await expect(section.getByLabel('Perbandingan gambar')).toBeVisible();
+ const [download]=await Promise.all([page.waitForEvent('download'),section.getByRole('link',{name:'Unduh'}).click()]);
+ expect(download.suggestedFilename()).toBe('upscale.webp');
+ expect(executions).toBe(1);
+ await page.screenshot({path:'artifacts/local/hd4-result-390.png',fullPage:true});
+});
