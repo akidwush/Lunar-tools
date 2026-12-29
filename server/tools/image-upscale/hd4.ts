@@ -9,19 +9,23 @@ export class Hd4Error extends Error {
  readonly code:string;readonly status:number;
  constructor(code:string,status:number){super(code);this.code=code;this.status=status}
 }
-export type Hd4Config={endpoint:string;token?:string};
+const DONOR_CALLABLE_ENDPOINT='https://us-central1-vector-ink.cloudfunctions.net/upscaleImage';
+const MAX_CALLABLE_BYTES=Math.ceil(HD4_MAX_OUTPUT*4/3)+65_536;
+export type Hd4Config={endpoint:string;token?:string;protocol?:'binary'|'callable'};
 export type Hd4Result={state:'success';imageData:string;width:number;height:number;actualScale:number;engine:'hd4'};
 const reject=(code:string,status=400):never=>{throw new Hd4Error(code,status)};
 
-/** Only an explicitly authorized, operator-configured HTTPS binary HD4-compatible endpoint.
- * No hardcoded internal Vector Ink URL, credentials, scraping, bypass, or automatic retries. */
+/** Operator must have provider permission. The owner-confirmed donor callable
+ * protocol is opt-in. No access-control bypass, spoofed client or automatic retry. */
 export function hd4Config(env:NodeJS.ProcessEnv=process.env):Hd4Config|null {
- if(env.HD4_PROVIDER_AUTHORIZED!=='true'||!env.HD4_PROVIDER_URL)return null;
+ if(env.HD4_PROVIDER_AUTHORIZED!=='true')return null;
  try {
-  const url=new URL(env.HD4_PROVIDER_URL);
+  const url=new URL(env.HD4_PROVIDER_URL||DONOR_CALLABLE_ENDPOINT);
+  const protocol=env.HD4_PROVIDER_PROTOCOL||(env.HD4_PROVIDER_URL?'binary':'callable');
+  if(protocol!=='binary'&&protocol!=='callable')return null;
   if(url.protocol!=='https:'||url.username||url.password||url.port||url.hash||url.search||isIP(url.hostname)||!url.hostname.includes('.'))return null;
   if(/\r|\n/.test(env.HD4_PROVIDER_TOKEN??''))return null;
-  return {endpoint:url.href,token:env.HD4_PROVIDER_TOKEN||undefined};
+  return {endpoint:url.href,token:env.HD4_PROVIDER_TOKEN||undefined,protocol};
  }catch{return null}
 }
 function parseSource(data:unknown){
@@ -40,7 +44,38 @@ function mimeOf(value:string|null):Mime{
  return reject('HD4_OUTPUT_FORMAT',502);
 }
 
-export function createHd4Engine(config:Hd4Config,request= createSecureTransport('hd4',HD4_MAX_OUTPUT,config.endpoint), decode=decodeImage) {
+function sniffResult(bytes:Buffer):Mime{
+ if(bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return 'image/png';
+ if(bytes[0]===255&&bytes[1]===216&&bytes[2]===255)return 'image/jpeg';
+ if(bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP')return 'image/webp';
+ return reject('HD4_OUTPUT_FORMAT',502);
+}
+function record(value:unknown):Record<string,unknown>|null{
+ return value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value)):null;
+}
+function parseCallable(bytes:Buffer):Buffer{
+ let root:Record<string,unknown>|null;
+ try{root=record(JSON.parse(bytes.toString('utf8')))}catch{return reject('HD4_OUTPUT_FORMAT',502)}
+ if(!root)return reject('HD4_OUTPUT_FORMAT',502);
+ const error=record(root.error);
+ if(error){
+  const status=error.status;
+  if(status==='RESOURCE_EXHAUSTED')return reject('HD4_RATE_LIMITED',429);
+  if(status==='UNAUTHENTICATED'||status==='PERMISSION_DENIED')return reject('HD4_PROVIDER_ACCESS',503);
+  return reject('HD4_PROVIDER_ERROR',503);
+ }
+ let value=root.result??root.data;
+ if(typeof value==='string'){try{value=JSON.parse(value)}catch{return reject('HD4_OUTPUT_FORMAT',502)}}
+ const entry=record(value);if(!entry)return reject('HD4_OUTPUT_FORMAT',502);
+ const img=entry.image;
+ const fields=record(img);
+ const encoded=(fields?.b64_json??fields?.base64)??(typeof img==='string'?img:entry.b64_json);
+ if(typeof encoded!=='string'||encoded.length>Math.ceil(HD4_MAX_OUTPUT*4/3)+4||! /^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return reject('HD4_OUTPUT_FORMAT',502);
+ const decoded=Buffer.from(encoded,'base64');
+ if(!decoded.length||decoded.length>HD4_MAX_OUTPUT||decoded.toString('base64').replace(/=+$/,'')!==encoded.replace(/=+$/,''))return reject('HD4_OUTPUT_LIMIT',502);
+ return decoded;
+}
+export function createHd4Engine(config:Hd4Config,request= createSecureTransport('hd4',config.protocol==='callable'?MAX_CALLABLE_BYTES:HD4_MAX_OUTPUT,config.endpoint), decode=decodeImage) {
  let inflight=0;
  return async function enhance(source:unknown,signal:AbortSignal):Promise<Hd4Result>{
   signal.throwIfAborted();
@@ -53,25 +88,31 @@ export function createHd4Engine(config:Hd4Config,request= createSecureTransport(
    try{before=await decode(input.bytes,input.mime,bounded,INPUT_PIXELS);}
    catch{return reject('HD4_INPUT_INVALID',415);}
    bounded.throwIfAborted();
-   const headers:Record<string,string>={Accept:'image/png, image/jpeg, image/webp','Content-Type':'application/json'};
+   const callable=config.protocol==='callable';
+   const responseLimit=callable?MAX_CALLABLE_BYTES:HD4_MAX_OUTPUT;
+   const headers:Record<string,string>={Accept:callable?'application/json':'image/png, image/jpeg, image/webp','Content-Type':'application/json'};
    if(config.token)headers.Authorization='Bearer '+config.token;
    let response:Response;
    try{
-    response=await request(config.endpoint,{method:'POST',headers,redirect:'error',signal:bounded,body:JSON.stringify({imageData:'data:'+input.mime+';base64,'+input.bytes.toString('base64')})});
+    response=await request(config.endpoint,{method:'POST',headers,redirect:'error',signal:bounded,body:JSON.stringify(callable?{data:{image:input.bytes.toString('base64')}}:{imageData:'data:'+input.mime+';base64,'+input.bytes.toString('base64')})});
    }catch{return reject(bounded.aborted?'HD4_TIMEOUT':'HD4_PROVIDER_UNAVAILABLE',bounded.aborted?504:503);}
    if(!response.ok){await response.body?.cancel().catch(()=>undefined);return reject(response.status===429?'HD4_RATE_LIMITED':response.status===401||response.status===403?'HD4_PROVIDER_ACCESS':'HD4_PROVIDER_ERROR',response.status===429?429:503);}
-   let mime:Mime;
-   try{mime=mimeOf(response.headers.get('content-type'));}catch(error){await response.body?.cancel().catch(()=>undefined);throw error;}
+   let mime:Mime|undefined;
+   if(!callable){try{mime=mimeOf(response.headers.get('content-type'));}catch(error){await response.body?.cancel().catch(()=>undefined);throw error;}}
    const declared=Number(response.headers.get('content-length'));
-   if(Number.isFinite(declared)&&declared>HD4_MAX_OUTPUT){await response.body?.cancel();return reject('HD4_OUTPUT_LIMIT',502);}
+   if(Number.isFinite(declared)&&declared>responseLimit){await response.body?.cancel();return reject('HD4_OUTPUT_LIMIT',502);}
    if(!response.body)return reject('HD4_OUTPUT_FORMAT',502);
    const reader=response.body.getReader(), chunks:Uint8Array[]=[];
    let length=0;
    try{
-    while(true){bounded.throwIfAborted();const part=await reader.read();if(part.done)break;length+=part.value.length;if(length>HD4_MAX_OUTPUT)return reject('HD4_OUTPUT_LIMIT',502);chunks.push(part.value);}
+    while(true){bounded.throwIfAborted();const part=await reader.read();if(part.done)break;length+=part.value.length;if(length>responseLimit)return reject('HD4_OUTPUT_LIMIT',502);chunks.push(part.value);}
    }finally{await reader.cancel().catch(()=>undefined);reader.releaseLock();}
    if(!length)return reject('HD4_OUTPUT_FORMAT',502);
-   const bytes=Buffer.concat(chunks);
+   const raw=Buffer.concat(chunks);
+   const bytes=callable?parseCallable(raw):raw;
+   const detected=sniffResult(bytes);
+   if(mime&&mime!==detected)return reject('HD4_OUTPUT_INVALID',502);
+   mime=detected;
    let after:{width:number;height:number};
    try{after=await decode(bytes,mime,bounded,OUTPUT_PIXELS);}
    catch{return reject('HD4_OUTPUT_INVALID',502);}

@@ -13,7 +13,7 @@ test('HD4 fails closed before explicit operator authorization and exact destinat
  assert.equal(hd4Config({HD4_PROVIDER_AUTHORIZED:'true',HD4_PROVIDER_URL:'http://example.invalid'}),null);
  assert.equal(hd4Config({HD4_PROVIDER_AUTHORIZED:'true',HD4_PROVIDER_URL:'https://127.0.0.1/hd4'}),null);
  assert.equal(hd4Config({HD4_PROVIDER_AUTHORIZED:'true',HD4_PROVIDER_URL:'https://example.invalid/?token=secret'}),null);
- assert.deepEqual(hd4Config({HD4_PROVIDER_AUTHORIZED:'true',HD4_PROVIDER_URL:config.endpoint,HD4_PROVIDER_TOKEN:config.token}),config);
+ assert.deepEqual(hd4Config({HD4_PROVIDER_AUTHORIZED:'true',HD4_PROVIDER_URL:config.endpoint,HD4_PROVIDER_TOKEN:config.token}),{...config,protocol:'binary'});
  assert.equal(allowedDestination(config.endpoint,'hd4',config.endpoint).href,config.endpoint);
  assert.throws(()=>allowedDestination('https://other.example.invalid/hd4','hd4',config.endpoint));
 });
@@ -54,16 +54,38 @@ test('HD4 rejects output MIME mismatch, oversize response, and aborted input',as
  await assert.rejects(createHd4Engine(config,async()=>{calls++;return new Response(result)})(data(input),abort.signal));assert.equal(calls,0);
 });
 
-test('route prevents guest execution and authorized-mode fallback without an endpoint',async()=>{
+test('route prevents guest execution and refuses invalid configured provider',async()=>{
  const {runImageUpscale,upscaleAvailable,upscaleMode}=await import('./route.ts');
  assert.equal((await runImageUpscale({action:'enhance-v4'},{signal})).status,401);
  const prior=[process.env.HD4_PROVIDER_AUTHORIZED,process.env.HD4_PROVIDER_URL] as const;
  try{
-  process.env.HD4_PROVIDER_AUTHORIZED='true';delete process.env.HD4_PROVIDER_URL;
+  process.env.HD4_PROVIDER_AUTHORIZED='true';process.env.HD4_PROVIDER_URL='http://invalid.example';
   assert.equal(upscaleMode(),'hd4');assert.equal(upscaleAvailable(),false);
   assert.deepEqual(await runImageUpscale({action:'enhance-v4'},{signal,ownerId:'fixture-user'}),{status:503,body:{error:'SERVICE_UNAVAILABLE'}});
  }finally{
   if(prior[0]===undefined)delete process.env.HD4_PROVIDER_AUTHORIZED;else process.env.HD4_PROVIDER_AUTHORIZED=prior[0];
   if(prior[1]===undefined)delete process.env.HD4_PROVIDER_URL;else process.env.HD4_PROVIDER_URL=prior[1];
+ }
+});
+
+test('authorized donor callable protocol submits source bytes once and decodes nested payload',async()=>{
+ const original=await image(8,6),output=await image(20,15,'webp');
+ const cfg={...config,protocol:'callable' as const};
+ let calls=0;
+ const enhance=createHd4Engine(cfg,async(url,init)=>{
+  calls++;assert.equal(url,cfg.endpoint);assert.equal(new Headers(init?.headers).get('authorization'),'Bearer fixture-token');
+  assert.deepEqual(JSON.parse(String(init?.body)),{data:{image:original.toString('base64')}});
+  return Response.json({result:JSON.stringify({image:{b64_json:output.toString('base64')}})});
+ });
+ const result=await enhance(data(original),signal);
+ assert.equal(calls,1);assert.equal(result.actualScale,2.5);
+ assert.equal(result.imageData,'data:image/webp;base64,'+output.toString('base64'));
+});
+test('callable errors honor provider authentication and quota responses',async()=>{
+ const original=await image(8,8);
+ for(const [status,expected] of [['RESOURCE_EXHAUSTED',429],['UNAUTHENTICATED',503]] as const){
+  let calls=0;const enhance=createHd4Engine({...config,protocol:'callable'},async()=>{calls++;return Response.json({error:{status}})});
+  await assert.rejects(enhance(data(original),signal),e=>e instanceof Hd4Error&&e.status===expected);
+  assert.equal(calls,1);
  }
 });
