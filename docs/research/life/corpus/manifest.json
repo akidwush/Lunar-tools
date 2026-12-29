@@ -1,0 +1,3686 @@
+[
+  {
+    "id": "coco-522418-camera",
+    "sourceId": "coco-522418",
+    "split": "train",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/tracyhunter/127244861/",
+    "credits": [
+      {
+        "author": "Tracy Hunter",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/tracyhunter/127244861/"
+      }
+    ],
+    "sha256": "db8b266f2014b12b4cc05c57b00e718674b9d3cc6e9c333ad26a36d0275565cc"
+  },
+  {
+    "id": "coco-60623-camera",
+    "sourceId": "coco-60623",
+    "split": "train",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/stevendepolo/6113512699/",
+    "credits": [
+      {
+        "author": "Steven Depolo",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/stevendepolo/6113512699/"
+      }
+    ],
+    "sha256": "93ce142e31c70341076b90ed470aefa9b24388bbc680f8cd9be6b3d5171bcf48"
+  },
+  {
+    "id": "coco-542145-camera",
+    "sourceId": "coco-542145",
+    "split": "train",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/turgeon/3450899546/",
+    "credits": [
+      {
+        "author": "Jason Turgeon",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/turgeon/3450899546/"
+      }
+    ],
+    "sha256": "da60a659ba09a11f274a57c0fd761e4788671c76464691d25ced4ad62747ef27"
+  },
+  {
+    "id": "coco-579003-camera",
+    "sourceId": "coco-579003",
+    "split": "train",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/fredrte/3579591078/",
+    "credits": [
+      {
+        "author": "~Ealasaid~",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/fredrte/3579591078/"
+      }
+    ],
+    "sha256": "e1c222af5304c38b9d19922c46a455d352712e30cc49af0f9f3bed799345769c"
+  },
+  {
+    "id": "coco-540186-camera",
+    "sourceId": "coco-540186",
+    "split": "train",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/kairosphoto/3680488485/",
+    "credits": [
+      {
+        "author": "KairosPhotography",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/kairosphoto/3680488485/"
+      }
+    ],
+    "sha256": "ed603949ad8981fd10e439540f38dff60badc837b935bd9617c7dcc4f5305859"
+  },
+  {
+    "id": "coco-242611-camera",
+    "sourceId": "coco-242611",
+    "split": "train",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/kairosphoto/3715306985/",
+    "credits": [
+      {
+        "author": "KairosPhotography",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/kairosphoto/3715306985/"
+      }
+    ],
+    "sha256": "0f9cbd5e00d431fca155dcf77ffb6b16bde1e427810509dfe02ce17544e5c2f7"
+  },
+  {
+    "id": "coco-51191-camera",
+    "sourceId": "coco-51191",
+    "split": "train",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/kairosphoto/3715302411/",
+    "credits": [
+      {
+        "author": "KairosPhotography",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/kairosphoto/3715302411/"
+      }
+    ],
+    "sha256": "c50345afd5e10b9ac1b563ab03ec2a6d2abff85a7071b8e969362491044a124c"
+  },
+  {
+    "id": "coco-294832-camera",
+    "sourceId": "coco-294832",
+    "split": "train",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/kairosphoto/3513897232/",
+    "credits": [
+      {
+        "author": "KairosPhotography",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/kairosphoto/3513897232/"
+      }
+    ],
+    "sha256": "f548a2e503f8e34560c6c38312eb45b59293a9a5822ecf0b2927e3dfcbcedb3b"
+  },
+  {
+    "id": "commons-199364229",
+    "sourceId": "commons-24881700",
+    "split": "train",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "reference": "https://commons.wikimedia.org/wiki/File%3A%CE%A0%CE%AC%CE%BF%CE%BB%CE%B1_%CF%83%CF%84%CE%BF_%CE%92%CE%BF%CF%84%CE%B1%CE%BD%CE%B9%CE%BA%CF%8C_02.jpg",
+    "assetURL": "https://upload.wikimedia.org/wikipedia/commons/b/b7/%CE%A0%CE%AC%CE%BF%CE%BB%CE%B1_%CF%83%CF%84%CE%BF_%CE%92%CE%BF%CF%84%CE%B1%CE%BD%CE%B9%CE%BA%CF%8C_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "generatorFamily": "google-gemini",
+    "subject": "Remove the second singer from a cropped concert photo.",
+    "credits": [
+      {
+        "author": "Michalakisnicolaou",
+        "license": "CC-BY-SA-3.0-GR",
+        "reference": "https://commons.wikimedia.org/wiki/File%3A%CE%A0%CE%AC%CE%BF%CE%BB%CE%B1_%CE%BA%CE%B1%CE%B9_%CE%93%CE%B9%CF%8E%CF%81%CE%B3%CE%BF%CF%82_%CE%9C%CE%B1%CE%B6%CF%89%CE%BD%CE%AC%CE%BA%CE%B7%CF%82_%CF%83%CF%84%CE%BF_%CE%92%CE%BF%CF%84%CE%B1%CE%BD%CE%B9%CE%BA%CF%8C.jpg"
+      },
+      {
+        "author": "Michalakisnicolaou, Geraki",
+        "license": "CC-BY-SA-3.0-GR",
+        "reference": "https://commons.wikimedia.org/wiki/File%3A%CE%A0%CE%AC%CE%BF%CE%BB%CE%B1_%CF%83%CF%84%CE%BF_%CE%92%CE%BF%CF%84%CE%B1%CE%BD%CE%B9%CE%BA%CF%8C_02.jpg"
+      }
+    ],
+    "sha256": "eb1b4cea194c7243e1c86f1068e7d28c52df01cabde206f55ab7b8e60c2aed50"
+  },
+  {
+    "id": "commons-185103795",
+    "sourceId": "commons-185101512",
+    "split": "train",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "reference": "https://commons.wikimedia.org/wiki/File%3ABakhtiyar_Hajiyev_in_front_of_the_camera_camera_deleted.png",
+    "assetURL": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Bakhtiyar_Hajiyev_in_front_of_the_camera_camera_deleted.png/960px-Bakhtiyar_Hajiyev_in_front_of_the_camera_camera_deleted.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "generatorFamily": "google-gemini",
+    "subject": "Remove the camera in the foreground.",
+    "credits": [
+      {
+        "author": "Parvana Bayramova",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3ABakhtiyar_Hajiyev_in_front_of_the_camera.jpg"
+      },
+      {
+        "author": "Original by Voice of America (Parvana Bayramova). AI edit by Ismayil Taghiyev",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3ABakhtiyar_Hajiyev_in_front_of_the_camera_camera_deleted.png"
+      }
+    ],
+    "sha256": "bd8221eb943b9ca84a7275a07cc633860a0bc88af57692e0bee5a50dc3a77034"
+  },
+  {
+    "id": "commons-151400008",
+    "sourceId": "commons-151400008",
+    "split": "train",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "A professional photoshoot show a anthropomorphic rhinoceros wearing business suit standing in front of the cinema near the Broadway, New York City. The cinema had a marquee at the entrance with the text \"NOW SHOWING FLUX 1.0\".png",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AA_professional_photoshoot_show_a_anthropomorphic_rhinoceros_wearing_business_suit_standing_in_front_of_the_cinema_near_the_Broadway%2C_New_York_City._The_cinema_had_a_marquee_at_the_entrance_with_the_text_%22NOW_SHOWING_FLUX_1.0%22.png",
+    "assetURL": "https://upload.wikimedia.org/wikipedia/commons/0/04/A_professional_photoshoot_show_a_anthropomorphic_rhinoceros_wearing_business_suit_standing_in_front_of_the_cinema_near_the_Broadway%2C_New_York_City._The_cinema_had_a_marquee_at_the_entrance_with_the_text_%22NOW_SHOWING_FLUX_1.0%22.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "generatorFamily": "black-forest-flux",
+    "credits": [
+      {
+        "author": "Flux 1.0 using ComfyUI",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AA_professional_photoshoot_show_a_anthropomorphic_rhinoceros_wearing_business_suit_standing_in_front_of_the_cinema_near_the_Broadway%2C_New_York_City._The_cinema_had_a_marquee_at_the_entrance_with_the_text_%22NOW_SHOWING_FLUX_1.0%22.png"
+      }
+    ],
+    "sha256": "4ec90cc1f8eff664b56ac13f4458b3ff1f4277ab770f54283f5d79fae82e9952"
+  },
+  {
+    "id": "commons-151478329",
+    "sourceId": "commons-151478329",
+    "split": "train",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "FLUX P2-2.png",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AFLUX_P2-2.png",
+    "assetURL": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/FLUX_P2-2.png/960px-FLUX_P2-2.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "generatorFamily": "black-forest-flux",
+    "credits": [
+      {
+        "author": "Flux using ComfyUI",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AFLUX_P2-2.png"
+      }
+    ],
+    "sha256": "a1985391ab7e053bb60c060563da72efe2385d62617987b5ade1f770254d3d65"
+  },
+  {
+    "id": "commons-151372691",
+    "sourceId": "commons-151372691",
+    "split": "train",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "Scenic Forest Valley in the Late Afternoon (FLUX.1).jpg",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AScenic_Forest_Valley_in_the_Late_Afternoon_(FLUX.1).jpg",
+    "assetURL": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Scenic_Forest_Valley_in_the_Late_Afternoon_%28FLUX.1%29.jpg/960px-Scenic_Forest_Valley_in_the_Late_Afternoon_%28FLUX.1%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "generatorFamily": "black-forest-flux",
+    "credits": [
+      {
+        "author": "VulcanSphere",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AScenic_Forest_Valley_in_the_Late_Afternoon_(FLUX.1).jpg"
+      }
+    ],
+    "sha256": "0b29ba6609d5d0f2a7e6b98f45abd4d2aeae4aba1be8e675ca123c85fa08bc3f"
+  },
+  {
+    "id": "commons-155166002",
+    "sourceId": "commons-155166002",
+    "split": "train",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "Sunset Valley (FLUX 1.1 Pro Raw).webp",
+    "reference": "https://commons.wikimedia.org/wiki/File%3ASunset_Valley_(FLUX_1.1_Pro_Raw).webp",
+    "assetURL": "https://upload.wikimedia.org/wikipedia/commons/c/cb/Sunset_Valley_%28FLUX_1.1_Pro_Raw%29.webp?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "generatorFamily": "black-forest-flux",
+    "credits": [
+      {
+        "author": "VulcanSphere",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3ASunset_Valley_(FLUX_1.1_Pro_Raw).webp"
+      }
+    ],
+    "sha256": "fb4c9514a46bb66466a27b367e9a3ac7ce6692955a1c0f3ff7ce3ff48fed264b"
+  },
+  {
+    "id": "commons-156660495",
+    "sourceId": "commons-156660495",
+    "split": "train",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "The Path to the Black Forest (FLUX 1.1 Pro Ultra).webp",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AThe_Path_to_the_Black_Forest_(FLUX_1.1_Pro_Ultra).webp",
+    "assetURL": "https://upload.wikimedia.org/wikipedia/commons/6/61/The_Path_to_the_Black_Forest_%28FLUX_1.1_Pro_Ultra%29.webp?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "generatorFamily": "black-forest-flux",
+    "credits": [
+      {
+        "author": "VulcanSphere",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AThe_Path_to_the_Black_Forest_(FLUX_1.1_Pro_Ultra).webp"
+      }
+    ],
+    "sha256": "d18c88baeb7df94e0b32305cf11383abcc99989758d62815c4121f94fd8d974b"
+  },
+  {
+    "id": "commons-156544925",
+    "sourceId": "commons-156544925",
+    "split": "train",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "Mistral AI representation (FLUX Pro) (cropped).webp",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AMistral_AI_representation_(FLUX_Pro)_(cropped).webp",
+    "assetURL": "https://upload.wikimedia.org/wikipedia/commons/0/07/Mistral_AI_representation_%28FLUX_Pro%29_%28cropped%29.webp?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "generatorFamily": "black-forest-flux",
+    "credits": [
+      {
+        "author": "VulcanSphere",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AMistral_AI_representation_(FLUX_Pro)_(cropped).webp"
+      }
+    ],
+    "sha256": "0ffc905870bbff9e3e442aafacc029f37972bce80f0e3b3de76066daca8a5686"
+  },
+  {
+    "id": "commons-143581283",
+    "sourceId": "commons-143581283",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "A cat sitting at a desk actively contributing to Wikipédia, by ChatGPT 4.0 & Dall-E 3.0 (2024).png",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AA_cat_sitting_at_a_desk_actively_contributing_to_Wikip%C3%A9dia%2C_by_ChatGPT_4.0_%26_Dall-E_3.0_(2024).png",
+    "assetURL": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/A_cat_sitting_at_a_desk_actively_contributing_to_Wikip%C3%A9dia%2C_by_ChatGPT_4.0_%26_Dall-E_3.0_%282024%29.png/960px-A_cat_sitting_at_a_desk_actively_contributing_to_Wikip%C3%A9dia%2C_by_ChatGPT_4.0_%26_Dall-E_3.0_%282024%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "ChatGPT 4.0, Dall-E 3.0",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AA_cat_sitting_at_a_desk_actively_contributing_to_Wikip%C3%A9dia%2C_by_ChatGPT_4.0_%26_Dall-E_3.0_(2024).png"
+      }
+    ],
+    "sha256": "1502691aa374bbbbae84c20e66f9e102a9c646496f2bcb306279e8ec81755e41"
+  },
+  {
+    "id": "commons-146088939",
+    "sourceId": "commons-146088939",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "A city on Mars under a glass dome with forests, fields, lakes, houses.jpg",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AA_city_on_Mars_under_a_glass_dome_with_forests%2C_fields%2C_lakes%2C_houses.jpg",
+    "assetURL": "https://upload.wikimedia.org/wikipedia/commons/8/86/A_city_on_Mars_under_a_glass_dome_with_forests%2C_fields%2C_lakes%2C_houses.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "DALL·E 3",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AA_city_on_Mars_under_a_glass_dome_with_forests%2C_fields%2C_lakes%2C_houses.jpg"
+      }
+    ],
+    "sha256": "a37c9a107f5c2f796cfa64fc3a778b1174b44b2e9564e437ba7ba6985de28f36"
+  },
+  {
+    "id": "commons-153074555",
+    "sourceId": "commons-153074555",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "A human writer and a creature with the head and wings of a crow, both sitting and typing on their own laptops, experiencing mild hallucinations (DALL-E illustration).webp",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AA_human_writer_and_a_creature_with_the_head_and_wings_of_a_crow%2C_both_sitting_and_typing_on_their_own_laptops%2C_experiencing_mild_hallucinations_(DALL-E_illustration).webp",
+    "assetURL": "https://upload.wikimedia.org/wikipedia/commons/e/e9/A_human_writer_and_a_creature_with_the_head_and_wings_of_a_crow%2C_both_sitting_and_typing_on_their_own_laptops%2C_experiencing_mild_hallucinations_%28DALL-E_illustration%29.webp?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "DALL-E (via ChatGPT 4o)",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AA_human_writer_and_a_creature_with_the_head_and_wings_of_a_crow%2C_both_sitting_and_typing_on_their_own_laptops%2C_experiencing_mild_hallucinations_(DALL-E_illustration).webp"
+      }
+    ],
+    "sha256": "87299d8f5da88a83abd6be2d49030751a3a51c79f1779936328757185f84f906"
+  },
+  {
+    "id": "commons-145323531",
+    "sourceId": "commons-145323531",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "A sign from God.png",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AA_sign_from_God.png",
+    "assetURL": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/A_sign_from_God.png/960px-A_sign_from_God.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "DALL·E 3",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AA_sign_from_God.png"
+      }
+    ],
+    "sha256": "5dc44f2e0df021f0a973b8521237fe7609a29d52581f4af3739285cca8d734e3"
+  },
+  {
+    "id": "commons-144276632",
+    "sourceId": "commons-144276632",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "A world without schools.png",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AA_world_without_schools.png",
+    "assetURL": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/A_world_without_schools.png/960px-A_world_without_schools.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "DALL·E 3",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AA_world_without_schools.png"
+      }
+    ],
+    "sha256": "8e81b652b34a455e7831082f4cbb218e2b3c47affaf5bead6c5aef80f72da62f"
+  },
+  {
+    "id": "commons-174631415",
+    "sourceId": "commons-174631415",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "Abanderat del Regiment Ciutat d'Alacant en 1709.jpg",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AAbanderat_del_Regiment_Ciutat_d'Alacant_en_1709.jpg",
+    "assetURL": "https://upload.wikimedia.org/wikipedia/commons/4/48/Abanderat_del_Regiment_Ciutat_d%27Alacant_en_1709.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "User:Martorell, amb assistència de DALL·E 3 (OpenAI) a través de ChatGPT, i modificat posteriorment.",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AAbanderat_del_Regiment_Ciutat_d'Alacant_en_1709.jpg"
+      }
+    ],
+    "sha256": "9bd0e2e7f2c3e7876e39edbce5ba6346ba00b0faff1a7de896b383951e46a0be"
+  },
+  {
+    "id": "commons-143621449",
+    "sourceId": "commons-143621449",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "AI effect (by ChatGPT4 and Dall-E3).jpg",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AAI_effect_(by_ChatGPT4_and_Dall-E3).jpg",
+    "assetURL": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/AI_effect_%28by_ChatGPT4_and_Dall-E3%29.jpg/960px-AI_effect_%28by_ChatGPT4_and_Dall-E3%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "ChatGPT 4.0 and Dall-E 3.0",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AAI_effect_(by_ChatGPT4_and_Dall-E3).jpg"
+      }
+    ],
+    "sha256": "ce7251530ce41eb058f617ac3a8279da7f8050bc6f3a725d57b66f8430bf8ed5"
+  },
+  {
+    "id": "commons-149421538",
+    "sourceId": "commons-149421538",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "AI panda Chinese text.jpg",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AAI_panda_Chinese_text.jpg",
+    "assetURL": "https://upload.wikimedia.org/wikipedia/commons/5/5d/AI_panda_Chinese_text.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Microsoft Designer powered by DALL-E 3, prompted by Vulpomoto",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AAI_panda_Chinese_text.jpg"
+      }
+    ],
+    "sha256": "93cd276f6a0799ce99eb2c1965e03f180e266a8682c39b7cae1da416c0de98e9"
+  },
+  {
+    "id": "commons-149421425",
+    "sourceId": "commons-149421425",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "AI tanuki Japanese text.jpg",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AAI_tanuki_Japanese_text.jpg",
+    "assetURL": "https://upload.wikimedia.org/wikipedia/commons/2/2a/AI_tanuki_Japanese_text.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Microsoft Designer powered by DALL-E 3, prompted by Vulpomoto",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AAI_tanuki_Japanese_text.jpg"
+      }
+    ],
+    "sha256": "6e42b0a8ded2f5962a5502323c46ccfe5018e12df903ce2eede8eb6f6062c5ce"
+  },
+  {
+    "id": "commons-146123111",
+    "sourceId": "commons-146123111",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "An angry man with an empty plate, hungry.jpg",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AAn_angry_man_with_an_empty_plate%2C_hungry.jpg",
+    "assetURL": "https://upload.wikimedia.org/wikipedia/commons/8/8b/An_angry_man_with_an_empty_plate%2C_hungry.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "DALL·E 3",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AAn_angry_man_with_an_empty_plate%2C_hungry.jpg"
+      }
+    ],
+    "sha256": "ccdd979d0e7741425b2a7fa667f6e2e5b3d526d9f2aa423a73c5a84f650de520"
+  },
+  {
+    "id": "commons-145697826",
+    "sourceId": "commons-145697826",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "Arcturian.png",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AArcturian.png",
+    "assetURL": "https://upload.wikimedia.org/wikipedia/commons/1/19/Arcturian.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "DALL·E 3",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AArcturian.png"
+      }
+    ],
+    "sha256": "a6e2328c29840a67da9d977bdc0375a57c779f18c97a3d848251e8717933b0ee"
+  },
+  {
+    "id": "commons-143582062",
+    "sourceId": "commons-143582062",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "Artistic image of the Saint Sophia Cathedral in Kyiv, by ChatGPT 4.0 & Dall-E 3.0 (2024).png",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AArtistic_image_of_the_Saint_Sophia_Cathedral_in_Kyiv%2C_by_ChatGPT_4.0_%26_Dall-E_3.0_(2024).png",
+    "assetURL": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Artistic_image_of_the_Saint_Sophia_Cathedral_in_Kyiv%2C_by_ChatGPT_4.0_%26_Dall-E_3.0_%282024%29.png/960px-Artistic_image_of_the_Saint_Sophia_Cathedral_in_Kyiv%2C_by_ChatGPT_4.0_%26_Dall-E_3.0_%282024%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "ChatGPT 4.0, Dall-E 3.0",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AArtistic_image_of_the_Saint_Sophia_Cathedral_in_Kyiv%2C_by_ChatGPT_4.0_%26_Dall-E_3.0_(2024).png"
+      }
+    ],
+    "sha256": "c3dcfb60b6eb06109dd0f5a9bfc418d02643f7eb76610b1dfee076f663dfdf09"
+  },
+  {
+    "id": "commons-143784874",
+    "sourceId": "commons-143784874",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "Astronaut walking on the surface of Mercury.jpg",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AAstronaut_walking_on_the_surface_of_Mercury.jpg",
+    "assetURL": "https://upload.wikimedia.org/wikipedia/commons/f/f3/Astronaut_walking_on_the_surface_of_Mercury.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Dalle 3",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AAstronaut_walking_on_the_surface_of_Mercury.jpg"
+      }
+    ],
+    "sha256": "05215afdb3fe4548747c37e037a9274fea1a975793c5508e5bc953524eea251f"
+  },
+  {
+    "id": "commons-143850496",
+    "sourceId": "commons-143850496",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "Crying robot yelled at by newspaper, dall-e 3.png",
+    "reference": "https://commons.wikimedia.org/wiki/File%3ACrying_robot_yelled_at_by_newspaper%2C_dall-e_3.png",
+    "assetURL": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Crying_robot_yelled_at_by_newspaper%2C_dall-e_3.png/960px-Crying_robot_yelled_at_by_newspaper%2C_dall-e_3.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "JPxG, DALL-E 3",
+        "license": "CC0-1.0",
+        "reference": "https://commons.wikimedia.org/wiki/File%3ACrying_robot_yelled_at_by_newspaper%2C_dall-e_3.png"
+      }
+    ],
+    "sha256": "73a3946ff6db7224db87b008f48dee48b9abec45d53d1f576300f9eb51080323"
+  },
+  {
+    "id": "commons-153801548",
+    "sourceId": "commons-153801548",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "DALL·E's self-portrait (2024).jpg",
+    "reference": "https://commons.wikimedia.org/wiki/File%3ADALL%C2%B7E's_self-portrait_(2024).jpg",
+    "assetURL": "https://upload.wikimedia.org/wikipedia/commons/7/75/DALL%C2%B7E%27s_self-portrait_%282024%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "DALL·E 3",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3ADALL%C2%B7E's_self-portrait_(2024).jpg"
+      }
+    ],
+    "sha256": "aab36ea463aa2ffe992d7ba053f5c7febef0968f0e5c7a19fe4029420071168f"
+  },
+  {
+    "id": "commons-143830394",
+    "sourceId": "commons-143830394",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "Dystopia.png",
+    "reference": "https://commons.wikimedia.org/wiki/File%3ADystopia.png",
+    "assetURL": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Dystopia.png/960px-Dystopia.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "DALL·E 3",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3ADystopia.png"
+      }
+    ],
+    "sha256": "aa0608cff3728aeb886be7c6fa5d22b5b85800f683dfd85fc11084c3e1e1e1f0"
+  },
+  {
+    "id": "commons-150206968",
+    "sourceId": "commons-150206968",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "Extraterrestrials observing Earth.png",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AExtraterrestrials_observing_Earth.png",
+    "assetURL": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Extraterrestrials_observing_Earth.png/960px-Extraterrestrials_observing_Earth.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "DALL·E 3",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AExtraterrestrials_observing_Earth.png"
+      }
+    ],
+    "sha256": "e4589ade0d16b65d0b4164d75f838b1ce3d7d0db37b3641507af3bd1ca031381"
+  },
+  {
+    "id": "commons-140723956",
+    "sourceId": "commons-140723956",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "Image generator-A stop sign is flying in blue skies-Dall-e3-01.png",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AImage_generator-A_stop_sign_is_flying_in_blue_skies-Dall-e3-01.png",
+    "assetURL": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Image_generator-A_stop_sign_is_flying_in_blue_skies-Dall-e3-01.png/960px-Image_generator-A_stop_sign_is_flying_in_blue_skies-Dall-e3-01.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Yug",
+        "license": "CC-BY-SA-4.0",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AImage_generator-A_stop_sign_is_flying_in_blue_skies-Dall-e3-01.png"
+      }
+    ],
+    "sha256": "1ceb8efe25dec7cbb2886c4d10c04986da27628c599a57f3c3abb4fe4a4347c4"
+  },
+  {
+    "id": "commons-143953546",
+    "sourceId": "commons-143953546",
+    "split": "calibration",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "Old opened grimoire including writing & sketches, by ChatGPT 4.0 & Dall-E 3.0 (2024).png",
+    "reference": "https://commons.wikimedia.org/wiki/File%3AOld_opened_grimoire_including_writing_%26_sketches%2C_by_ChatGPT_4.0_%26_Dall-E_3.0_(2024).png",
+    "assetURL": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Old_opened_grimoire_including_writing_%26_sketches%2C_by_ChatGPT_4.0_%26_Dall-E_3.0_%282024%29.png/960px-Old_opened_grimoire_including_writing_%26_sketches%2C_by_ChatGPT_4.0_%26_Dall-E_3.0_%282024%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "ChatGPT 4.0, Dall-E 3.0",
+        "license": "Public Domain",
+        "reference": "https://commons.wikimedia.org/wiki/File%3AOld_opened_grimoire_including_writing_%26_sketches%2C_by_ChatGPT_4.0_%26_Dall-E_3.0_(2024).png"
+      }
+    ],
+    "sha256": "847558aad216e925593c720b9c2fbab05afa8f6e1fe90dedab7264142be41eef"
+  },
+  {
+    "sourceId": "coco-181992",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/5",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 5,
+    "originalPhoto": "https://www.flickr.com/photos/hightechdad/5653379279/",
+    "id": "coco-181992-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Michael Sheehan",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/hightechdad/5653379279/"
+      }
+    ],
+    "sha256": "a35baacf3bfdad4b06da433fda292dadaa90a336014877d3000c0542fd56f7f3"
+  },
+  {
+    "sourceId": "coco-181992",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/5",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 5,
+    "originalPhoto": "https://www.flickr.com/photos/hightechdad/5653379279/",
+    "id": "coco-181992-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "let the car be a sports car",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Michael Sheehan",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/hightechdad/5653379279/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "62ef031ee84c58fd69af929a67fb02b276b0e0379135c1a8400a29bf03601c2d"
+  },
+  {
+    "sourceId": "coco-43894",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/25",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 25,
+    "originalPhoto": "https://www.flickr.com/photos/jonasfa/3278978355/",
+    "id": "coco-43894-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "jonasfa",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/jonasfa/3278978355/"
+      }
+    ],
+    "sha256": "9cc4cfaa1115c11a01943ad7c78d859f5afee0af16c53f93a6f4688e5cb8f8e6"
+  },
+  {
+    "sourceId": "coco-43894",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/25",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 25,
+    "originalPhoto": "https://www.flickr.com/photos/jonasfa/3278978355/",
+    "id": "coco-43894-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "let the cellphone screen be blue",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "jonasfa",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/jonasfa/3278978355/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "0aa864716397f959de2360488282d7015f0759880aadf06f9b843916e3e19ff6"
+  },
+  {
+    "sourceId": "coco-566823",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/37",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 37,
+    "originalPhoto": "https://www.flickr.com/photos/roberttbell/9753815186/",
+    "id": "coco-566823-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Robert T Bell",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/roberttbell/9753815186/"
+      }
+    ],
+    "sha256": "b018cbf76e3c3732b54521337192481e5a35f387146be431595429832b212950"
+  },
+  {
+    "sourceId": "coco-566823",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/37",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 37,
+    "originalPhoto": "https://www.flickr.com/photos/roberttbell/9753815186/",
+    "id": "coco-566823-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Let the bus be single-sectioned.",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Robert T Bell",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/roberttbell/9753815186/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "5840997b2556bb454471f671572fda9674b2aac71e29ccbb6a2a341e94e8bb2b"
+  },
+  {
+    "sourceId": "coco-152327",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/55",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 55,
+    "originalPhoto": "https://www.flickr.com/photos/69221340@N04/9534245783/",
+    "id": "coco-152327-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Papooga",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/69221340@N04/9534245783/"
+      }
+    ],
+    "sha256": "d3ab45cac56ef04c0b4f9fe9a1e2c9aa8c57f65b366507f24d548ecb941ed32a"
+  },
+  {
+    "sourceId": "coco-152327",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/55",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 55,
+    "originalPhoto": "https://www.flickr.com/photos/69221340@N04/9534245783/",
+    "id": "coco-152327-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Make it one-legged.",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Papooga",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/69221340@N04/9534245783/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "d2b5817fa4654fc152481ac36bb49e4e16ec88427f3bc56b1cf7b89f0c927765"
+  },
+  {
+    "sourceId": "coco-114748",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/94",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 94,
+    "originalPhoto": "https://www.flickr.com/photos/pasfam/5827788096/",
+    "id": "coco-114748-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Paul Schultz",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/pasfam/5827788096/"
+      }
+    ],
+    "sha256": "1d8ba3efd541257beeb8c00918bd4e6ed22b3931b343dd6703f2b56d0c77a8f8"
+  },
+  {
+    "sourceId": "coco-114748",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/94",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 94,
+    "originalPhoto": "https://www.flickr.com/photos/pasfam/5827788096/",
+    "id": "coco-114748-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Let's add a flower sticker on the fridge.",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Paul Schultz",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/pasfam/5827788096/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "8d67c4a4c95de93f7db859c1ea91369899137377078c3f1e36935c9feac8d32f"
+  },
+  {
+    "sourceId": "coco-231874",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/114",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 114,
+    "originalPhoto": "https://www.flickr.com/photos/wackyvorlon/8763158838/",
+    "id": "coco-231874-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Paul Anderson",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/wackyvorlon/8763158838/"
+      }
+    ],
+    "sha256": "2eb4cf442df809593f4f5105fbe2ee48c6fac75e773e2d9bf5c8843995bd435c"
+  },
+  {
+    "sourceId": "coco-231874",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/114",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 114,
+    "originalPhoto": "https://www.flickr.com/photos/wackyvorlon/8763158838/",
+    "id": "coco-231874-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Put a rat on the floor.",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Paul Anderson",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/wackyvorlon/8763158838/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "07a9938de61db775abe38346ed418f4f2308d9ad85929c8698b41922b0d07cde"
+  },
+  {
+    "sourceId": "coco-78741",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/149",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 149,
+    "originalPhoto": "https://www.flickr.com/photos/consumerist/4610228916/",
+    "id": "coco-78741-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Consumerist Dot Com",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/consumerist/4610228916/"
+      }
+    ],
+    "sha256": "c1704c3b4808c411b5ed8aa5b54987f4f1f16197e6021cafbe3d4dc1cfbd260c"
+  },
+  {
+    "sourceId": "coco-78741",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/149",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 149,
+    "originalPhoto": "https://www.flickr.com/photos/consumerist/4610228916/",
+    "id": "coco-78741-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Let the cat become angry.",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Consumerist Dot Com",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/consumerist/4610228916/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "919b639e12b4274e163bbbde834e16bfd4f482d4ceeebf745e6c32949bc2c0b4"
+  },
+  {
+    "sourceId": "coco-229415",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/150",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 150,
+    "originalPhoto": "https://www.flickr.com/photos/fernicola/8505620041/",
+    "id": "coco-229415-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Pablo Fernicola",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/fernicola/8505620041/"
+      }
+    ],
+    "sha256": "e19bb8705ae9b968877fcb18ad30b5403bd3a701ddf4a34b538c0171fdd38414"
+  },
+  {
+    "sourceId": "coco-229415",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/150",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 150,
+    "originalPhoto": "https://www.flickr.com/photos/fernicola/8505620041/",
+    "id": "coco-229415-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Remove the pilots.",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Pablo Fernicola",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/fernicola/8505620041/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "64b109911d89ac214566b061a462d8953d4b8c9d29df04651d3883e4ab22af5b"
+  },
+  {
+    "sourceId": "coco-520701",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/158",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 158,
+    "originalPhoto": "https://www.flickr.com/photos/elwillo/4400119183/",
+    "id": "coco-520701-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Keith Williamson",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/elwillo/4400119183/"
+      }
+    ],
+    "sha256": "c55bd62c592e08f9a394bddc89c1974e4237b1c693e77c765b6525635e005acd"
+  },
+  {
+    "sourceId": "coco-520701",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/158",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 158,
+    "originalPhoto": "https://www.flickr.com/photos/elwillo/4400119183/",
+    "id": "coco-520701-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Have the man be wearing a white tank top",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Keith Williamson",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/elwillo/4400119183/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "4ff25d2a5fc71293c3da65305cb4dc27187cf44b8193e449cf0bd007fbeeb9f1"
+  },
+  {
+    "sourceId": "coco-294080",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/180",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 180,
+    "originalPhoto": "https://www.flickr.com/photos/thecssdiv/5729023157/",
+    "id": "coco-294080-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Ross Bruniges",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/thecssdiv/5729023157/"
+      }
+    ],
+    "sha256": "fd32d3bf12a81e3a39aba9d6388ed50bfc0a11f3dbb34302802af260057ddb34"
+  },
+  {
+    "sourceId": "coco-294080",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/180",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 180,
+    "originalPhoto": "https://www.flickr.com/photos/thecssdiv/5729023157/",
+    "id": "coco-294080-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Change the carrots to cucumbers",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Ross Bruniges",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/thecssdiv/5729023157/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "977373cb8da4c9b647022a9fd9be07ec11f5c464d50a9de2e06667732289a051"
+  },
+  {
+    "sourceId": "coco-540097",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/182",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 182,
+    "originalPhoto": "https://www.flickr.com/photos/garysoup/6293776420/",
+    "id": "coco-540097-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Gary Stevens",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/garysoup/6293776420/"
+      }
+    ],
+    "sha256": "d0ef50edf3b7ce378d2e717e01c0991091fc811a7d894e2ea606537ee7522d49"
+  },
+  {
+    "sourceId": "coco-540097",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/182",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 182,
+    "originalPhoto": "https://www.flickr.com/photos/garysoup/6293776420/",
+    "id": "coco-540097-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "remove things on the table",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Gary Stevens",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/garysoup/6293776420/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "2f12cfc5d4dc38750edc2383c8ac11cdfc4e090b4c34900ed70f031e86208fc3"
+  },
+  {
+    "sourceId": "coco-442231",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/188",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 188,
+    "originalPhoto": "https://www.flickr.com/photos/cherryride/6232375446/",
+    "id": "coco-442231-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Cherry Ride",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/cherryride/6232375446/"
+      }
+    ],
+    "sha256": "8d9d7c3fb9edc408fe63000e2d7b0ba27816efb091b9bdf2273b1d86cb4defd2"
+  },
+  {
+    "sourceId": "coco-442231",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/188",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 188,
+    "originalPhoto": "https://www.flickr.com/photos/cherryride/6232375446/",
+    "id": "coco-442231-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "make the man bite into the pizza",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Cherry Ride",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/cherryride/6232375446/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "bc54f84677f50e5f95851bb934dc3a789ed54b14da0ca13264b31f5d0a49b436"
+  },
+  {
+    "sourceId": "coco-10766",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/256",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 256,
+    "originalPhoto": "https://www.flickr.com/photos/stevendepolo/4704638615/",
+    "id": "coco-10766-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Steven Depolo",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/stevendepolo/4704638615/"
+      }
+    ],
+    "sha256": "92cda9ffc30e8339cdb5abf36cd017698904488acdb229fe5c92a3d62ee20f2a"
+  },
+  {
+    "sourceId": "coco-10766",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/256",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 256,
+    "originalPhoto": "https://www.flickr.com/photos/stevendepolo/4704638615/",
+    "id": "coco-10766-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "What if she had a sad face?",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Steven Depolo",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/stevendepolo/4704638615/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "dd24996038a3e30888f415a63150e7225cc71ddef0db5241779955b4be720e43"
+  },
+  {
+    "sourceId": "coco-424470",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/260",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 260,
+    "originalPhoto": "https://www.flickr.com/photos/justin/287491628/",
+    "id": "coco-424470-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Justin Hall",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/justin/287491628/"
+      }
+    ],
+    "sha256": "0d9947df8a49a1982bde9fe55327e85a2815aa194bdff47a8d30dbd0e5ddad25"
+  },
+  {
+    "sourceId": "coco-424470",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/260",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 260,
+    "originalPhoto": "https://www.flickr.com/photos/justin/287491628/",
+    "id": "coco-424470-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Let a man sit on the chair.",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Justin Hall",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/justin/287491628/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "0aba48f340fda08d62bf69880b458e0817df188276d7d8302b2b853ab8b0edfc"
+  },
+  {
+    "sourceId": "coco-344138",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/261",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 261,
+    "originalPhoto": "https://www.flickr.com/photos/theedinburghblog/4087067574/",
+    "id": "coco-344138-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Edinburgh Blog",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/theedinburghblog/4087067574/"
+      }
+    ],
+    "sha256": "d43e48b2a409208d2e46fffdac4060ec4c4a449ab0bd09d19ff2b41029c47312"
+  },
+  {
+    "sourceId": "coco-344138",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/261",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 261,
+    "originalPhoto": "https://www.flickr.com/photos/theedinburghblog/4087067574/",
+    "id": "coco-344138-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Make the sandwich whole.",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Edinburgh Blog",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/theedinburghblog/4087067574/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "422b8fb4b767c01b8e92b3fccbf4ef368b506d31013c9a939e5e9fb7ad16cf5c"
+  },
+  {
+    "sourceId": "coco-465327",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/265",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 265,
+    "originalPhoto": "https://www.flickr.com/photos/powerbooktrance/329296034/",
+    "id": "coco-465327-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Terry Johnston",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/powerbooktrance/329296034/"
+      }
+    ],
+    "sha256": "b30a7690a5c015901d2b7da8944c3619de65441c1a10d05b7569b8d8211ffe43"
+  },
+  {
+    "sourceId": "coco-465327",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/265",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 265,
+    "originalPhoto": "https://www.flickr.com/photos/powerbooktrance/329296034/",
+    "id": "coco-465327-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Remove the jars.",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Terry Johnston",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/powerbooktrance/329296034/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "dda939521613fc8728dda6288c47732143209cf1721afbe1635fc18d9827c316"
+  },
+  {
+    "sourceId": "coco-90140",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/425",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 425,
+    "originalPhoto": "https://www.flickr.com/photos/29243650@N00/311600920/",
+    "id": "coco-90140-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "bernak",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/29243650@N00/311600920/"
+      }
+    ],
+    "sha256": "efcda36edd13180077b2a51f0dac3fd8ff015f98d1d53e572146535aa895f8ac"
+  },
+  {
+    "sourceId": "coco-90140",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/425",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 425,
+    "originalPhoto": "https://www.flickr.com/photos/29243650@N00/311600920/",
+    "id": "coco-90140-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Make the vase thinner.",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "bernak",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/29243650@N00/311600920/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "0ef22413748a024a2ababecb232262b2fec60a85bf833f6f8a001d2862773fd9"
+  },
+  {
+    "sourceId": "coco-378448",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/440",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 440,
+    "originalPhoto": "https://www.flickr.com/photos/goincase/8359838814/",
+    "id": "coco-378448-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Incase",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/goincase/8359838814/"
+      }
+    ],
+    "sha256": "976a9a1b84284302d45ca05db432b4d1c454cc0c81c82422aa9bc1d3cb7bee7c"
+  },
+  {
+    "sourceId": "coco-378448",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/440",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 440,
+    "originalPhoto": "https://www.flickr.com/photos/goincase/8359838814/",
+    "id": "coco-378448-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Let's add a vase of flowers.",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Incase",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/goincase/8359838814/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "cce7ee4ce866809e60ba736bc6f2d217374e124335c7755dd7cbc2e9b2c5e30d"
+  },
+  {
+    "sourceId": "coco-161084",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/449",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 449,
+    "originalPhoto": "https://www.flickr.com/photos/jryde/8529341932/",
+    "id": "coco-161084-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Jay",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/jryde/8529341932/"
+      }
+    ],
+    "sha256": "fa18b76885be8e4dd8ebcbab426a10f56627a9eff99f1eb3c41f71ee6e022d39"
+  },
+  {
+    "sourceId": "coco-161084",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/449",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 449,
+    "originalPhoto": "https://www.flickr.com/photos/jryde/8529341932/",
+    "id": "coco-161084-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "add some dough on the counter",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Jay",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/jryde/8529341932/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "81458f0100efcdc3c6c859ea2d73674ce6034dc191662cf0e7f241e2ae71a853"
+  },
+  {
+    "sourceId": "coco-473215",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/478",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 478,
+    "originalPhoto": "https://www.flickr.com/photos/hinnosaar/5585905903/",
+    "id": "coco-473215-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Marit &amp; Toomas Hinnosaar",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/hinnosaar/5585905903/"
+      }
+    ],
+    "sha256": "8c74521d74ca5b68217f9d8446414d2742d37d67225a6a7c5306ca32deed12d1"
+  },
+  {
+    "sourceId": "coco-473215",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/478",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 478,
+    "originalPhoto": "https://www.flickr.com/photos/hinnosaar/5585905903/",
+    "id": "coco-473215-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "change the cherry to a strawberry",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Marit &amp; Toomas Hinnosaar",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/hinnosaar/5585905903/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "f0f46e10673d7966608194d87e5b31e9ca6eea78b8aa0a5e8a394ef2e8d7d748"
+  },
+  {
+    "sourceId": "coco-22072",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/499",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 499,
+    "originalPhoto": "https://www.flickr.com/photos/67238971@N04/6703100849/",
+    "id": "coco-22072-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Gloria Cabada-Leman",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/67238971@N04/6703100849/"
+      }
+    ],
+    "sha256": "05a86fa07f6a29e043a9710fad18c3a7bfca52f15c9ff7cb29208324968d6c70"
+  },
+  {
+    "sourceId": "coco-22072",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/499",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 499,
+    "originalPhoto": "https://www.flickr.com/photos/67238971@N04/6703100849/",
+    "id": "coco-22072-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Take the drink away.",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Gloria Cabada-Leman",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/67238971@N04/6703100849/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "d58cca65ca0dbd3e8c9866418efe2636ab44e48e911eed630fe0662d5bc5e657"
+  },
+  {
+    "sourceId": "coco-569188",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/513",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 513,
+    "originalPhoto": "https://www.flickr.com/photos/david55king/2168539444/",
+    "id": "coco-569188-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "David King",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/david55king/2168539444/"
+      }
+    ],
+    "sha256": "324415b31fd5f73d79012c8bbcb80f42dd35f2b713145d419d23ed8776aae7b1"
+  },
+  {
+    "sourceId": "coco-569188",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/513",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 513,
+    "originalPhoto": "https://www.flickr.com/photos/david55king/2168539444/",
+    "id": "coco-569188-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Let's add a apple next to the microwave.",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "David King",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/david55king/2168539444/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "360533579875132c739d0c71bb126175b7cadb3689875aca7b8a4fa25407ed31"
+  },
+  {
+    "sourceId": "coco-166565",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/527",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 527,
+    "originalPhoto": "https://www.flickr.com/photos/diomedenet/3623232778/",
+    "id": "coco-166565-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "source_img",
+    "credits": [
+      {
+        "author": "Raffaele Diomede",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/diomedenet/3623232778/"
+      }
+    ],
+    "sha256": "409f83a81633cfcc470faddfc7b400baff9b6abb40da789a9d57fd8af90158c2"
+  },
+  {
+    "sourceId": "coco-166565",
+    "split": "calibration",
+    "reference": "https://huggingface.co/datasets/osunlp/MagicBrush/viewer/default/train/527",
+    "datasetRevision": "6c254560879df7851233ea0fd2ae2a62764d0ef2",
+    "sourceSplit": "train",
+    "sourceRow": 527,
+    "originalPhoto": "https://www.flickr.com/photos/diomedenet/3623232778/",
+    "id": "coco-166565-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "let the monitor show a star field wallpaper",
+    "assetColumn": "target_img",
+    "generatorFamily": "openai-dall-e",
+    "credits": [
+      {
+        "author": "Raffaele Diomede",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/diomedenet/3623232778/"
+      },
+      {
+        "author": "Zhang et al. (MagicBrush)",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/osunlp/MagicBrush"
+      }
+    ],
+    "sha256": "6e79f1c43be21d9e747f9faec896bdfa6cb81851e40a68d52fc7217849461a40"
+  },
+  {
+    "sourceId": "coco-252332",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/0",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 0,
+    "originalPhoto": "https://www.flickr.com/photos/ell-r-brown/5836914735/",
+    "id": "coco-252332-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "coco_image",
+    "credits": [
+      {
+        "author": "Elliott Brown",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/ell-r-brown/5836914735/"
+      }
+    ],
+    "sha256": "13553443941b340b34476671a4a5b50ee9e7a3ec2ecd2d8744f29c4c496f3249"
+  },
+  {
+    "sourceId": "coco-252332",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/0",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 0,
+    "originalPhoto": "https://www.flickr.com/photos/ell-r-brown/5836914735/",
+    "id": "coco-252332-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "A wooden bench in the bushes.",
+    "assetColumn": "inpaint_image",
+    "generatorFamily": "stable-diffusion",
+    "credits": [
+      {
+        "author": "Elliott Brown",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/ell-r-brown/5836914735/"
+      },
+      {
+        "author": "InpaintCOCO contributors",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO"
+      }
+    ],
+    "sha256": "0a6c2fb19410105bcfb9e70c1f09a6aca6377bced4f87f0659bdad3236e64054"
+  },
+  {
+    "sourceId": "coco-146489",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/1",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 1,
+    "originalPhoto": "https://www.flickr.com/photos/brostad/5841328823/",
+    "id": "coco-146489-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "coco_image",
+    "credits": [
+      {
+        "author": "Bernt Rostad",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/brostad/5841328823/"
+      }
+    ],
+    "sha256": "a6a05ce6d38cffbb00b8e5fbd5976d4eadd74a674fa8ea41e7290e3c0b792e92"
+  },
+  {
+    "sourceId": "coco-146489",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/1",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 1,
+    "originalPhoto": "https://www.flickr.com/photos/brostad/5841328823/",
+    "id": "coco-146489-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Sandwich on a cutting board is next to goblets with a beer bottle.",
+    "assetColumn": "inpaint_image",
+    "generatorFamily": "stable-diffusion",
+    "credits": [
+      {
+        "author": "Bernt Rostad",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/brostad/5841328823/"
+      },
+      {
+        "author": "InpaintCOCO contributors",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO"
+      }
+    ],
+    "sha256": "b1e287cfeee5f4e132a4410cb414b11f99d756e78e81181304009eeb18c7bea9"
+  },
+  {
+    "sourceId": "coco-453040",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/5",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 5,
+    "originalPhoto": "https://www.flickr.com/photos/jonesdlwa/8834178988/",
+    "id": "coco-453040-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "coco_image",
+    "credits": [
+      {
+        "author": "David Jones",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/jonesdlwa/8834178988/"
+      }
+    ],
+    "sha256": "8b4d7828cf3f938ec2b7622ee03c7a0a5ad4db085b21718add1d444d8bb29292"
+  },
+  {
+    "sourceId": "coco-453040",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/5",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 5,
+    "originalPhoto": "https://www.flickr.com/photos/jonesdlwa/8834178988/",
+    "id": "coco-453040-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "A pizza sitting on a table with flowers",
+    "assetColumn": "inpaint_image",
+    "generatorFamily": "stable-diffusion",
+    "credits": [
+      {
+        "author": "David Jones",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/jonesdlwa/8834178988/"
+      },
+      {
+        "author": "InpaintCOCO contributors",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO"
+      }
+    ],
+    "sha256": "f54e588f9eb384542ce4b09e5695d19df36e6528ee874eae4f88eb08f40f41fa"
+  },
+  {
+    "sourceId": "coco-118367",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/8",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 8,
+    "originalPhoto": "https://www.flickr.com/photos/rexroof/4430471591/",
+    "id": "coco-118367-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "coco_image",
+    "credits": [
+      {
+        "author": "Rex Roof",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/rexroof/4430471591/"
+      }
+    ],
+    "sha256": "c89bd00ab847170f44f769bda1aa0353d72ce3341c2c2067a5f90b784be0a423"
+  },
+  {
+    "sourceId": "coco-118367",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/8",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 8,
+    "originalPhoto": "https://www.flickr.com/photos/rexroof/4430471591/",
+    "id": "coco-118367-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "A hand holding a pizza in a  wrapper.",
+    "assetColumn": "inpaint_image",
+    "generatorFamily": "stable-diffusion",
+    "credits": [
+      {
+        "author": "Rex Roof",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/rexroof/4430471591/"
+      },
+      {
+        "author": "InpaintCOCO contributors",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO"
+      }
+    ],
+    "sha256": "a1d05a471861106a9e444288b77c7672e8e6446ec202f07d437093f949fcd260"
+  },
+  {
+    "sourceId": "coco-410880",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/17",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 17,
+    "originalPhoto": "https://www.flickr.com/photos/tara_siuk/3790889558/",
+    "id": "coco-410880-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "coco_image",
+    "credits": [
+      {
+        "author": "ttarasiuk",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/tara_siuk/3790889558/"
+      }
+    ],
+    "sha256": "317b88277f8115112f118edece5a7a29bfd30bc2bf2cb971092adf113c463bfc"
+  },
+  {
+    "sourceId": "coco-410880",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/17",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 17,
+    "originalPhoto": "https://www.flickr.com/photos/tara_siuk/3790889558/",
+    "id": "coco-410880-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "Large vase standing outside of a building.",
+    "assetColumn": "inpaint_image",
+    "generatorFamily": "stable-diffusion",
+    "credits": [
+      {
+        "author": "ttarasiuk",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/tara_siuk/3790889558/"
+      },
+      {
+        "author": "InpaintCOCO contributors",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO"
+      }
+    ],
+    "sha256": "7b278367153e86635e440d7d11b7285b69f03ef1dd7c9ffff876d12d76b41597"
+  },
+  {
+    "sourceId": "coco-372819",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/18",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 18,
+    "originalPhoto": "https://www.flickr.com/photos/24613361@N07/2516944023/",
+    "id": "coco-372819-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "coco_image",
+    "credits": [
+      {
+        "author": "Donelle",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/24613361@N07/2516944023/"
+      }
+    ],
+    "sha256": "3412941bee839e44fb3318abf14964666e24e325acff304cea496cda06eda394"
+  },
+  {
+    "sourceId": "coco-372819",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/18",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 18,
+    "originalPhoto": "https://www.flickr.com/photos/24613361@N07/2516944023/",
+    "id": "coco-372819-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": " number of cats running in a field with people on a bench",
+    "assetColumn": "inpaint_image",
+    "generatorFamily": "stable-diffusion",
+    "credits": [
+      {
+        "author": "Donelle",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/24613361@N07/2516944023/"
+      },
+      {
+        "author": "InpaintCOCO contributors",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO"
+      }
+    ],
+    "sha256": "631f49b332aef69150744d8fad4ddb01e85506a558ff6ca00f7607cf128c1fcb"
+  },
+  {
+    "sourceId": "coco-458410",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/23",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 23,
+    "originalPhoto": "https://www.flickr.com/photos/amy_elizabeth_west/4586518760/",
+    "id": "coco-458410-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "coco_image",
+    "credits": [
+      {
+        "author": "Amy West",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/amy_elizabeth_west/4586518760/"
+      }
+    ],
+    "sha256": "648768eb5102699255e329982efcec62f21b96edfa0075daf050488f991bdc2e"
+  },
+  {
+    "sourceId": "coco-458410",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/23",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 23,
+    "originalPhoto": "https://www.flickr.com/photos/amy_elizabeth_west/4586518760/",
+    "id": "coco-458410-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "A room with an old chair, coffee table, lamp and t.v.",
+    "assetColumn": "inpaint_image",
+    "generatorFamily": "stable-diffusion",
+    "credits": [
+      {
+        "author": "Amy West",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/amy_elizabeth_west/4586518760/"
+      },
+      {
+        "author": "InpaintCOCO contributors",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO"
+      }
+    ],
+    "sha256": "956ce10981780b37cd0550f139e67c16a2892be70a551d3c54b3bd7bd1f773f8"
+  },
+  {
+    "sourceId": "coco-232348",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/28",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 28,
+    "originalPhoto": "https://www.flickr.com/photos/ex_magician/5926562644/",
+    "id": "coco-232348-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "coco_image",
+    "credits": [
+      {
+        "author": "Michael (a.k.a. moik) McCullough",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/ex_magician/5926562644/"
+      }
+    ],
+    "sha256": "d5cc5c3d5343f5eeb6f10bab047826a4c198a6f67311eac49640c1d982ce54d1"
+  },
+  {
+    "sourceId": "coco-232348",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/28",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 28,
+    "originalPhoto": "https://www.flickr.com/photos/ex_magician/5926562644/",
+    "id": "coco-232348-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "A microwave sits on a kitchen shelf in front of a blender.",
+    "assetColumn": "inpaint_image",
+    "generatorFamily": "stable-diffusion",
+    "credits": [
+      {
+        "author": "Michael (a.k.a. moik) McCullough",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/ex_magician/5926562644/"
+      },
+      {
+        "author": "InpaintCOCO contributors",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO"
+      }
+    ],
+    "sha256": "d3be9fc2f9025074b5b9e47f0d92b031e4067d4d495d185c7a5640110d3a8d1c"
+  },
+  {
+    "sourceId": "coco-570736",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/35",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 35,
+    "originalPhoto": "https://www.flickr.com/photos/mjanicki/4047340119/",
+    "id": "coco-570736-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "coco_image",
+    "credits": [
+      {
+        "author": "Matt Janicki",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/mjanicki/4047340119/"
+      }
+    ],
+    "sha256": "791a6c2eb3b993044c7e993abe9807fca6a11a73b7f7ae0466f525e287c46ad0"
+  },
+  {
+    "sourceId": "coco-570736",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/35",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 35,
+    "originalPhoto": "https://www.flickr.com/photos/mjanicki/4047340119/",
+    "id": "coco-570736-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "A bathroom with a vanity, chair and shower.",
+    "assetColumn": "inpaint_image",
+    "generatorFamily": "stable-diffusion",
+    "credits": [
+      {
+        "author": "Matt Janicki",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/mjanicki/4047340119/"
+      },
+      {
+        "author": "InpaintCOCO contributors",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO"
+      }
+    ],
+    "sha256": "66ca3a5bcad34cfeb7e25863f1a5ac95ad920b533dfe834dc9953cd4ff896d50"
+  },
+  {
+    "sourceId": "coco-552902",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/36",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 36,
+    "originalPhoto": "https://www.flickr.com/photos/bgreenlee/8603855827/",
+    "id": "coco-552902-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "coco_image",
+    "credits": [
+      {
+        "author": "Brad Greenlee",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/bgreenlee/8603855827/"
+      }
+    ],
+    "sha256": "01ddd7e44114075028d240fddf144300a9ddf1a97dcbf943ba93f789e0d2f39e"
+  },
+  {
+    "sourceId": "coco-552902",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/36",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 36,
+    "originalPhoto": "https://www.flickr.com/photos/bgreenlee/8603855827/",
+    "id": "coco-552902-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "A horse out and about eating some grass",
+    "assetColumn": "inpaint_image",
+    "generatorFamily": "stable-diffusion",
+    "credits": [
+      {
+        "author": "Brad Greenlee",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/bgreenlee/8603855827/"
+      },
+      {
+        "author": "InpaintCOCO contributors",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO"
+      }
+    ],
+    "sha256": "4b7df41b79f5b428d8023f6e9ff3a01e17d06b368d2f1508a95fcb43bb456029"
+  },
+  {
+    "sourceId": "coco-495448",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/41",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 41,
+    "originalPhoto": "https://www.flickr.com/photos/geraldinescakes/9678307057/",
+    "id": "coco-495448-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "coco_image",
+    "credits": [
+      {
+        "author": "geraldines cakes",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/geraldinescakes/9678307057/"
+      }
+    ],
+    "sha256": "95ec7c7bc9bb0dee02922da5b5813ea1f7b1ded82a6dbac53ebd0ba56c2310c5"
+  },
+  {
+    "sourceId": "coco-495448",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/41",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 41,
+    "originalPhoto": "https://www.flickr.com/photos/geraldinescakes/9678307057/",
+    "id": "coco-495448-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "A sandwich is shown with three tiers and flowers.",
+    "assetColumn": "inpaint_image",
+    "generatorFamily": "stable-diffusion",
+    "credits": [
+      {
+        "author": "geraldines cakes",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/geraldinescakes/9678307057/"
+      },
+      {
+        "author": "InpaintCOCO contributors",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO"
+      }
+    ],
+    "sha256": "b2c352f3fd12863376770c83818a592cdf72330cb99e9f8fb176c8b64449d037"
+  },
+  {
+    "sourceId": "coco-423617",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/43",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 43,
+    "originalPhoto": "https://www.flickr.com/photos/sgtransport/8195678412/",
+    "id": "coco-423617-camera",
+    "label": "photography",
+    "process": "camera",
+    "assetColumn": "coco_image",
+    "credits": [
+      {
+        "author": "SgTransport",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/sgtransport/8195678412/"
+      }
+    ],
+    "sha256": "35a9d27563477f21df1e581e20d7416e12ee9f98dfec0cbf89295a57cd2efbe1"
+  },
+  {
+    "sourceId": "coco-423617",
+    "split": "test",
+    "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO/viewer/default/test/43",
+    "datasetRevision": "0b4d14acc7b57e20410ae74312af16b05fecf20c",
+    "sourceSplit": "test",
+    "sourceRow": 43,
+    "originalPhoto": "https://www.flickr.com/photos/sgtransport/8195678412/",
+    "id": "coco-423617-edited",
+    "label": "ai-edited",
+    "process": "localized-ai-edit",
+    "subject": "a wet road busy with traffic like a taxi and cars",
+    "assetColumn": "inpaint_image",
+    "generatorFamily": "stable-diffusion",
+    "credits": [
+      {
+        "author": "SgTransport",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/sgtransport/8195678412/"
+      },
+      {
+        "author": "InpaintCOCO contributors",
+        "license": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/phiyodr/InpaintCOCO"
+      }
+    ],
+    "sha256": "aa95809698930ecb9653328a8c3af6fe2a3c4b549b5e97db455720230bf16eec"
+  },
+  {
+    "id": "coco-357614-shuttle",
+    "sourceId": "coco-357614",
+    "split": "test",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "A man makes an unpleasant face as he examines a food item on a paper plate.",
+    "generatorFamily": "shuttle-3",
+    "releaseFile": "shuttle3_ood_357614.jpg",
+    "sourceRow": 6,
+    "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026/viewer/default/ood_shuttle3_test/6",
+    "credits": [
+      {
+        "author": "Tamarillo Labs / Shuttle-3-Diffusion",
+        "license": "Apache-2.0",
+        "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026"
+      },
+      {
+        "author": "bay_dragon",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/thiesson/2148169550/"
+      }
+    ],
+    "sha256": "f601d1b7af78f636b25e124f58d4a75d27e0b76c77eee25920b3837f064907f2"
+  },
+  {
+    "id": "coco-359548-shuttle",
+    "sourceId": "coco-359548",
+    "split": "test",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "A couple of people in a field flying a kite.",
+    "generatorFamily": "shuttle-3",
+    "releaseFile": "shuttle3_ood_359548.jpg",
+    "sourceRow": 8,
+    "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026/viewer/default/ood_shuttle3_test/8",
+    "credits": [
+      {
+        "author": "Tamarillo Labs / Shuttle-3-Diffusion",
+        "license": "Apache-2.0",
+        "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026"
+      },
+      {
+        "author": "Kathleen Tyler Conklin",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/ktylerconk/156850449/"
+      }
+    ],
+    "sha256": "09f22f1db0ad09f554987b0ceb9a258e8ba675de77c83961b9677d0cd036dbd5"
+  },
+  {
+    "id": "coco-355471-shuttle",
+    "sourceId": "coco-355471",
+    "split": "test",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "There is a bear sitting next to a bird.",
+    "generatorFamily": "shuttle-3",
+    "releaseFile": "shuttle3_ood_355471.jpg",
+    "sourceRow": 10,
+    "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026/viewer/default/ood_shuttle3_test/10",
+    "credits": [
+      {
+        "author": "Tamarillo Labs / Shuttle-3-Diffusion",
+        "license": "Apache-2.0",
+        "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026"
+      },
+      {
+        "author": "Jason",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/wangjs/7391663444/"
+      }
+    ],
+    "sha256": "99157e62f798f71e543127340c3e0ae46ec315c9e7aac327ae6c77f76ed59794"
+  },
+  {
+    "id": "coco-368311-shuttle",
+    "sourceId": "coco-368311",
+    "split": "test",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "A wooden bench sitting in a field with leaves.",
+    "generatorFamily": "shuttle-3",
+    "releaseFile": "shuttle3_ood_368311.jpg",
+    "sourceRow": 11,
+    "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026/viewer/default/ood_shuttle3_test/11",
+    "credits": [
+      {
+        "author": "Tamarillo Labs / Shuttle-3-Diffusion",
+        "license": "Apache-2.0",
+        "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026"
+      },
+      {
+        "author": "Andy Arthur",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/andyarthur/6322935541/"
+      }
+    ],
+    "sha256": "706f1624b24b49c2314f29dd8fe97ba5b8d153edc7a72bcce2a7ad7a13094a76"
+  },
+  {
+    "id": "coco-365437-shuttle",
+    "sourceId": "coco-365437",
+    "split": "test",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "A photograph of a city street during the evening.",
+    "generatorFamily": "shuttle-3",
+    "releaseFile": "shuttle3_ood_365437.jpg",
+    "sourceRow": 12,
+    "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026/viewer/default/ood_shuttle3_test/12",
+    "credits": [
+      {
+        "author": "Tamarillo Labs / Shuttle-3-Diffusion",
+        "license": "Apache-2.0",
+        "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026"
+      },
+      {
+        "author": "elminium",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/lumen850/6075859733/"
+      }
+    ],
+    "sha256": "d09c904434ae49537327bd8c297f5dfdb3e97fd610db65b7587f3c31237242e2"
+  },
+  {
+    "id": "coco-361085-shuttle",
+    "sourceId": "coco-361085",
+    "split": "test",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "A marina full of boats nearby a seaside town",
+    "generatorFamily": "shuttle-3",
+    "releaseFile": "shuttle3_ood_361085.jpg",
+    "sourceRow": 15,
+    "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026/viewer/default/ood_shuttle3_test/15",
+    "credits": [
+      {
+        "author": "Tamarillo Labs / Shuttle-3-Diffusion",
+        "license": "Apache-2.0",
+        "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026"
+      },
+      {
+        "author": "Eric Hossinger",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/hozinja/5850266355/"
+      }
+    ],
+    "sha256": "2eefc6d4a874e497bc4305e096fde10ec2c955fef0f53da1bcb94749c91586db"
+  },
+  {
+    "id": "coco-355450-shuttle",
+    "sourceId": "coco-355450",
+    "split": "test",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "A table with a large vase holding flowers on top",
+    "generatorFamily": "shuttle-3",
+    "releaseFile": "shuttle3_ood_355450.jpg",
+    "sourceRow": 16,
+    "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026/viewer/default/ood_shuttle3_test/16",
+    "credits": [
+      {
+        "author": "Tamarillo Labs / Shuttle-3-Diffusion",
+        "license": "Apache-2.0",
+        "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026"
+      },
+      {
+        "author": "Mary Ellen Brown",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/mariela/3557246408/"
+      }
+    ],
+    "sha256": "b245cce379f7333e681ee7c2687614260d504c4588fb10463b3117c8af00cd63"
+  },
+  {
+    "id": "coco-367732-shuttle",
+    "sourceId": "coco-367732",
+    "split": "test",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "A man holding a birthday cake with a small child.",
+    "generatorFamily": "shuttle-3",
+    "releaseFile": "shuttle3_ood_367732.jpg",
+    "sourceRow": 17,
+    "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026/viewer/default/ood_shuttle3_test/17",
+    "credits": [
+      {
+        "author": "Tamarillo Labs / Shuttle-3-Diffusion",
+        "license": "Apache-2.0",
+        "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026"
+      },
+      {
+        "author": "David J",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/sebilden/8576264008/"
+      }
+    ],
+    "sha256": "8e6c0fcc7095a7c44f8a5e65285de19bb9bff2245adf24bcec37027e9f5c1eb4"
+  },
+  {
+    "id": "coco-368438-shuttle",
+    "sourceId": "coco-368438",
+    "split": "test",
+    "label": "ai-generated",
+    "process": "full-generation",
+    "subject": "A horse standing next to a long fence.",
+    "generatorFamily": "shuttle-3",
+    "releaseFile": "shuttle3_ood_368438.jpg",
+    "sourceRow": 19,
+    "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026/viewer/default/ood_shuttle3_test/19",
+    "credits": [
+      {
+        "author": "Tamarillo Labs / Shuttle-3-Diffusion",
+        "license": "Apache-2.0",
+        "reference": "https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026"
+      },
+      {
+        "author": ":mrMark:",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/what_i_see/4657765330/"
+      }
+    ],
+    "sha256": "10f7ae3af34869cd7863d3c2d4a2dda2d2c9997a2d98559b4fadaec246caa2de"
+  },
+  {
+    "id": "clipart-237357",
+    "sourceId": "clipart-237357",
+    "split": "train",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "10-pin connnector and ribbon cable",
+    "date": "2016-01-14T23:18:36",
+    "reference": "https://openclipart.org/237357/10pin-connnector-and-ribbon-cable",
+    "assetURL": "https://openclipart.org/image/400px/237357",
+    "sourceRow": 220,
+    "credits": [
+      {
+        "author": "Speedster",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/237357/10pin-connnector-and-ribbon-cable"
+      }
+    ],
+    "sha256": "10f5aaceaf37b90c8ffe150e05797aca67f79193bd07a4391cd7cf2d4296028b"
+  },
+  {
+    "id": "clipart-64861",
+    "sourceId": "clipart-64861",
+    "split": "train",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "10-sided die",
+    "date": "2010-06-07T15:22:17",
+    "reference": "https://openclipart.org/64861/10sided-die",
+    "assetURL": "https://openclipart.org/image/400px/64861",
+    "sourceRow": 224,
+    "credits": [
+      {
+        "author": "DarkWizarD",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/64861/10sided-die"
+      }
+    ],
+    "sha256": "2356953d25ddec0afd2e74e0d96c590a436b5f70ada83905aafd947456a4f10b"
+  },
+  {
+    "id": "clipart-3357",
+    "sourceId": "clipart-3357",
+    "split": "train",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "10 ton payload sign",
+    "date": "2007-02-28T16:26:19",
+    "reference": "https://openclipart.org/3357/10-ton-payload-sign",
+    "assetURL": "https://openclipart.org/image/400px/3357",
+    "sourceRow": 225,
+    "credits": [
+      {
+        "author": "ryanlerch",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/3357/10-ton-payload-sign"
+      }
+    ],
+    "sha256": "a2cdefa9f87d07e305f07906e6574bd4ac329e291f828d563da82ce23894f18f"
+  },
+  {
+    "id": "clipart-248867",
+    "sourceId": "clipart-248867",
+    "split": "train",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "10-tooth gear with circular holes",
+    "date": "2016-05-20T14:03:59",
+    "reference": "https://openclipart.org/248867/10tooth-gear-with-circular-holes",
+    "assetURL": "https://openclipart.org/image/400px/248867",
+    "sourceRow": 226,
+    "credits": [
+      {
+        "author": "Firkin",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/248867/10tooth-gear-with-circular-holes"
+      }
+    ],
+    "sha256": "921a92871439752ab5563cd11fc3ab3895b7a92d8dad67338220650816034153"
+  },
+  {
+    "id": "clipart-248837",
+    "sourceId": "clipart-248837",
+    "split": "train",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "10-tooth gear with radial spokes",
+    "date": "2016-05-20T08:22:31",
+    "reference": "https://openclipart.org/248837/10tooth-gear-with-radial-spokes",
+    "assetURL": "https://openclipart.org/image/400px/248837",
+    "sourceRow": 227,
+    "credits": [
+      {
+        "author": "Firkin",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/248837/10tooth-gear-with-radial-spokes"
+      }
+    ],
+    "sha256": "3c8490de61d243e89ff81fd3f84a6cc3d352f371b8ca717470dd15739426b744"
+  },
+  {
+    "id": "clipart-248832",
+    "sourceId": "clipart-248832",
+    "split": "train",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "10-tooth gear with rectangular spokes",
+    "date": "2016-05-20T08:13:33",
+    "reference": "https://openclipart.org/248832/10tooth-gear-with-rectangular-spokes",
+    "assetURL": "https://openclipart.org/image/400px/248832",
+    "sourceRow": 228,
+    "credits": [
+      {
+        "author": "Firkin",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/248832/10tooth-gear-with-rectangular-spokes"
+      }
+    ],
+    "sha256": "16fb39b179ac60a3ed096a6bed1787172447d3d78193ade20a4e2c12f14c031e"
+  },
+  {
+    "id": "clipart-248861",
+    "sourceId": "clipart-248861",
+    "split": "train",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "10-tooth gear with trapezium holes",
+    "date": "2016-05-20T13:46:34",
+    "reference": "https://openclipart.org/248861/10tooth-gear-with-trapezium-holes",
+    "assetURL": "https://openclipart.org/image/400px/248861",
+    "sourceRow": 229,
+    "credits": [
+      {
+        "author": "Firkin",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/248861/10tooth-gear-with-trapezium-holes"
+      }
+    ],
+    "sha256": "0aebfe8f24a2d6578a5691b46f696bb763b62eb0323a6d5e6291c9f9d2853e82"
+  },
+  {
+    "id": "clipart-1111",
+    "sourceId": "clipart-1111",
+    "split": "train",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "10% upward gradient roadsign",
+    "date": "2006-11-01T16:04:09",
+    "reference": "https://openclipart.org/1111/10-upward-gradient-roadsign",
+    "assetURL": "https://openclipart.org/image/400px/1111",
+    "sourceRow": 230,
+    "credits": [
+      {
+        "author": "ryanlerch",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/1111/10-upward-gradient-roadsign"
+      }
+    ],
+    "sha256": "4900b48ad5d1ecd7ff2c8a217e735a0bca29c782407bf2bc53903aada72e49a8"
+  },
+  {
+    "id": "clipart-309498",
+    "sourceId": "clipart-309498",
+    "split": "train",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "11-1/2 Minutes Before 4 O'clock (3:48)",
+    "date": "2018-11-04T03:52:58",
+    "reference": "https://openclipart.org/309498/1112-minutes-before-4-oclock-348",
+    "assetURL": "https://openclipart.org/image/400px/309498",
+    "sourceRow": 231,
+    "credits": [
+      {
+        "author": "jonathan357",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/309498/1112-minutes-before-4-oclock-348"
+      }
+    ],
+    "sha256": "92545a69a133da9726f32218d818adcf3be4a0e84ebcdfc81f1aa87e1d59fbd3"
+  },
+  {
+    "id": "clipart-90745",
+    "sourceId": "clipart-90745",
+    "split": "train",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "111",
+    "date": "2010-10-13T14:41:58",
+    "reference": "https://openclipart.org/90745/111",
+    "assetURL": "https://openclipart.org/image/400px/90745",
+    "sourceRow": 232,
+    "credits": [
+      {
+        "author": "gremz",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/90745/111"
+      }
+    ],
+    "sha256": "32a31a12085760168d901bc37631754fcf43958d6f746f37ddde942ca25db95c"
+  },
+  {
+    "id": "clipart-311538",
+    "sourceId": "clipart-311538",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "1134",
+    "date": "2018-12-10T17:04:54",
+    "reference": "https://openclipart.org/311538/1134",
+    "assetURL": "https://openclipart.org/image/400px/311538",
+    "sourceRow": 233,
+    "credits": [
+      {
+        "author": "btj51q2",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/311538/1134"
+      }
+    ],
+    "sha256": "ab4c1ac28537b6563777d38d51a14fc22bdc1f58ff8e2fc255dd141e1f92e528"
+  },
+  {
+    "id": "clipart-194458",
+    "sourceId": "clipart-194458",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "1197 Days Bassel has been in Syrian Jail Hell.",
+    "date": "2014-06-24T13:26:15",
+    "reference": "https://openclipart.org/194458/1197-days-bassel-has-been-in-syrian-jail-hell",
+    "assetURL": "https://openclipart.org/image/400px/194458",
+    "sourceRow": 234,
+    "credits": [
+      {
+        "author": "freebassel",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/194458/1197-days-bassel-has-been-in-syrian-jail-hell"
+      }
+    ],
+    "sha256": "e868d7b2668c143b6fe9a8b9758121fd8a069385347b8cbd80202a034ea5cea6"
+  },
+  {
+    "id": "clipart-166432",
+    "sourceId": "clipart-166432",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "11 construction geodesic spheres recursive from tetrahedron",
+    "date": "2011-12-23T08:32:54",
+    "reference": "https://openclipart.org/166432/11-construction-geodesic-spheres-recursive-from-tetrahedron",
+    "assetURL": "https://openclipart.org/image/400px/166432",
+    "sourceRow": 236,
+    "credits": [
+      {
+        "author": "ric5sch",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/166432/11-construction-geodesic-spheres-recursive-from-tetrahedron"
+      }
+    ],
+    "sha256": "eb77eaa56926b46d9f6e0545f7c83b3cb648ec8f97730666d723c1110c7d7b7f"
+  },
+  {
+    "id": "clipart-124465",
+    "sourceId": "clipart-124465",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "11",
+    "date": "2011-03-01T06:02:14",
+    "reference": "https://openclipart.org/124465/11",
+    "assetURL": "https://openclipart.org/image/400px/124465",
+    "sourceRow": 237,
+    "credits": [
+      {
+        "author": "wuhon",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/124465/11"
+      }
+    ],
+    "sha256": "d2356f6ac5bd8c81dbb4545409d351a144c473a86b610e11d9727272aa4d5b2e"
+  },
+  {
+    "id": "clipart-278044",
+    "sourceId": "clipart-278044",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "11",
+    "date": "2017-04-17T23:43:14",
+    "reference": "https://openclipart.org/278044/11",
+    "assetURL": "https://openclipart.org/image/400px/278044",
+    "sourceRow": 238,
+    "credits": [
+      {
+        "author": "gbrown",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/278044/11"
+      }
+    ],
+    "sha256": "69d4db52ee9b78f734bc3b21b7d500c5afd789431ca135b4bd883fe8fc59347a"
+  },
+  {
+    "id": "clipart-285899",
+    "sourceId": "clipart-285899",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "11 Luke 19:1-11 01",
+    "date": "2017-09-01T23:57:37",
+    "reference": "https://openclipart.org/285899/11-luke-19111-01",
+    "assetURL": "https://openclipart.org/image/400px/285899",
+    "sourceRow": 239,
+    "credits": [
+      {
+        "author": "CCX",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/285899/11-luke-19111-01"
+      }
+    ],
+    "sha256": "63926f54ad3e6794fb1f21192ce81ecbc010d3f02183c1898b5c77ecf425009a"
+  },
+  {
+    "id": "clipart-285900",
+    "sourceId": "clipart-285900",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "11 Luke 19:1-11 02",
+    "date": "2017-09-01T23:57:40",
+    "reference": "https://openclipart.org/285900/11-luke-19111-02",
+    "assetURL": "https://openclipart.org/image/400px/285900",
+    "sourceRow": 240,
+    "credits": [
+      {
+        "author": "CCX",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/285900/11-luke-19111-02"
+      }
+    ],
+    "sha256": "04cf0e5bc56b6b110b6b38214fb2c41ca8bc26a290335af97521cfd9a8d3b1cf"
+  },
+  {
+    "id": "clipart-285901",
+    "sourceId": "clipart-285901",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "11 Luke 19:1-11 03",
+    "date": "2017-09-01T23:57:43",
+    "reference": "https://openclipart.org/285901/11-luke-19111-03",
+    "assetURL": "https://openclipart.org/image/400px/285901",
+    "sourceRow": 241,
+    "credits": [
+      {
+        "author": "CCX",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/285901/11-luke-19111-03"
+      }
+    ],
+    "sha256": "c986b4b9322f29fa86412ca5982ebcd8bd3170cfbed33af4c5eee556447432f6"
+  },
+  {
+    "id": "clipart-285902",
+    "sourceId": "clipart-285902",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "11 Luke 19:1-11 04",
+    "date": "2017-09-01T23:57:46",
+    "reference": "https://openclipart.org/285902/11-luke-19111-04",
+    "assetURL": "https://openclipart.org/image/400px/285902",
+    "sourceRow": 242,
+    "credits": [
+      {
+        "author": "CCX",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/285902/11-luke-19111-04"
+      }
+    ],
+    "sha256": "a7631e345b2dee3e9e288e982d0e107994e4648286e5c39b4288cf56c45b82e8"
+  },
+  {
+    "id": "clipart-274684",
+    "sourceId": "clipart-274684",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "11 Numbers 14:22-33 01",
+    "date": "2017-03-04T23:58:47",
+    "reference": "https://openclipart.org/274684/11-numbers-142233-01",
+    "assetURL": "https://openclipart.org/image/400px/274684",
+    "sourceRow": 243,
+    "credits": [
+      {
+        "author": "CCX",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/274684/11-numbers-142233-01"
+      }
+    ],
+    "sha256": "76ad25abba9e9a04a4abfa0bc9456d8ac67375e3df42be30a32accfde435df90"
+  },
+  {
+    "id": "clipart-274685",
+    "sourceId": "clipart-274685",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "11 Numbers 14:22-33 02",
+    "date": "2017-03-05T00:00:26",
+    "reference": "https://openclipart.org/274685/11-numbers-142233-02",
+    "assetURL": "https://openclipart.org/image/400px/274685",
+    "sourceRow": 244,
+    "credits": [
+      {
+        "author": "CCX",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/274685/11-numbers-142233-02"
+      }
+    ],
+    "sha256": "7cccda5079bb63c787330a63fb85fbad446f7ab5d74e3a9b3460178faa6450c3"
+  },
+  {
+    "id": "clipart-274686",
+    "sourceId": "clipart-274686",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "11 Numbers 14:22-33 03",
+    "date": "2017-03-05T00:02:02",
+    "reference": "https://openclipart.org/274686/11-numbers-142233-03",
+    "assetURL": "https://openclipart.org/image/400px/274686",
+    "sourceRow": 245,
+    "credits": [
+      {
+        "author": "CCX",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/274686/11-numbers-142233-03"
+      }
+    ],
+    "sha256": "773d24b7ca46fc208386db63a7936fd1f398adec4c92d8f38e340d6657d61ec8"
+  },
+  {
+    "id": "clipart-224750",
+    "sourceId": "clipart-224750",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "1950s Pinup Girl",
+    "date": "2015-08-09T22:44:41",
+    "reference": "https://openclipart.org/224750/1950spinup",
+    "assetURL": "https://openclipart.org/image/400px/224750",
+    "sourceRow": 610,
+    "credits": [
+      {
+        "author": "larrymade",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/224750/1950spinup"
+      }
+    ],
+    "sha256": "629d3ec84e2def8e183a928f4f85a1d41da01f60a760511bed714e9143ef1014"
+  },
+  {
+    "id": "clipart-172163",
+    "sourceId": "clipart-172163",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "1950's Rambler Convertible",
+    "date": "2012-09-05T23:39:27",
+    "reference": "https://openclipart.org/172163/1950s-rambler-convertible",
+    "assetURL": "https://openclipart.org/image/400px/172163",
+    "sourceRow": 613,
+    "credits": [
+      {
+        "author": "larrymade",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/172163/1950s-rambler-convertible"
+      }
+    ],
+    "sha256": "5e597bd39165509c01d69581c2a7958bd664106325c1d3b601ddc78f46965716"
+  },
+  {
+    "id": "clipart-157477",
+    "sourceId": "clipart-157477",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "1950's Rocket Ship ",
+    "date": "2011-08-22T13:32:58",
+    "reference": "https://openclipart.org/157477/1950s-rocket-ship",
+    "assetURL": "https://openclipart.org/image/400px/157477",
+    "sourceRow": 614,
+    "credits": [
+      {
+        "author": "studio_hades",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/157477/1950s-rocket-ship"
+      }
+    ],
+    "sha256": "982fadf0ce46ddfe612f0269a404a109e9b25250eccc354321a7be21c78eaafa"
+  },
+  {
+    "id": "clipart-221013",
+    "sourceId": "clipart-221013",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "1950's Vintage Dress Stand",
+    "date": "2015-06-18T21:52:35",
+    "reference": "https://openclipart.org/221013/1950s-vintage-dress-stand",
+    "assetURL": "https://openclipart.org/image/400px/221013",
+    "sourceRow": 615,
+    "credits": [
+      {
+        "author": "GDJ",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/221013/1950s-vintage-dress-stand"
+      }
+    ],
+    "sha256": "c8e3ffe50ea69da7e538cdfcd9d21e73fa65355401586170f247dd309b2bd55c"
+  },
+  {
+    "id": "clipart-168425",
+    "sourceId": "clipart-168425",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "1953 Corvette",
+    "date": "2012-02-20T13:07:15",
+    "reference": "https://openclipart.org/168425/1953-corvette",
+    "assetURL": "https://openclipart.org/image/400px/168425",
+    "sourceRow": 619,
+    "credits": [
+      {
+        "author": "bnsonger47",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/168425/1953-corvette"
+      }
+    ],
+    "sha256": "ecaabe6cb5fdcfe028bdbfffa510824ceb33d17478ad51db90cfd9dd58610e67"
+  },
+  {
+    "id": "clipart-174397",
+    "sourceId": "clipart-174397",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "1960's GM PD-4106 Bus",
+    "date": "2013-01-22T15:02:18",
+    "reference": "https://openclipart.org/174397/1960s-gm-pd4106-bus",
+    "assetURL": "https://openclipart.org/image/400px/174397",
+    "sourceRow": 626,
+    "credits": [
+      {
+        "author": "bnsonger47",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/174397/1960s-gm-pd4106-bus"
+      }
+    ],
+    "sha256": "3cbc6d458ec062125043464efeeb6fcb07960821fb32350b284d6639d05e2b7e"
+  },
+  {
+    "id": "clipart-4410",
+    "sourceId": "clipart-4410",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "1960's Piaggio Vespa 125",
+    "date": "2007-07-17T16:24:07",
+    "reference": "https://openclipart.org/4410/1960s-piaggio-vespa-125",
+    "assetURL": "https://openclipart.org/image/400px/4410",
+    "sourceRow": 628,
+    "credits": [
+      {
+        "author": "flomar",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/4410/1960s-piaggio-vespa-125"
+      }
+    ],
+    "sha256": "3d69bf96f708789097ef41e0f630abbf9fff1b9ffe9af71bf3fb45f4e3241b3a"
+  },
+  {
+    "id": "clipart-4412",
+    "sourceId": "clipart-4412",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "1960's Piaggio Vespa 125",
+    "date": "2007-07-17T16:24:07",
+    "reference": "https://openclipart.org/4412/1960s-piaggio-vespa-125",
+    "assetURL": "https://openclipart.org/image/400px/4412",
+    "sourceRow": 629,
+    "credits": [
+      {
+        "author": "flomar",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/4412/1960s-piaggio-vespa-125"
+      }
+    ],
+    "sha256": "36aeeb3fa966e13ac321d5a3952b912138d6665cb4822cc2cbfe1e0b627bb9c5"
+  },
+  {
+    "id": "clipart-279581",
+    "sourceId": "clipart-279581",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "1967",
+    "date": "2017-05-12T16:34:26",
+    "reference": "https://openclipart.org/279581/1967",
+    "assetURL": "https://openclipart.org/image/400px/279581",
+    "sourceRow": 634,
+    "credits": [
+      {
+        "author": "dordy",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/279581/1967"
+      }
+    ],
+    "sha256": "8f42cfaf77303d84fa4cbefba1844843b14ca6c532661cee465d0190e601c41e"
+  },
+  {
+    "id": "clipart-282067",
+    "sourceId": "clipart-282067",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "1967 VINTAGE",
+    "date": "2017-06-24T16:28:11",
+    "reference": "https://openclipart.org/282067/1967-vintage",
+    "assetURL": "https://openclipart.org/image/400px/282067",
+    "sourceRow": 635,
+    "credits": [
+      {
+        "author": "dordy",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/282067/1967-vintage"
+      }
+    ],
+    "sha256": "e4fa25c29b43ff73f1c5c45a8bce56b3c6a0cf6366e735b8416c7db49b4421b4"
+  },
+  {
+    "id": "clipart-251380",
+    "sourceId": "clipart-251380",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "2 3D rotating gears [Animation]",
+    "date": "2016-06-09T10:36:40",
+    "reference": "https://openclipart.org/251380/2-3d-rotating-gears-animations",
+    "assetURL": "https://openclipart.org/image/400px/251380",
+    "sourceRow": 1110,
+    "credits": [
+      {
+        "author": "photofree.ga",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/251380/2-3d-rotating-gears-animations"
+      }
+    ],
+    "sha256": "7019eaf38ca9f37f66d970054e63a83f756f0934a3dd0a89debbae42e2e303fe"
+  },
+  {
+    "id": "clipart-283691",
+    "sourceId": "clipart-283691",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "2400 × 2400 pixel RGB pattern",
+    "date": "2017-07-25T11:41:56",
+    "reference": "https://openclipart.org/283691/2400-×-2400-pixel-rgb-pattern",
+    "assetURL": "https://openclipart.org/image/400px/283691",
+    "sourceRow": 1111,
+    "credits": [
+      {
+        "author": "dabnotu",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/283691/2400-×-2400-pixel-rgb-pattern"
+      }
+    ],
+    "sha256": "c585d2982063665baf42cedf6c4b29c3b91cf9961bd6370bcdcb4eb8a9c7211d"
+  },
+  {
+    "id": "clipart-194101",
+    "sourceId": "clipart-194101",
+    "split": "calibration",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "243Win",
+    "date": "2014-06-10T13:52:31",
+    "reference": "https://openclipart.org/194101/243win",
+    "assetURL": "https://openclipart.org/image/400px/194101",
+    "sourceRow": 1112,
+    "credits": [
+      {
+        "author": "svm",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/194101/243win"
+      }
+    ],
+    "sha256": "cd0b531ab6f5ecf604e1c00061eaf43de02d876bfa64953381e8a36851ed765f"
+  },
+  {
+    "id": "clipart-132883",
+    "sourceId": "clipart-132883",
+    "split": "test",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "24 color beach ball",
+    "date": "2011-04-18T03:08:47",
+    "reference": "https://openclipart.org/132883/24-color-beach-ball",
+    "assetURL": "https://openclipart.org/image/400px/132883",
+    "sourceRow": 1113,
+    "credits": [
+      {
+        "author": "10binary",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/132883/24-color-beach-ball"
+      }
+    ],
+    "sha256": "97cecc802f81f801a2c08cf6eca7de24b3c50736c671b25780c1e0d11221d488"
+  },
+  {
+    "id": "clipart-297094",
+    "sourceId": "clipart-297094",
+    "split": "test",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "24 colorful buttons",
+    "date": "2018-02-21T08:28:42",
+    "reference": "https://openclipart.org/297094/24-colorful-buttons",
+    "assetURL": "https://openclipart.org/image/400px/297094",
+    "sourceRow": 1114,
+    "credits": [
+      {
+        "author": "Manuela",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/297094/24-colorful-buttons"
+      }
+    ],
+    "sha256": "9f2d9f23d51ecad0094876e4132810ee0893124e42a2afd0f1d3ea8cadf71b5a"
+  },
+  {
+    "id": "clipart-297095",
+    "sourceId": "clipart-297095",
+    "split": "test",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "24 colorful buttons inverse gradient",
+    "date": "2018-02-21T08:30:18",
+    "reference": "https://openclipart.org/297095/24-colorful-buttons-inverse-gradient",
+    "assetURL": "https://openclipart.org/image/400px/297095",
+    "sourceRow": 1115,
+    "credits": [
+      {
+        "author": "Manuela",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/297095/24-colorful-buttons-inverse-gradient"
+      }
+    ],
+    "sha256": "7b3c47d802f63fb810d143ff08e74b629f8e695b8971be1145e9ddb8372a49b8"
+  },
+  {
+    "id": "clipart-126631",
+    "sourceId": "clipart-126631",
+    "split": "test",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "24 color hexagon",
+    "date": "2011-03-11T04:04:42",
+    "reference": "https://openclipart.org/126631/24-color-hexagon",
+    "assetURL": "https://openclipart.org/image/400px/126631",
+    "sourceRow": 1116,
+    "credits": [
+      {
+        "author": "10binary",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/126631/24-color-hexagon"
+      }
+    ],
+    "sha256": "006878f58c2d3e3ab4a996272830becd3cbd6a9575555788a99e009531e3568a"
+  },
+  {
+    "id": "clipart-122257",
+    "sourceId": "clipart-122257",
+    "split": "test",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "24 color palette",
+    "date": "2011-02-24T04:03:12",
+    "reference": "https://openclipart.org/122257/24-color-palette",
+    "assetURL": "https://openclipart.org/image/400px/122257",
+    "sourceRow": 1117,
+    "credits": [
+      {
+        "author": "10binary",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/122257/24-color-palette"
+      }
+    ],
+    "sha256": "1c21b301a2f0d74f561e78f58d3cddda097a5a29b128f125f51f29a3b7682d8c"
+  },
+  {
+    "id": "clipart-17548",
+    "sourceId": "clipart-17548",
+    "split": "test",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "24 flat grin smilies emotion icons emoticons for example for forums",
+    "date": "2008-07-04T03:23:42",
+    "reference": "https://openclipart.org/17548/24-flat-grin-smilies-emotion-icons-emoticons-for-example-for-forums",
+    "assetURL": "https://openclipart.org/image/400px/17548",
+    "sourceRow": 1120,
+    "credits": [
+      {
+        "author": "qubodup",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/17548/24-flat-grin-smilies-emotion-icons-emoticons-for-example-for-forums"
+      }
+    ],
+    "sha256": "f5e32c359e79010b2bb02f63572136d198233e34ce25f28bdcf924d03caa432b"
+  },
+  {
+    "id": "clipart-149797",
+    "sourceId": "clipart-149797",
+    "split": "test",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "24 football flower 12 color",
+    "date": "2011-07-15T23:11:13",
+    "reference": "https://openclipart.org/149797/24-football-flower-12-color",
+    "assetURL": "https://openclipart.org/image/400px/149797",
+    "sourceRow": 1121,
+    "credits": [
+      {
+        "author": "10binary",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/149797/24-football-flower-12-color"
+      }
+    ],
+    "sha256": "3e4831f34e72f9d2a9942d9cab4ee101cf88f00b52e5e5f42a66308add8deedc"
+  },
+  {
+    "id": "clipart-129325",
+    "sourceId": "clipart-129325",
+    "split": "test",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "24gon 6 color",
+    "date": "2011-03-26T19:01:38",
+    "reference": "https://openclipart.org/129325/24gon-6-color",
+    "assetURL": "https://openclipart.org/image/400px/129325",
+    "sourceRow": 1122,
+    "credits": [
+      {
+        "author": "10binary",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/129325/24gon-6-color"
+      }
+    ],
+    "sha256": "80d58c4e0466fbd2ecb2ad362d1a4cae6a2471cf9083535b05e939d5bc1458de"
+  },
+  {
+    "id": "clipart-117067",
+    "sourceId": "clipart-117067",
+    "split": "test",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "24gon colors!",
+    "date": "2011-02-05T15:16:40",
+    "reference": "https://openclipart.org/117067/24gon-colors",
+    "assetURL": "https://openclipart.org/image/400px/117067",
+    "sourceRow": 1123,
+    "credits": [
+      {
+        "author": "10binary",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/117067/24gon-colors"
+      }
+    ],
+    "sha256": "b2d2c962b0165741274b208e85ae2287e967d09b1307c802848455f3f1913166"
+  },
+  {
+    "id": "clipart-132607",
+    "sourceId": "clipart-132607",
+    "split": "test",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "24gon connections",
+    "date": "2011-04-15T17:35:57",
+    "reference": "https://openclipart.org/132607/24gon-connections",
+    "assetURL": "https://openclipart.org/image/400px/132607",
+    "sourceRow": 1124,
+    "credits": [
+      {
+        "author": "10binary",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/132607/24gon-connections"
+      }
+    ],
+    "sha256": "bfa21b3451a80b4cc54e0833783cc94bdf42a97a3b8d4b13fe825918e5f49911"
+  },
+  {
+    "id": "clipart-132619",
+    "sourceId": "clipart-132619",
+    "split": "test",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "24gon connections fix",
+    "date": "2011-04-15T17:52:45",
+    "reference": "https://openclipart.org/132619/24gon-connections-fix",
+    "assetURL": "https://openclipart.org/image/400px/132619",
+    "sourceRow": 1125,
+    "credits": [
+      {
+        "author": "10binary",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/132619/24gon-connections-fix"
+      }
+    ],
+    "sha256": "b9c4f0acdffc1dbde37f3eff97d2383f269e264dd45cedf41035cd8a423f09a4"
+  },
+  {
+    "id": "clipart-133093",
+    "sourceId": "clipart-133093",
+    "split": "test",
+    "label": "human-illustration",
+    "process": "human-authored",
+    "subject": "24gon connections grouped",
+    "date": "2011-04-19T16:47:49",
+    "reference": "https://openclipart.org/133093/24gon-connections-grouped",
+    "assetURL": "https://openclipart.org/image/400px/133093",
+    "sourceRow": 1126,
+    "credits": [
+      {
+        "author": "10binary",
+        "license": "CC0-1.0",
+        "reference": "https://openclipart.org/133093/24gon-connections-grouped"
+      }
+    ],
+    "sha256": "b8ef8d3ab9fd4f66d0c9182e2ab61755daee9f21e3f27d0cc1f63860b12389d5"
+  },
+  {
+    "id": "coco-357614-shuttle-camera",
+    "sourceId": "coco-357614",
+    "split": "test",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/thiesson/2148169550/",
+    "assetURL": "https://farm3.staticflickr.com/2410/2148169550_bb386a6238_z.jpg",
+    "credits": [
+      {
+        "author": "bay_dragon",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/thiesson/2148169550/"
+      }
+    ],
+    "sha256": "2ee07d5a5ac71cf9ba3870643367fd5604681b10d9fad4705d588b4cd54bfdc8"
+  },
+  {
+    "id": "coco-359548-shuttle-camera",
+    "sourceId": "coco-359548",
+    "split": "test",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/ktylerconk/156850449/",
+    "assetURL": "https://farm1.staticflickr.com/59/156850449_d9aea2a5ff_z.jpg",
+    "credits": [
+      {
+        "author": "Kathleen Tyler Conklin",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/ktylerconk/156850449/"
+      }
+    ],
+    "sha256": "a80471f2051ac77360f0b6938f81db4fcdb75f2da120bde9b8de61ea1ddb6905"
+  },
+  {
+    "id": "coco-355471-shuttle-camera",
+    "sourceId": "coco-355471",
+    "split": "test",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/wangjs/7391663444/",
+    "assetURL": "https://farm9.staticflickr.com/8165/7391663444_6191a2cac8_z.jpg",
+    "credits": [
+      {
+        "author": "Jason",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/wangjs/7391663444/"
+      }
+    ],
+    "sha256": "680a76dc99de3cce6f5740a492faf5131bcdfa89a5397f78536e2d06fb2ee919"
+  },
+  {
+    "id": "coco-368311-shuttle-camera",
+    "sourceId": "coco-368311",
+    "split": "test",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/andyarthur/6322935541/",
+    "assetURL": "https://farm7.staticflickr.com/6099/6322935541_6bf04e9cae_z.jpg",
+    "credits": [
+      {
+        "author": "Andy Arthur",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/andyarthur/6322935541/"
+      }
+    ],
+    "sha256": "64820d40ca2693663895cba25eebd5ccc256944826fb39cdb924c1f7bfd0bb21"
+  },
+  {
+    "id": "coco-365437-shuttle-camera",
+    "sourceId": "coco-365437",
+    "split": "test",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/lumen850/6075859733/",
+    "assetURL": "https://farm7.staticflickr.com/6182/6075859733_e5aa93e0bb_z.jpg",
+    "credits": [
+      {
+        "author": "elminium",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/lumen850/6075859733/"
+      }
+    ],
+    "sha256": "03a796b6caad7aab1a8ad397c892347813cc1dd1a045ebba402115db7ed0f42c"
+  },
+  {
+    "id": "coco-361085-shuttle-camera",
+    "sourceId": "coco-361085",
+    "split": "test",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/hozinja/5850266355/",
+    "assetURL": "https://farm4.staticflickr.com/3305/5850266355_ec9de42802_z.jpg",
+    "credits": [
+      {
+        "author": "Eric Hossinger",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/hozinja/5850266355/"
+      }
+    ],
+    "sha256": "d9325906272f75b58628029938349eed1fc10dfddca4297da6264ea9dd3dd4c3"
+  },
+  {
+    "id": "coco-355450-shuttle-camera",
+    "sourceId": "coco-355450",
+    "split": "test",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/mariela/3557246408/",
+    "assetURL": "https://farm4.staticflickr.com/3414/3557246408_c2099f8c33_z.jpg",
+    "credits": [
+      {
+        "author": "Mary Ellen Brown",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/mariela/3557246408/"
+      }
+    ],
+    "sha256": "77b48ca7d1457c7768932ebc135684e764cde564336627b63464a6489b93d0ff"
+  },
+  {
+    "id": "coco-367732-shuttle-camera",
+    "sourceId": "coco-367732",
+    "split": "test",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/sebilden/8576264008/",
+    "assetURL": "https://farm9.staticflickr.com/8374/8576264008_5c8da4dece_z.jpg",
+    "credits": [
+      {
+        "author": "David J",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/sebilden/8576264008/"
+      }
+    ],
+    "sha256": "8e24e58608454a6eeaf27100f491f6c0086b4a98df80f5d3c0fc298b8c57fee6"
+  },
+  {
+    "id": "coco-368438-shuttle-camera",
+    "sourceId": "coco-368438",
+    "split": "test",
+    "label": "photography",
+    "process": "camera",
+    "reference": "https://www.flickr.com/photos/what_i_see/4657765330/",
+    "assetURL": "https://farm2.staticflickr.com/1290/4657765330_67dbc984d3_z.jpg",
+    "credits": [
+      {
+        "author": ":mrMark:",
+        "license": "CC-BY-2.0",
+        "reference": "https://www.flickr.com/photos/what_i_see/4657765330/"
+      }
+    ],
+    "sha256": "b90ec344d1a7b88a284702eb2cde0e76ef5f8b5de438ef1c1b6b9965041d66da"
+  }
+]

@@ -24,4 +24,5 @@ The core accepts up to 4096 pixels per side, 16,777,216 pixels, and 24 MiB of op
 - [Phase 01 research](../research/life/PHASE-01-RESEARCH.md), [mathematics](../research/life/PHASE-01-MATHEMATICS.md), [benchmark](../research/life/PHASE-01-BENCHMARK.md) and [report](../research/life/PHASE-01-REPORT.md)
 - [Phase 01 handoff](../research/life/PHASE-02-HANDOFF.md)
 - [Phase 02 evidence, calibration protocol and evaluation](../research/life/PHASE-02-REPORT.md)
+- [Phase 02 source-reviewed fitting and held-out test](../research/life/PHASE-02-CALIBRATION.md)
 - [Phase 03 browser integration and validation](../research/life/PHASE-03-REPORT.md)

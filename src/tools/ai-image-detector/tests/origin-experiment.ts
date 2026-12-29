@@ -1,6 +1,7 @@
 import { decodeLocalImage } from '../browser-image.ts';
 import { analyzeImage, type ImageInput } from '../index.ts';
 import { collectEvidence } from '../origin/evidence.ts';
+import type { Variant } from '../origin/evaluation.ts';
 
 function canvasFor(input: ImageInput) {
   const canvas = new OffscreenCanvas(input.width, input.height);
@@ -27,7 +28,7 @@ function transform(input: ImageInput, right: boolean, scale: number): ImageInput
   }
 }
 
-async function jpeg(input: ImageInput) {
+async function jpeg(input: ImageInput, quality: number) {
   const { canvas } = canvasFor(input);
   const flattened = new OffscreenCanvas(input.width, input.height);
   try {
@@ -36,7 +37,7 @@ async function jpeg(input: ImageInput) {
     context.fillStyle = '#fff';
     context.fillRect(0, 0, input.width, input.height);
     context.drawImage(canvas, 0, 0);
-    return (await decodeLocalImage(await flattened.convertToBlob({ type: 'image/jpeg', quality: 0.55 }))).input;
+    return (await decodeLocalImage(await flattened.convertToBlob({ type: 'image/jpeg', quality }))).input;
   } finally {
     canvas.width = canvas.height = flattened.width = flattened.height = 0;
   }
@@ -47,15 +48,26 @@ export async function measurePilotFile(file: File, cropRightHalf: boolean) {
   // The Commons inpainting example is a pair. Only the documented right
   // panel is an edit; do not score the composite as a single edited image.
   const baseline = cropRightHalf ? transform(decoded, true, 1) : decoded;
+  return measureVariants(baseline);
+}
+
+export async function measureCorpusFile(file: File, stress: boolean, cropRightHalf = false) {
+  const decoded = (await decodeLocalImage(file)).input;
+  const native = cropRightHalf ? transform(decoded, true, 1) : decoded;
+  const factor = 512 / Math.max(native.width, native.height);
+  const canonical = await jpeg(transform(native, false, factor), 0.86);
+  if (!stress) return [await measure('original', canonical)];
+  return [...await measureVariants(canonical), await measure('native', native)];
+}
+
+async function measure(variant: Variant, image: ImageInput) {
+  const report = await analyzeImage(image);
+  return { variant, evidence: collectEvidence(report), image: report.image,
+    engineMs: report.performance.totalMs, estimatedResidentBytes: report.performance.estimatedResidentBytes };
+}
+
+async function measureVariants(baseline: ImageInput) {
   const { originalBytes: _original, file: _file, ...withoutMetadata } = baseline;
-  const variants = ['original', 'jpeg-recompressed', 'resized', 'metadata-stripped'] as const;
-  const measurements = [];
-  for (const variant of variants) {
-    const image = variant === 'original' ? baseline : variant === 'jpeg-recompressed' ? await jpeg(baseline) :
-      variant === 'resized' ? transform(baseline, false, 0.55) : withoutMetadata;
-    const report = await analyzeImage(image);
-    measurements.push({ variant, evidence: collectEvidence(report), image: report.image,
-      engineMs: report.performance.totalMs, estimatedResidentBytes: report.performance.estimatedResidentBytes });
-  }
-  return measurements;
+  return [await measure('original', baseline), await measure('jpeg-recompressed', await jpeg(baseline, 0.55)),
+    await measure('resized', transform(baseline, false, 0.55)), await measure('metadata-stripped', withoutMetadata)];
 }

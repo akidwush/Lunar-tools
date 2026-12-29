@@ -1,5 +1,7 @@
 # LIFE Phase 02 · Evidence fusion and pilot evaluation
 
+This document records the original convenience pilot. The later, source-reviewed fitting and disjoint evaluation are documented separately. [Corpus calibration report](PHASE-02-CALIBRATION.md)
+
 Phase 02 extends Phase 01 commit `eb3b091e7aa5ffe377b78c75678d9015ce3ed2b3` on the same work branch. `analyzeImage()` still returns `LifeReport` with `classification: 'not_evaluated'`. The separate origin interface returns evidence and a discriminated `uncertain` or `classified` decision. The application ships without fitted parameters and always abstains. Calibration and real-world classification remain unvalidated.
 
 ## Evidence and decision protocol

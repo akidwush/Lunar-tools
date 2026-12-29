@@ -89,7 +89,8 @@ test('a set singleton still abstains when the evidence groups contradict each ot
 test('evaluation rejects source and family leakage, and reports errors separately from abstentions', () => {
   const rows = syntheticObservations();
   const [source] = rows;
-  assert.throws(() => validateSplits([...rows, { ...source, id: 'same-source-derivative', split: 'test', variant: 'resized' }]), /Source group leaks/);
+  const derivative: LabeledObservation = { ...source, id: 'same-source-derivative', split: 'test', variant: 'resized' };
+  assert.throws(() => validateSplits([...rows, derivative]), /Source group leaks/);
   const generated = rows.find(x => x.label === 'ai-generated' && x.split === 'train');
   assert.ok(generated);
   assert.throws(() => validateSplits([...rows, { ...generated, id: 'seen-family', sourceId: 'fresh', split: 'test' }]), /Generator family leaks/);
@@ -103,4 +104,19 @@ test('evaluation rejects source and family leakage, and reports errors separatel
   assert.equal(evaluation.overall.classes.find(c => c.label === 'photography')?.falsePositive, 1);
   assert.equal(evaluation.overall.classes.find(c => c.label === 'ai-generated')?.falseNegative, 1);
   assert.equal(evaluation.overall.uncertain, 0);
+});
+
+test('calibration can use paired classes inside one split and rejects repeated class originals', () => {
+  const rows = syntheticObservations();
+  const camera = rows.find(row => row.split === 'calibration' && row.label === 'photography');
+  const edited = rows.find(row => row.split === 'calibration' && row.label === 'ai-edited');
+  assert.ok(camera && edited);
+  const paired = rows.map(row => row === edited ? { ...row, sourceId: camera.sourceId } : row);
+  const fit = fitOriginModel(paired);
+  assert.equal(fit.status, 'experimental');
+  assert.ok(fit.counts.every(count => count.calibration === MIN_CALIBRATION_SOURCES));
+  assert.throws(() => fitOriginModel([...paired, { ...camera, id: 'duplicate-camera' }]), /source and class/);
+  assert.throws(() => validateSplits([
+    ...paired, { ...edited, id: 'family-in-train', sourceId: 'independent-photo', split: 'train' },
+  ]), /Generator family leaks/);
 });

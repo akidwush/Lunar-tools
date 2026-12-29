@@ -5,7 +5,7 @@ import {
 import { EVIDENCE_SCHEMA, type OriginEvidence } from './evidence.ts';
 
 export type Split = 'train' | 'calibration' | 'test';
-export type Variant = 'original' | 'jpeg-recompressed' | 'resized' | 'metadata-stripped';
+export type Variant = 'original' | 'jpeg-recompressed' | 'resized' | 'metadata-stripped' | 'native';
 export interface LabeledObservation {
   readonly id: string;
   readonly sourceId: string;
@@ -16,9 +16,11 @@ export interface LabeledObservation {
   readonly evidence: OriginEvidence;
 }
 
-export function validateSplits(rows: readonly LabeledObservation[]) {
+type SplitObservation = Pick<LabeledObservation, 'id' | 'sourceId' | 'split' | 'label' | 'generatorFamily'>;
+
+export function validateSplits(rows: readonly SplitObservation[]) {
   const sources = new Map<string, Split>();
-  const developmentFamilies = new Set<string>(), testFamilies = new Set<string>();
+  const generatorSplits = new Map<string, Split>();
   const ids = new Set<string>();
   for (const row of rows) {
     if (!row.id.trim() || ids.has(row.id) || !row.sourceId.trim()) throw new Error('Invalid or duplicate observation ID.');
@@ -30,13 +32,15 @@ export function validateSplits(rows: readonly LabeledObservation[]) {
     if (synthetic && !row.generatorFamily?.trim()) throw new Error('AI observations need a documented generator family.');
     if (row.generatorFamily) {
       const family = row.generatorFamily.trim().toLowerCase();
-      (row.split === 'test' ? testFamilies : developmentFamilies).add(family);
+      const priorSplit = generatorSplits.get(family);
+      if (priorSplit && priorSplit !== row.split) throw new Error('Generator family leaks across splits: ' + family);
+      generatorSplits.set(family, row.split);
     }
   }
-  for (const family of testFamilies) if (developmentFamilies.has(family)) {
-    throw new Error('Generator family leaks into held-out test: ' + family);
-  }
-  return { developmentFamilies: [...developmentFamilies].sort(), testFamilies: [...testFamilies].sort() };
+  const families = (split: Split) => [...generatorSplits].filter(entry => entry[1] === split).map(entry => entry[0]).sort();
+  const trainFamilies = families('train');
+  const calibrationFamilies = families('calibration');
+  return { trainFamilies, calibrationFamilies, developmentFamilies: [...trainFamilies, ...calibrationFamilies].sort(), testFamilies: families('test') };
 }
 
 function independentVectors(rows: readonly LabeledObservation[], split: Split) {
@@ -44,8 +48,10 @@ function independentVectors(rows: readonly LabeledObservation[], split: Split) {
   const independent: { label: Origin; vector: readonly number[] }[] = [];
   for (const row of rows) {
     if (row.split !== split || row.variant !== 'original') continue;
-    if (seen.has(row.sourceId)) throw new Error('Only one original per source can fit ' + split + '.');
-    seen.add(row.sourceId);
+    // Real/edited twins may share one source in one split. Each class sees at most one original from that source.
+    const example = JSON.stringify([row.label, row.sourceId]);
+    if (seen.has(example)) throw new Error('Only one original per source and class can fit ' + split + '.');
+    seen.add(example);
     const { evidence } = row;
     if (evidence.schema === EVIDENCE_SCHEMA && evidence.quality.length === 0 && usableVector(evidence.vector)) {
       independent.push({ label: row.label, vector: evidence.vector });
@@ -54,26 +60,30 @@ function independentVectors(rows: readonly LabeledObservation[], split: Split) {
   return independent;
 }
 
-type Fit = { readonly status: 'insufficient'; readonly reason: string } |
-  { readonly status: 'experimental'; readonly model: OriginModel };
+interface FitCounts {
+  readonly label: Origin;
+  readonly train: number;
+  readonly calibration: number;
+}
+type Fit = ({ readonly status: 'insufficient'; readonly reason: string } |
+  { readonly status: 'experimental'; readonly model: OriginModel }) & { readonly counts: readonly FitCounts[] };
 
 /** Equal weight per independent source, coordinate-wise pooled scaling, class centroid. */
 export function fitOriginModel(rows: readonly LabeledObservation[]): Fit {
   validateSplits(rows);
   const train = independentVectors(rows, 'train');
   const calibration = independentVectors(rows, 'calibration');
-  for (const label of ORIGINS) {
-    if (train.filter(row => row.label === label).length < 2 ||
-        calibration.filter(row => row.label === label).length < MIN_CALIBRATION_SOURCES) {
-      return { status: 'insufficient', reason: 'Independent sources per class do not meet training/calibration minimums.' };
-    }
+  const counts = ORIGINS.map(label => ({ label, train: train.filter(row => row.label === label).length,
+    calibration: calibration.filter(row => row.label === label).length }));
+  if (counts.some(count => count.train < 2 || count.calibration < MIN_CALIBRATION_SOURCES)) {
+    return { status: 'insufficient', counts, reason: 'Independent sources per class do not meet training/calibration minimums.' };
   }
   const columns = Array.from({ length: EVIDENCE_SIZE }, (_, i) => train.map(row => row.vector[i]));
   const scale = columns.map(column => {
     const mean = column.reduce((sum, x) => sum + x, 0) / column.length;
     return Math.sqrt(column.reduce((sum, x) => sum + (x - mean) ** 2, 0) / column.length);
   });
-  if (scale.some(value => value <= 1e-12)) return { status: 'insufficient', reason: 'Degenerate training feature.' };
+  if (scale.some(value => value <= 1e-12)) return { status: 'insufficient', counts, reason: 'Degenerate training feature.' };
   const classes = ORIGINS.map(label => {
     const examples = train.filter(row => row.label === label);
     const center = Array.from({ length: EVIDENCE_SIZE }, (_, i) =>
@@ -82,7 +92,7 @@ export function fitOriginModel(rows: readonly LabeledObservation[]): Fit {
       .map(row => meanDistance(groupDistances(row.vector, center, scale)));
     return { label, center, calibratedDistances };
   });
-  return { status: 'experimental', model: { schema: EVIDENCE_SCHEMA, scale, classes } };
+  return { status: 'experimental', counts, model: { schema: EVIDENCE_SCHEMA, scale, classes } };
 }
 
 interface ObservationResult {
