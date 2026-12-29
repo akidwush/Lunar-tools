@@ -44,3 +44,10 @@ section.remove-bg-editor .editor-toolbar > button[aria-pressed="true"] {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+.image-workspace-canvas.editor-stage {
+  --workspace-height: clamp(200px, 67dvh, 840px);
+}
+.editor-stage:has(.editor-document[hidden]) {
+  --workspace-height: clamp(190px, 40dvh, 360px);
+}

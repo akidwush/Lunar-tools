@@ -24,3 +24,11 @@
 .lt-gesture-tip{font-size:11px;color:#b8a6d3;text-align:center;line-height:1.4}
 .lt-vecto-preview [hidden]{display:none!important}
 @media(max-width:350px){.lt-zoom-controls{gap:4px}.lt-zoom-controls button{min-width:38px;padding:7px}.lt-vecto-stage{min-height:170px}}
+
+.lt-trace { max-width: none; }
+.lt-trace .lt-section:has(.lt-vecto-stage) {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}

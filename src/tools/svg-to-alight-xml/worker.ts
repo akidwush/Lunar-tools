@@ -2,9 +2,10 @@ import { convert, defaultOptions } from './converter';
 import type { Options } from './options';
 import { MAX_SVG_BYTES, parseArtwork } from './source';
 
-export type Command = { file: File; options?: Options };
+export type Command = { file: File; options?: Options; inspect?: true };
 export type Result = ReturnType<typeof convert>;
 export type Reply =
+  | { options: Options; source: string }
   | { options: Options; result: Result }
   | { options: Options; error: string }
   | { error: string };
@@ -22,7 +23,7 @@ self.onmessage = async ({ data }: MessageEvent<Command>) => {
     }
     const art = parseArtwork(source);
     options = data.options ?? defaultOptions(art, data.file.name.replace(/\.svg$/i, ''));
-    const reply: Reply = { options, result: convert(art, options) };
+    const reply: Reply = data.inspect ? { options, source } : { options, result: convert(art, options) };
     self.postMessage(reply);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Konversi SVG gagal.';

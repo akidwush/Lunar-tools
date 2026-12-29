@@ -87,8 +87,7 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
       {isLauncher ? (
         <Dashboard key={path} catalog={catalog} error={error} retry={retry} settings={settings} videoUrl={videoUrl}
           heading={heading} view={view} changeView={(update) => setView((current) => ({ ...current, ...update }))}
-          allTools={path==='all-tools'} openMenu={() => navigate('menu')}
-          openAll={() => {setView(current=>({...current,categoryId:'all'}));navigate('all-tools')}}
+          allTools={path==='all-tools'}
           closeAll={() => {setView(current=>({...current,categoryId:'all',query:''}));navigate('')}}
           openTool={(id) => {toolOrigin.current=path;navigate('tools/' + id)}} />
       ) : (
@@ -109,7 +108,6 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
               <section className="launcher-membership"><div><h2>Keanggotaan Lunar</h2><p>{role==='guest'?'Belum masuk':role==='vvip'?'VIP aktif':role==='suspended'?'Ditangguhkan':'Member'}</p></div>
                 <button type="button" onClick={()=>navigate(role==='guest'?'login':'profile')}>{role==='guest'?'Masuk':'Detail'}</button>
               </section>
-              <div className="launcher-me-shortcuts"><button type="button" onClick={()=>navigate('history')}><History size={21} strokeWidth={2} aria-hidden="true"/>Unduhan</button></div>
               <section className="launcher-profile-activity" aria-label="Aktivitas saya">
                 <div className="launcher-profile-tabs" role="group" aria-label="Aktivitas">
                   <button type="button" aria-pressed={profileTab==='recent'} onClick={()=>setProfileTab('recent')}>Terakhir digunakan</button>

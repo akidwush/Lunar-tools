@@ -1,5 +1,6 @@
 # Agentools.md — Lunar Tools v2.0
 
+Seluruh agent wajib membaca dan mematuhi [ANTI_GIMMICK.md](./ANTI_GIMMICK.md) sebelum mengubah Lunar Tools.
 Universal Tool Architecture — standar wajib. Ketentuan target di bawah bukan klaim bahwa implementasinya sudah tersedia.
 
 ## 1. Mandat Codex

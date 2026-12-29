@@ -5,7 +5,7 @@
 }
 .text-2d-preview {
   display: block;
-  width: min(100%, 360px);
+  width: min(100%, 65dvh);
   margin-inline: auto;
   background: #000;
   border-radius: 8px;

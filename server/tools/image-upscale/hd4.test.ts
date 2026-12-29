@@ -112,3 +112,19 @@ test('callable errors honor provider authentication and quota responses',async()
   assert.equal(calls,1);
  }
 });
+
+test('official callable preserves JPEG input bytes, decodes output, and reports measured scale', async () => {
+ const active=hd4Config({HD4_PROVIDER_AUTHORIZED:'true'});
+ assert.ok(active);
+ const input=await sharp({create:{width:12,height:8,channels:3,background:'#454080'}}).jpeg().toBuffer();
+ const output=await image(48,32);
+ const engine=createHd4Engine(active,async(url,init)=>{
+  assert.equal(url,VECTOR_INK_UPSCALE);
+  assert.equal(new Headers(init?.headers).has('authorization'),false);
+  assert.deepEqual(JSON.parse(String(init?.body)),{data:{image:input.toString('base64')}});
+  return Response.json({result:{image:{b64_json:output.toString('base64')}}});
+ });
+ const result=await engine('data:image/jpeg;base64,'+input.toString('base64'),signal);
+ assert.deepEqual([result.width,result.height,result.actualScale],[48,32,4]);
+ assert.equal(result.imageData,data(output));
+});
