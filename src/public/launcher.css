@@ -58,10 +58,9 @@ body:has(.launcher-shell),body:has(.launcher-me){background:#19181a}
 .launcher-profile-identity h2{font-size:22px;font-weight:750;line-height:1.25}
 .launcher-profile-identity p{color:var(--launch-muted)}
 .launcher-profile-identity .route-card{padding:0;border:0;background:transparent;margin-top:5px}
-.launcher-membership{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 16px;background:#34313b;border-radius:18px;border:1px solid #4b4658}
+.launcher-membership{padding:22px 16px;background:#34313b;border-radius:18px;border:1px solid #4b4658}
 .launcher-membership h2{font-size:18px;font-weight:750;margin-bottom:5px}
 .launcher-membership p{font-size:14px;color:#d2cbd8}
-.launcher-membership button{padding:10px 19px;min-height:44px;border-radius:999px;background:#faf8fd;color:#211e25;font-weight:700}
 .launcher-me .route-menu{background:#222123;border-radius:18px;padding:8px 12px}
 .launcher-me .route-menu .route-item{border-color:var(--launch-divider);min-height:51px}
 .launcher-me .route-menu .route-item:last-child{border-bottom:0}
@@ -94,3 +93,5 @@ body:has(.launcher-shell),body:has(.launcher-me){background:#19181a}
 
 .launcher-banner video{object-fit:cover;background:#242228}
 .launcher-banner img{object-fit:cover}
+
+.launcher-download-list li{padding:8px 3px;overflow-wrap:anywhere}

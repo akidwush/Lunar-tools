@@ -829,6 +829,19 @@ test('Remove BG V4 uses configured Vector AI, respects quota and transfers trans
  await expect(page.getByLabel('Tingkat zoom')).not.toHaveText('100%');
  expect((await pixel())[3]).toBe(0);
  await expect(page.getByRole('button',{name:'Urungkan'})).toBeDisabled();
+ await page.getByRole('button',{name:'Sesuaikan canvas'}).click();
+ await page.getByRole('button',{name:'Kuas hapus'}).click();
+ await stage.scrollIntoViewIfNeeded();
+ const centerBounds=await canvas.boundingBox();
+ if(!centerBounds)throw Error('Missing brush canvas bounds');
+ const center={id:4,x:centerBounds.x+centerBounds.width/2,y:centerBounds.y+centerBounds.height/2};
+ await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[center]});
+ await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[center,{id:5,x:center.x+25,y:center.y}]});
+ await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await expect(moving).toBeEnabled();
+ const centerAlpha=await canvas.evaluate((el:HTMLCanvasElement)=>el.getContext('2d')?.getImageData(16,12,1,1).data[3]);
+ expect(centerAlpha).toBe(255);
+ await expect(page.getByRole('button',{name:'Urungkan'})).toBeDisabled();
  await touch.detach();
  await page.getByRole('button',{name:'Sesuaikan canvas'}).click();
  await page.getByRole('button',{name:'Perbesar zoom'}).click();
@@ -865,6 +878,11 @@ test('SVG → Alight XML previews and exports the selected modes and settings', 
   }
   await choose('<svg><script>throw Error(1)</script></svg>');
   await expect(page.getByRole('alert')).toContainText('konten aktif');
+  await expect(page.getByAltText('Pratinjau SVG asli')).toHaveCount(0);
+  await choose('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect width="17" height="17" filter="url(#f)"/></svg>');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByAltText('Pratinjau SVG asli')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Buat XML'})).toHaveCount(0);
   await choose(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100">
     <rect id="Left" x="15" y="15" width="42" height="70" rx="8" fill="#cc326f"/>
     <path id="Moon" d="M92 10 C31 13 31 87 92 90 C65 72 65 26 92 10 Z" fill="#6d52c4"/>
@@ -1922,6 +1940,11 @@ test('launcher opens grouped tools, respects recent activity, and keeps profile 
   await expect(page.locator('.launcher-grid-four').first()).toHaveCSS('grid-template-columns',/^[0-9.]+px [0-9.]+px [0-9.]+px [0-9.]+px$/);
   await expect(nav).toHaveCount(0);
   await page.screenshot({path:'artifacts/local/launcher-all-390.png',fullPage:true});
+  await page.getByRole('button',{name:'QR Generator',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Buat QR'})).toBeVisible();
+  await page.getByRole('button',{name:'Kembali ke dashboard'}).click();
+  await expect(page.getByRole('list',{name:'Terakhir digunakan'}).getByRole('button',{name:'QR Generator'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'QR Generator',exact:true})).toHaveCount(1);
   await expect(page.getByRole('button',{name:'Tutup semua tools'})).toBeVisible();
   await page.getByRole('button',{name:'Tutup semua tools'}).click();
   await expect(nav.getByRole('button',{name:'Home'})).toHaveAttribute('aria-current','page');
@@ -2089,8 +2112,10 @@ test('banner falls back to mute, unlocks on a real tap, and stops on navigation'
     await page.route('**/api/catalog', route => route.fulfill({json:catalog('member')}));
     await page.addInitScript(() => {
       const play=HTMLMediaElement.prototype.play;
+      let blocked=false;
       HTMLMediaElement.prototype.play=function() {
-        if (!this.muted && !navigator.userActivation.hasBeenActive) {
+        if (!this.muted && !blocked) {
+          blocked=true;
           return Promise.reject(new DOMException('Audio requires user activation','NotAllowedError'));
         }
         return play.call(this);

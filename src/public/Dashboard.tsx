@@ -74,7 +74,11 @@ function Hero({ video, banner }: { video?: string; banner?: string }) {
       if (event instanceof KeyboardEvent && event.key !== 'Enter' && event.key !== ' ') return;
       autoMuted = false;
       setMuted(false);
-      void element.play().catch(() => { if (active) setMuted(true); });
+      void element.play().catch(() => {
+        if (!active) return;
+        setMuted(true);
+        if (canPlay() && resume) void element.play().catch(() => {});
+      });
     }
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting && entry.intersectionRatio >= .5;

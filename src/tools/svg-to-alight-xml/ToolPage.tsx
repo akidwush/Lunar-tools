@@ -58,9 +58,9 @@ export default function SvgToAlightXml() {
         timer.current = undefined;
         setBusy(false);
         if ('options' in data) setOptions(data.options);
+        if ('source' in data) setSource(data.source);
         if ('error' in data) setError(data.error);
-        else if ('source' in data) setSource(data.source);
-        else setResult(data.result);
+        else if ('result' in data) setResult(data.result);
       };
       job.onerror = () => fail('Worker konversi gagal dimuat.');
       timer.current = setTimeout(() => fail('Konversi melewati 30 detik. Kurangi kompleksitas SVG.'), 30_000);

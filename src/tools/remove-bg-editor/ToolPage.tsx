@@ -188,7 +188,12 @@ export default function Editor() {
         }}
       />
       <div className="image-workspace-stage">
-        <div ref={viewport.viewport} {...viewport.handlers}
+        <div ref={viewport.viewport} {...viewport.handlers} onPointerDownCapture={(event) => {
+          if (moving || event.pointerType !== 'touch' || event.isPrimary || pointer.current === undefined) return;
+          pointer.current = undefined;
+          clearStroke();
+          if (mode !== 'wand') post({ op: 'rollback' });
+        }}
           className={'image-workspace-canvas editor-stage' + (moving && history ? ' is-pannable' : '')}>
           {!history && (busy
             ? <p role="status" className="image-workspace-feedback">Memuat gambar…</p>
@@ -200,15 +205,7 @@ export default function Editor() {
               ...viewport.style }}>
             <canvas ref={canvas} aria-label="Kanvas gambar" className={moving ? 'editor-pan' : ''}
               onPointerDown={(e) => {
-                if (moving || e.button !== 0) return;
-                if (!e.isPrimary && e.pointerType === 'touch') {
-                  if (pointer.current !== undefined) {
-                    pointer.current = undefined;
-                    clearStroke();
-                    if (mode !== 'wand') post({ op: 'rollback' });
-                  }
-                  return;
-                }
+                if (moving || e.button !== 0 || (!e.isPrimary && e.pointerType === 'touch')) return;
                 if (busy || pointer.current !== undefined) return;
                 pointer.current = e.pointerId;
                 e.currentTarget.setPointerCapture(e.pointerId);
