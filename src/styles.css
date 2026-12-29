@@ -94,8 +94,8 @@ body {
 
 .hero {
   position: relative;
+  width: min(100%, 640px);
   aspect-ratio: 16 / 9;
-  max-height: 360px;
   overflow: hidden;
   margin-block: 20px;
   border: 1px solid var(--lunar-line);

@@ -1489,3 +1489,20 @@ test('public menu and account form keep the login flow on a mobile viewport', as
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Profil', exact: true })).toBeVisible();
 });
+
+test('the configured catalog banner stays 16:9 on mobile and desktop', async ({ page }) => {
+  const banner = 'https://example.invalid/catalog-banner.png';
+  const source = await sharp({ create: { width: 160, height: 90, channels: 3, background: '#463357' } }).png().toBuffer();
+  await page.route('**/api/website', (route) => route.fulfill({ json: { settings: { banner }, announcements: [] } }));
+  await page.route(banner, (route) => route.fulfill({ contentType: 'image/png', body: source }));
+  await page.goto('http://127.0.0.1:5173/');
+  const region = page.getByRole('region', { name: 'Banner website' });
+  await expect(region.locator('img')).toHaveJSProperty('naturalWidth', 160);
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const box = await region.boundingBox();
+    if (!box) throw new Error('Catalog banner is missing');
+    expect(box.width / box.height).toBeCloseTo(16 / 9, 2);
+    expect(box.width).toBeLessThanOrEqual(width);
+  }
+});
