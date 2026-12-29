@@ -1732,8 +1732,22 @@ test('launcher interaction feedback responds to click, typing and reduced motion
 
 test('touch swipe follows the launcher without opening tiles or hijacking vertical gestures',async({browser})=>{
   const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'no-preference',recordVideo:{dir:'artifacts/motion',size:{width:390,height:844}}});
+  const page=await context.newPage();
   try{
-    const page=await context.newPage();
+    await page.addInitScript(()=>{
+      const trace:unknown[]=[];
+      Object.assign(window,{__lunarTouchTrace:trace});
+      for(const type of ['touchstart','touchmove','touchend','touchcancel','pointerdown','pointermove','pointerup','pointercancel','gotpointercapture','lostpointercapture','mousedown','mouseup','click','hashchange']){
+        document.addEventListener(type,event=>{
+          const node=event.target instanceof Element?event.target:null;
+          const button=node?.closest('button');
+          const pointer=event instanceof MouseEvent?event:null;
+          const touch=event instanceof TouchEvent?event.changedTouches[0]:null;
+          const entry={type,t:Math.round(performance.now()),target:node?.tagName,button:button?.getAttribute('aria-label')??button?.textContent?.trim().slice(0,50),className:node?.getAttribute('class')?.slice(0,100),x:pointer?.clientX??touch?.clientX,y:pointer?.clientY??touch?.clientY,hash:location.hash,scrollY,pointerType:event instanceof PointerEvent?event.pointerType:undefined,defaultPrevented:event.defaultPrevented};
+          queueMicrotask(()=>{entry.defaultPrevented=event.defaultPrevented;trace.push(entry);if(trace.length>150)trace.shift()});
+        },{capture:true,passive:true});
+      }
+    });
     await page.route('**/api/**',route=>route.fulfill({json:route.request().url().endsWith('/catalog')?catalog('member'):{allowed:true}}));
     await page.goto('http://127.0.0.1:5173/');
     await expect(page.locator('.launcher-home')).toBeVisible();
@@ -1788,6 +1802,9 @@ test('touch swipe follows the launcher without opening tiles or hijacking vertic
     await expect(search).toHaveValue('Motion');
     await expect(search).toHaveAttribute('data-lunar-editing','');
     await expect(search).not.toHaveAttribute('data-lunar-editing','',{timeout:1500});
+  }catch(error){
+    console.log('TOUCH TRACE',JSON.stringify(await page.evaluate(()=>({events:(window as unknown as {__lunarTouchTrace:unknown[]}).__lunarTouchTrace,viewport:{width:visualViewport?.width,height:visualViewport?.height,scale:visualViewport?.scale,offsetTop:visualViewport?.offsetTop},hash:location.hash,scrollY})),null,2));
+    throw error;
   }finally{await context.close();}
 });
 
