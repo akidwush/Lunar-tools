@@ -1116,6 +1116,7 @@ test.describe('Motion 2D on a touch screen', () => {
       pendingImport.respond();
     }
 
+    await page.getByRole('checkbox', { name: 'Tampilkan layer' }).check();
     await page.getByText('Ekspor', { exact: true }).tap();
     await page.getByRole('combobox', { name: 'Durasi' }).selectOption('4');
     await page.getByRole('combobox', { name: 'Format' }).selectOption('png');
@@ -1139,7 +1140,9 @@ test.describe('Motion 2D on a touch screen', () => {
       const [frames] = await Promise.all([page.waitForEvent('download'), download.tap()]);
       const entries = await unzip(new Blob([new Uint8Array(await readFile(await frames.path()))]));
       expect(entries.size).toBe(120);
-      expect(await sharp(entries.get('frame-0000.png')).metadata()).toMatchObject({ width: 4, height: 4, hasAlpha: true });
+      const firstFrame = sharp(entries.get('frame-0000.png'));
+      expect(await firstFrame.metadata()).toMatchObject({ width: 4, height: 4, hasAlpha: true });
+      expect((await firstFrame.stats()).channels[3].max).toBeGreaterThan(0);
       await page.screenshot({ path: 'artifacts/local/motion-cancel-then-export-390.png', fullPage: true });
       await page.setViewportSize({ width: 1440, height: 900 });
       await expect(download).toBeVisible();
