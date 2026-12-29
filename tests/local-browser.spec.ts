@@ -1844,7 +1844,10 @@ test('catalog filters survive opening a tool and controls stay usable on narrow 
   await page.goto('http://127.0.0.1:5173/');
   const catalog = page.getByRole('list', { name: 'Grid tools' });
   const search = page.getByRole('searchbox', { name: 'Cari tools' });
-  await expect(catalog.getByRole('button')).toHaveCount(12);
+  await expect(catalog.getByRole('button')).toHaveCount(11);
+  await expect(catalog.getByRole('button',{name:/Semua Tools/})).toHaveCount(0);
+  await expect(page.getByRole('navigation',{name:'Navigasi utama'})
+    .getByRole('button',{name:'Tools',exact:true})).toHaveCount(1);
 
   for (const width of [360, 390, 412, 1440]) {
     await page.setViewportSize({ width, height: 900 });

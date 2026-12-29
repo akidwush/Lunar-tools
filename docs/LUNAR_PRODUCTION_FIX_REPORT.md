@@ -4,8 +4,8 @@
 
 - Base `7c044099202eb88bb6ee47442c2c4f23b4932c94` di `main`.
 - Branch `fix/lunar-production-workspace-overhaul`.
-- SHA final implementasi `5e8d5bcf017d8b6588f28ff6e35f24a289e516c8`. Commit berikutnya hanya menambahkan laporan dan bukti visual.
-- PR menuju `main` untuk review. Deployment produksi membutuhkan merge dengan persetujuan pemilik.
+- SHA final implementasi `5e8d5bcf017d8b6588f28ff6e35f24a289e516c8`. Commit berikutnya menambahkan laporan, bukti visual, dan koreksi assertion katalog.
+- [PR #50](https://github.com/akidwush/Lunar-tools/pull/50) menuju `main` untuk review. Deployment produksi membutuhkan merge dengan persetujuan pemilik.
 
 ## B. Temuan dan perbaikan
 
@@ -63,7 +63,7 @@ Tidak ada SQL, migrasi, data produksi, atau environment provider yang diubah. Ve
 ## F. Pengujian
 
 - PASS 14 tes kontrak HD4 lokal. Keluaran JPEG dan PNG provider diuji lewat fixture; pengujian live terbaru berbeda.
-- PASS TypeScript lokal, 16 tes converter SVG/registry, pemeriksaan batas sumber dan secret, serta Core CI pada commit implementasi awal. Hasil build dan suite untuk head akhir tersedia pada pemeriksaan PR. [Core CI implementasi awal](https://github.com/akidwush/Lunar-tools/actions/runs/52546850158)
+- PASS TypeScript lokal, 16 tes converter SVG/registry, pemeriksaan batas sumber dan secret, serta Core CI pada commit implementasi awal. Satu putaran Chromium mencatat 81 lulus dan satu assertion lama masih menghitung tile navigasi yang dihapus. Assertion baru memverifikasi sebelas tile dan satu navigasi kanonis. Hasil head akhir tersedia pada pemeriksaan PR. [Core CI implementasi awal](https://github.com/akidwush/Lunar-tools/actions/runs/52546850158)
 - PASS Chromium lokal untuk kasus akses, SVG, media fallback, video compositing, serta viewport 320 px pada putaran terarah. Pengujian ulang pada perubahan mencegah sapuan dua jari yang tidak sengaja, menunjukkan SVG aman yang tidak dapat dikonversi, dan menguji audio. Ketiganya lulus. Playwright mengontrol penolakan `NotAllowedError` untuk cabang fallback, lalu mengukur video nyata. Pengujian sebelumnya mencatat 429 dari callable nyata.
 - NOT TESTED Safari/WebKit, perangkat Android fisik, isi audio produksi, dan benchmark FPS atau memori.
 - BLOCKED provider live setelah 429 serta pemeriksaan autentikasi produksi dan perubahan lingkungan Vercel.
