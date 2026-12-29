@@ -12,7 +12,7 @@ Laporan publik menerima teks 10–2.000 karakter dan jenis masukan atau bug. Pos
 
 ## Publik
 
-About dan Support memakai konten serta tautan yang diisi owner. Profil membaca email, membership, dan masa berlaku VIP dari sesi sendiri. Favorit, terakhir digunakan, dan metadata unduhan berada di penyimpanan lokal browser. Riwayat mencatat permintaan unduhan dari tool setelah file siap. Browser tidak memberi aplikasi konfirmasi bahwa file akhirnya tersimpan di disk. Riwayat menyimpan ID lokal, nama file, waktu, dan ID tool. Pengguna dapat menghapus satu entri atau membersihkan seluruh riwayat. Profil akun menampilkan keanggotaan dan email dari sesi. Autentikasi existing menyediakan login, daftar, refresh sesi, dan logout.
+About dan Support memakai konten serta tautan yang diisi owner. Profil membaca email, membership, dan masa berlaku VIP dari sesi sendiri. Terakhir digunakan dan metadata unduhan berada di penyimpanan lokal browser. Riwayat mencatat permintaan unduhan dari tool setelah file siap. Browser tidak memberi aplikasi konfirmasi bahwa file akhirnya tersimpan di disk. Riwayat menyimpan ID lokal, nama file, waktu, dan ID tool. Pengguna dapat menghapus satu entri atau membersihkan seluruh riwayat. Profil akun menampilkan keanggotaan dan email dari sesi. Autentikasi existing menyediakan login, daftar, refresh sesi, dan logout.
 
 ## Migrasi dan verifikasi
 

@@ -60,17 +60,13 @@ export function PublicFeedback(){
  </form>;
 }
 
-export function Library({history,catalog}:{history:boolean;catalog:Catalog|null}){
- const data=useLibrary();
+export function DownloadHistory({catalog}:{catalog:Catalog|null}){
+ const {downloads}=useLibrary();
  const names=new Map(catalog?.tools.map(tool=>[tool.id,tool.name])??[]);
  return <section className="route-card vision-glass platform-stack">
-  {history? data.downloads.length?<><ul className="platform-list">{data.downloads.map(({id,tool,name,at})=><li key={id}>
+  {downloads.length?<><ul className="platform-list">{downloads.map(({id,tool,name,at})=><li key={id}>
    <strong>{name}</strong><p>{names.get(tool)??tool} · {dateText(new Date(at).toISOString())}</p>
    <button type="button" className="route-item vision-glass platform-entry-action" aria-label={'Hapus dari riwayat: '+name} onClick={()=>removeDownload(id)}>Hapus</button>
-  </li>)}</ul><button className="route-item vision-glass" type="button" onClick={()=>clearDownloads()}>Bersihkan riwayat</button></>:<p>Belum ada unduhan yang dimulai dari browser ini.</p>:
-   ([['Favorit',data.favorites],['Terakhir digunakan',data.recent]] as const).map(([label,ids])=><section key={label} className="platform-stack">
-    <h2>{label}</h2>
-    {ids.some(id=>names.has(id))?<ul className="platform-list">{ids.filter(id=>names.has(id)).map(id=><li key={id}><a className="route-item vision-glass" href={'#/tools/'+id}>{names.get(id)}</a></li>)}</ul>:<p>Belum ada tool.</p>}
-   </section>)}
+  </li>)}</ul><button className="route-item vision-glass" type="button" onClick={()=>clearDownloads()}>Bersihkan riwayat</button></>:<p>Belum ada unduhan yang dimulai dari browser ini.</p>}
  </section>;
 }

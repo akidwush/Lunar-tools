@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import {
-  ArrowLeft, Bell, CircleHelp, Heart, History, LogIn, LogOut, MessageSquare, Star, UserRound, Grid2X2, House,
+  ArrowLeft, Bell, CircleHelp, Heart, History, LogIn, LogOut, MessageSquare, UserRound, Grid2X2, House,
 } from 'lucide-react';
 import { api } from './auth/client';
 import { useFavicon, useWebsite } from './platform/client';
 import { isAnnouncementRead, listenForDownloads, useLibrary } from './platform/library';
-import { Library, Profile, PublicFeedback, SitePage } from './platform/PublicPages';
+import { DownloadHistory, Profile, PublicFeedback, SitePage } from './platform/PublicPages';
 import Dashboard, { type CatalogView } from './public/Dashboard';
 import ToolPage from './public/ToolPage';
 import { useCatalog } from './public/useCatalog';
@@ -16,7 +16,6 @@ import { useBottomNavigationTap } from './platform/motion/useBottomNavigationTap
 const menuItems = [
   ['login', 'Masuk', LogIn],
   ['profile', 'Profil', UserRound],
-  ['library', 'Koleksi Tool', Star],
   ['history', 'Riwayat Unduhan', History],
   ['announcements', 'Pengumuman', Bell],
   ['feedback', 'Kirim Laporan', MessageSquare],
@@ -110,7 +109,7 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
               <section className="launcher-membership"><div><h2>Keanggotaan Lunar</h2><p>{role==='guest'?'Belum masuk':role==='vvip'?'VIP aktif':role==='suspended'?'Ditangguhkan':'Member'}</p></div>
                 <button type="button" onClick={()=>navigate(role==='guest'?'login':'profile')}>{role==='guest'?'Masuk':'Detail'}</button>
               </section>
-              <div className="launcher-me-shortcuts"><button type="button" onClick={()=>navigate('library')}><Star size={21} strokeWidth={2} aria-hidden="true"/>Koleksi</button><button type="button" onClick={()=>navigate('history')}><History size={21} strokeWidth={2} aria-hidden="true"/>Unduhan</button></div>
+              <div className="launcher-me-shortcuts"><button type="button" onClick={()=>navigate('history')}><History size={21} strokeWidth={2} aria-hidden="true"/>Unduhan</button></div>
               <section className="launcher-profile-activity" aria-label="Aktivitas saya">
                 <div className="launcher-profile-tabs" role="group" aria-label="Aktivitas">
                   <button type="button" aria-pressed={profileTab==='recent'} onClick={()=>setProfileTab('recent')}>Terakhir digunakan</button>
@@ -142,8 +141,8 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
             <ToolPage key={path} id={toolId} tool={tool} maintenanceMessage={settings.maintenanceMessage} />
           ) : path === 'about' || path === 'support' || path === 'announcements' ? (
             <SitePage kind={path} {...website} />
-          ) : path === 'history' || path === 'library' ? (
-            <Library history={path === 'history'} catalog={catalog} />
+          ) : path === 'history' ? (
+            <DownloadHistory catalog={catalog} />
           ) : path === 'profile' ? <Profile />
             : path === 'feedback' ? <PublicFeedback />
               : <section className="route-card"><p>Halaman tidak tersedia.</p></section>}
