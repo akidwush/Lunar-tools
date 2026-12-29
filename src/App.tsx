@@ -11,6 +11,7 @@ import Dashboard, { type CatalogView } from './public/Dashboard';
 import ToolPage from './public/ToolPage';
 import { useCatalog } from './public/useCatalog';
 import { useLauncherSwipe } from './platform/motion/useLauncherSwipe';
+import { useBottomNavigationTap } from './platform/motion/useBottomNavigationTap';
 
 const menuItems = [
   ['login', 'Masuk', LogIn],
@@ -63,6 +64,7 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
     else window.location.hash = '/' + page;
   }, []);
   useLauncherSwipe(path,navigate);
+  const navTap=useBottomNavigationTap();
   async function logout() {
     try {
       await api('auth/logout', {});
@@ -148,9 +150,9 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
         </main>
       )}
       {showNav && <nav className="launcher-bottom-nav" aria-label="Navigasi utama">
-        <button type="button" aria-current={!path?'page':undefined} onClick={()=>navigate('')}><House size={22} strokeWidth={2} aria-hidden="true"/><span>Home</span></button>
-        <button type="button" aria-current={path==='all-tools'?'page':undefined} onClick={()=>{setView(current=>({...current,categoryId:'all',query:''}));navigate('all-tools')}}><Grid2X2 size={22} strokeWidth={2} aria-hidden="true"/><span>Tools</span></button>
-        <button type="button" aria-label="Menu" aria-current={isMe?'page':undefined} onClick={()=>navigate('menu')}><UserRound size={22} strokeWidth={2} aria-hidden="true"/><span>Saya</span></button>
+        <button type="button" aria-current={!path?'page':undefined} {...navTap(()=>navigate(''))}><House size={22} strokeWidth={2} aria-hidden="true"/><span>Home</span></button>
+        <button type="button" aria-current={path==='all-tools'?'page':undefined} {...navTap(()=>{setView(current=>({...current,categoryId:'all',query:''}));navigate('all-tools')})}><Grid2X2 size={22} strokeWidth={2} aria-hidden="true"/><span>Tools</span></button>
+        <button type="button" aria-label="Menu" aria-current={isMe?'page':undefined} {...navTap(()=>navigate('menu'))}><UserRound size={22} strokeWidth={2} aria-hidden="true"/><span>Saya</span></button>
       </nav>}
     </MotionConfig>
   );

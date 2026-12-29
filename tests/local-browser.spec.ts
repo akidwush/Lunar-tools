@@ -1793,6 +1793,13 @@ test('touch swipe follows the launcher without opening tiles or hijacking vertic
     if(!box)throw new Error('Missing mobile bottom navigation bounds');
     const x=box.x+box.width/2,y=box.y+box.height/2;
     await expect.poll(()=>page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('button')?.getAttribute('aria-label'),{x,y})).toBe('Menu');
+    // A deliberate lateral drag across the nav must not activate it.
+    await touch('touchStart',x,y);
+    await touch('touchMove',x-45,y);
+    await touch('touchEnd',x-45,y);
+    await expect(page.locator('.launcher-home')).toBeVisible();
+    await expect(page).toHaveURL(/#\/$/);
+    // A separate single touch now activates the nav even if Chromium suppresses click.
     await touch('touchStart',x,y);
     await touch('touchEnd',x,y);
     await expect(page.getByRole('heading',{name:'Saya'})).toBeVisible();
