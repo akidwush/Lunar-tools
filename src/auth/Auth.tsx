@@ -1,4 +1,5 @@
 import {useState,type FormEvent} from 'react';
+import {isImplementedTool} from '../../server/tools/manifest';
 import {api} from './client';
 import './account.css';
 const messages:Record<string,string>={INVALID_REGISTRATION:'Gunakan email valid dan password minimal 12 karakter.',INVALID_CREDENTIALS:'Email atau password tidak valid.',UPSTREAM_REJECTED:'Permintaan ditolak. Periksa email dan password.',SIGNUP_SESSION_UNAVAILABLE:'Pendaftaran belum dapat memberikan sesi. Hubungi admin.',API_RESPONSE_INVALID:'Server tidak tersedia. Coba lagi.',ORIGIN_REJECTED:'Alamat aplikasi belum dikonfigurasi.',SERVICE_UNAVAILABLE:'Server tidak tersedia. Coba lagi.'};
@@ -7,7 +8,11 @@ export default function Auth(){
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(busy)return;setBusy(true);setMessage('');
   const f=new FormData(e.currentTarget);
-  try{await api('auth/'+mode,{email:String(f.get('email')||'').trim(),password:f.get('password')});location.assign('/');}
+  try{
+   await api('auth/'+mode,{email:String(f.get('email')||'').trim(),password:f.get('password')});
+   const toolId=new URLSearchParams(location.search).get('tool');
+   location.assign(toolId&&isImplementedTool(toolId)?'/#/tools/'+toolId:'/');
+  }
   catch(e){setMessage(e instanceof Error?messages[e.message]||'Permintaan gagal. Coba lagi.':'Permintaan gagal. Coba lagi.');}
   finally{setBusy(false);}
  }
