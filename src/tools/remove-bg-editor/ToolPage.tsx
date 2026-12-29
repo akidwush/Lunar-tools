@@ -1,20 +1,32 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { Studio, save } from '../shared/Local';
+import { Download, ImagePlus } from 'lucide-react';
+import { save } from '../shared/Local';
 import type { Command, Reply } from './worker';
 import { claimEditorTransfer } from './transfer';
+import '../shared/image-workspace.css';
+import './styles.css';
+
+const MODES = [
+  { value: 'wand', label: 'Hapus area sewarna' },
+  { value: 'erase', label: 'Kuas hapus' },
+  { value: 'restore', label: 'Kuas pulihkan' },
+] as const;
+
 export default function Editor() {
   const canvas = useRef<HTMLCanvasElement>(null),
+    picker = useRef<HTMLInputElement>(null),
     worker = useRef<Worker | null>(null),
     pointer = useRef<number | undefined>(undefined),
     pending = useRef(0);
   const [history, update] = useState<{ undo: number; redo: number }>(),
-    [mode, choose] = useState('wand'),
+    [mode, choose] = useState<(typeof MODES)[number]['value']>('wand'),
     [size, resize] = useState(24),
     [hardness, adjust] = useState(80),
     [tolerance, limit] = useState(20),
     [edge, shrink] = useState(1);
   const [busy, wait] = useState(false),
-    [error, fail] = useState('');
+    [error, fail] = useState(''),
+    [fileName, setFileName] = useState('');
   useEffect(
     () => () => {
       worker.current?.terminate();
@@ -44,6 +56,7 @@ export default function Editor() {
     pending.current = 0;
     pointer.current = undefined;
     fail('');
+    setFileName('');
     const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     worker.current = w;
     wait(true);
@@ -53,6 +66,7 @@ export default function Editor() {
       worker.current = null;
       wait(false);
       update(undefined);
+      setFileName('');
       fail('Pilih JPG, PNG, atau WebP hingga 3 MP dan 15 MB.');
     }
     w.onerror = failed;
@@ -82,6 +96,7 @@ export default function Editor() {
       }
       target.width = bitmap.width;
       target.height = bitmap.height;
+      setFileName(file.name);
       post({ op: 'init', bitmap, result });
       bitmap = result = undefined;
     } catch {
@@ -110,19 +125,26 @@ export default function Editor() {
     post({ op: e.type === 'pointerup' ? 'end' : 'rollback' });
   }
   return (
-    <Studio title="Editor latar">
-      <label>
-        JPG, PNG, WebP · 3 MP
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void open(file);
-            e.target.value = '';
-          }}
-        />
-      </label>
+    <section className="local-tool route-card vision-glass image-workspace remove-bg-editor">
+      <h2 className="sr-only">Editor latar</h2>
+      <input
+        ref={picker}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void open(file);
+          e.target.value = '';
+        }}
+      />
+      <div className="image-workspace-header">
+        <button type="button" onClick={() => picker.current?.click()}>
+          <ImagePlus size={18} aria-hidden="true" />
+          {fileName ? 'Ganti gambar' : 'Pilih gambar'}
+        </button>
+        <p className="image-workspace-file" title={fileName || undefined}>{fileName || 'JPG, PNG, WebP · Maks. 3 MP'}</p>
+      </div>
       <canvas
         hidden={!history}
         ref={canvas}
@@ -150,14 +172,16 @@ export default function Editor() {
         onLostPointerCapture={end}
       />
       {error && <p role="alert">{error}</p>}
-      <label>
-        Alat
-        <select value={mode} onChange={(e) => choose(e.target.value)}>
-          <option value="wand">Hapus area sewarna</option>
-          <option value="erase">Kuas hapus</option>
-          <option value="restore">Kuas pulihkan</option>
-        </select>
-      </label>
+      <fieldset>
+        <legend>Alat</legend>
+        <div className="editor-options">
+          {MODES.map((tool) => (
+            <button key={tool.value} type="button" aria-pressed={mode === tool.value} onClick={() => choose(tool.value)}>
+              {tool.label}
+            </button>
+          ))}
+        </div>
+      </fieldset>
       {mode === 'wand' ? (
         <label>
           Toleransi {tolerance}
@@ -177,16 +201,16 @@ export default function Editor() {
       )}
       <fieldset disabled={!history || busy || pointer.current !== undefined}>
         <div className="pair">
-          <label>
-            Tepi
-            <select value={edge} onChange={(e) => shrink(+e.target.value)}>
+          <fieldset>
+            <legend>Tepi</legend>
+            <div className="editor-options">
               {[1, 2, 3].map((n) => (
-                <option key={n} value={n}>
+                <button key={n} type="button" aria-pressed={edge === n} onClick={() => shrink(n)}>
                   {n} px
-                </option>
+                </button>
               ))}
-            </select>
-          </label>
+            </div>
+          </fieldset>
           <button onClick={() => post({ op: 'refine', radius: edge })}>Rapikan tepi</button>
           <button disabled={!history?.undo} onClick={() => post({ op: 'undo' })}>
             Urungkan
@@ -197,14 +221,14 @@ export default function Editor() {
         </div>
         <button onClick={() => post({ op: 'reset' })}>Pulihkan gambar</button>
         <button
-          className="primary"
+          className="image-workspace-primary"
           onClick={() =>
             canvas.current?.toBlob((b) => (b ? save(b, 'lunar.png') : fail('Gagal membuat PNG.')))
           }
         >
-          Unduh PNG
+          <Download size={18} aria-hidden="true" /> Unduh PNG
         </button>
       </fieldset>
-    </Studio>
+    </section>
   );
 }

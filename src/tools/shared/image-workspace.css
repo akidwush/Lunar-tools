@@ -28,6 +28,8 @@ section.image-workspace {
   margin: 4px 0 0;
 }
 section.image-workspace :is(button, a) {
+  -webkit-appearance: none;
+  appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -45,12 +47,64 @@ section.image-workspace :is(button, a) {
   line-height: 1.25;
   text-align: center;
   text-decoration: none;
+  cursor: pointer;
   transition: background-color 160ms ease, transform 160ms ease;
 }
 .image-workspace :is(button, a) svg { flex-shrink: 0; }
 .image-workspace :is(button, a):active:not(:disabled) { transform: scale(.97); }
-.image-workspace button:disabled { opacity: .56; }
+.image-workspace button:disabled { opacity: .56; cursor: not-allowed; }
 .image-workspace :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.image-workspace input[type="file"][hidden] { display: none; }
+.image-workspace fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+section.image-workspace input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.image-workspace input[type="range"]:disabled { opacity: .56; cursor: not-allowed; }
+.image-workspace input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.image-workspace input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.image-workspace input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border: 2px solid var(--canvas);
+  border-radius: 50%;
+  background: var(--accent);
+  box-sizing: border-box;
+}
+.image-workspace input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--canvas);
+  border-radius: 50%;
+  background: var(--accent);
+  box-sizing: border-box;
+}
+@media (forced-colors: active) {
+  section.image-workspace {
+    --line: CanvasText;
+    --canvas: Canvas;
+    --accent: Highlight;
+  }
+  .image-workspace input[type="range"] { forced-color-adjust: none; }
+}
 .image-workspace-stage {
   display: grid;
   min-width: 0;

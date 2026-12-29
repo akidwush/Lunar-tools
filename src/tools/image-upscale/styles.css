@@ -44,13 +44,6 @@ section.image-workspace .upscale-toolbar button {
 }
 .upscale-compare { padding: 0 13px; border-top: 1px solid var(--line); }
 .upscale-compare input { flex: 1; }
-.upscale-page input[type=range] {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  accent-color: var(--accent);
-  margin: 0;
-}
 .upscale-settings {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

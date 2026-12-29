@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type FileChooser, type Locator, type Page } from '@playwright/test';
 import { psdFixture, psd16Fixture } from '../src/tools/anime-layer-splitter/fixture';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
@@ -20,6 +20,13 @@ async function openImageToolFromCatalog(page:Page,id:'image-upscale'|'remove-bg'
   const workspace=page.locator('.image-workspace');
   await expect(workspace).toBeVisible();
   return workspace;
+}
+async function attachImageUsingPicker(page: Page, workspace: Locator, file: Parameters<FileChooser['setFiles']>[0]) {
+  await expect(workspace.locator('input[type=file]')).toBeHidden();
+  const upload = workspace.getByRole('button', { name: 'Pilih gambar' });
+  await expect(upload).toHaveCSS('appearance', 'none');
+  const [picker] = await Promise.all([page.waitForEvent('filechooser'), upload.click()]);
+  await picker.setFiles(file);
 }
 async function chooseMotionLayer(page:Page,name:string){
   await page.getByRole('button',{name:/^Layer aktif/}).click();
@@ -205,19 +212,24 @@ test('local export and text actions', async ({ page }) => {
 });
 
 test('editor removes and restores the connected area', async ({ page }) => {
-  await open(page, 'remove-bg-editor');
-  await page.locator('input[type=file]').setInputFiles({
+  const workspace = await open(page, 'remove-bg-editor');
+  await attachImageUsingPicker(page, workspace, {
     name: 'solid.png',
     mimeType: 'image/png',
     buffer: await sharp({ create: { width: 50, height: 50, channels: 4, background: '#fdfdfd' } })
       .png()
       .toBuffer(),
   });
+  await expect(workspace.getByRole('combobox')).toHaveCount(0);
+  await expect(workspace.getByRole('slider')).toHaveCSS('appearance', 'none');
   const canvas = page.locator('canvas');
   const alpha = () =>
     canvas.evaluate((c) => (c as HTMLCanvasElement).getContext('2d')!.getImageData(25, 25, 1, 1).data[3]);
   await canvas.click();
   await expect.poll(alpha).toBe(0);
+  const radius = workspace.getByRole('group', { name: 'Tepi' }).getByRole('button', { name: '2 px' });
+  await radius.press('Enter');
+  await expect(radius).toHaveAttribute('aria-pressed', 'true');
   await page.getByText('Urungkan').click();
   await expect.poll(alpha).toBe(255);
 });
@@ -484,11 +496,10 @@ test('HD4 variant keeps native upload, actual dimensions, compare and download',
  const section=await openImageToolFromCatalog(page,'image-upscale');
  await expect(section.getByText('Image HD Enhancer V4 · Skala otomatis')).toBeVisible();
  await expect(section.getByLabel('Skala',{exact:true})).toHaveCount(0);
- await expect(section.getByRole('button',{name:'Pilih gambar'})).toBeVisible();
- await section.locator('input[type=file]').setInputFiles({name:'source.png',mimeType:'image/png',buffer:source});
+ await attachImageUsingPicker(page,section,{name:'source.png',mimeType:'image/png',buffer:source});
  await section.getByRole('button',{name:'Tingkatkan gambar'}).click();
  await expect(section.getByText('8 × 6 → 20 × 15 (2.5×)')).toBeVisible();
- await expect(section.getByLabel('Perbandingan gambar')).toBeVisible();
+ await expect(section.getByLabel('Perbandingan gambar')).toHaveCSS('appearance','none');
  const [download]=await Promise.all([page.waitForEvent('download'),section.getByRole('link',{name:'Unduh'}).click()]);
  expect(download.suggestedFilename()).toBe('upscale.webp');
  expect(executions).toBe(1);
@@ -625,7 +636,7 @@ test('Remove BG uses real local inference and hands the original and matte to th
   await expect.poll(async () => (await pixel())[3]).toBeLessThan(40);
   const bounds = await canvas.boundingBox();
   if (!bounds) throw Error('Editor canvas has no bounds');
-  await page.getByLabel('Alat').selectOption('restore');
+  await page.getByRole('group', { name: 'Alat' }).getByRole('button', { name: 'Kuas pulihkan' }).click();
   await canvas.click({ position: { x: 10 * bounds.width / 256, y: 10 * bounds.height / 192 } });
   await expect.poll(pixel).toEqual([128, 196, 230, 255]);
   await page.getByRole('button', { name: 'Urungkan' }).click();
@@ -675,7 +686,7 @@ test('Remove BG resizes a camera JPEG with EXIF orientation for download and edi
   const pixel = () => canvas.evaluate((element: HTMLCanvasElement) =>
     element.getContext('2d')?.getImageData(100, 100, 1, 1).data[3]);
   await expect.poll(pixel).toBeLessThan(40);
-  await page.getByLabel('Alat').selectOption('restore');
+  await page.getByRole('group', { name: 'Alat' }).getByRole('button', { name: 'Kuas pulihkan' }).click();
   const bounds = await canvas.boundingBox();
   if (!bounds) throw Error('Editor canvas has no bounds');
   await canvas.click({ position: { x: 100 * bounds.width / info.width, y: 100 * bounds.height / info.height } });
@@ -719,9 +730,9 @@ test('Remove BG V4 uses configured Vector AI, respects quota and transfers trans
   calls++;expect(r.request().postDataJSON()).toEqual({imageData:'data:image/png;base64,'+source.toString('base64')});
   return quota?r.fulfill({status:429,json:{error:'REMOVE_BG_RATE_LIMITED'}}):r.fulfill({json:{engine:'vector-ink-v4',imageData:'data:image/png;base64,'+output.toString('base64'),width,height}});
  });
- await openImageToolFromCatalog(page,'remove-bg');
+ const workspace=await openImageToolFromCatalog(page,'remove-bg');
  await expect(page.getByRole('button',{name:'Vector AI · Online'})).toHaveAttribute('aria-pressed','true');
- await page.locator('input[type=file]').setInputFiles({name:'shape.png',mimeType:'image/png',buffer:source});
+ await attachImageUsingPicker(page,workspace,{name:'shape.png',mimeType:'image/png',buffer:source});
  await page.getByRole('button',{name:'Hapus latar'}).click();
  await expect(page.getByRole('alert')).toContainText('Batas Vector AI tercapai');
  expect(calls).toBe(1);
@@ -746,7 +757,7 @@ test('Remove BG V4 uses configured Vector AI, respects quota and transfers trans
  const pixel=()=>canvas.evaluate((el:HTMLCanvasElement)=>Array.from(el.getContext('2d')?.getImageData(2,2,1,1).data??[]));
  await expect.poll(async()=>(await pixel())[3]).toBe(0);
  const bounds=await canvas.boundingBox();if(!bounds)throw Error('Missing canvas bounds');
- await page.getByLabel('Alat').selectOption('restore');
+ await page.getByRole('group', { name: 'Alat' }).getByRole('button', { name: 'Kuas pulihkan' }).click();
  await canvas.click({position:{x:2*bounds.width/width,y:2*bounds.height/height}});
  await expect.poll(pixel).toEqual([100,140,225,255]);
 });
