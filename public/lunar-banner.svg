@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none">
+  <rect width="1280" height="720" fill="#242228"/>
+  <circle cx="1014" cy="360" r="266" stroke="#39363f" stroke-width="3"/>
+  <circle cx="1014" cy="360" r="213" stroke="#4c4558" stroke-width="3"/>
+  <path d="M1060 139a225 225 0 1 0 170 360 224 224 0 0 1-170-360Z" fill="#c6a5f3"/>
+  <path d="M81 478h121" stroke="#c6a5f3" stroke-width="7" stroke-linecap="round"/>
+  <text x="79" y="281" fill="#f7f6f8" font-family="Noto Sans, sans-serif" font-size="113" font-weight="700" letter-spacing="-5">Lunar</text>
+  <text x="79" y="411" fill="#f7f6f8" font-family="Noto Sans, sans-serif" font-size="113" font-weight="700" letter-spacing="-5">Tools</text>
+</svg>

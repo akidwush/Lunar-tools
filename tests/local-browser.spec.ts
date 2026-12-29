@@ -458,6 +458,31 @@ test('HTML to Video previews native WebGL, stops and rejects external scripts', 
   await expect(page.locator('iframe[sandbox]')).toHaveCount(0);
 });
 
+test('HD4 variant keeps native upload, actual dimensions, compare and download',async({page})=>{
+ const source=await sharp({create:{width:8,height:6,channels:4,background:'#663399'}}).png().toBuffer();
+ const result=await sharp({create:{width:20,height:15,channels:4,background:'#663399'}}).webp().toBuffer();
+ let executions=0;
+ await page.setViewportSize({width:390,height:844});
+ await page.route('**/api/tools/image-upscale/config',route=>route.fulfill({json:{available:true,mode:'hd4'}}));
+ await page.route('**/api/tools/image-upscale/execute',route=>{
+  executions++;
+  expect(route.request().postDataJSON()).toEqual({action:'enhance-v4',imageData:'data:image/png;base64,'+source.toString('base64')});
+  return route.fulfill({json:{state:'success',engine:'hd4',imageData:'data:image/webp;base64,'+result.toString('base64'),width:20,height:15,actualScale:2.5}});
+ });
+ const section=await open(page,'image-upscale');
+ await expect(section.getByText('Image HD Enhancer V4 · Skala otomatis')).toBeVisible();
+ await expect(section.getByLabel('Skala',{exact:true})).toHaveCount(0);
+ await section.locator('input[type=file]').setInputFiles({name:'source.png',mimeType:'image/png',buffer:source});
+ await section.getByRole('button',{name:'Tingkatkan gambar'}).click();
+ await expect(section.getByText('8 × 6 → 20 × 15 (2.5×)')).toBeVisible();
+ await expect(section.getByLabel('Perbandingan gambar')).toBeVisible();
+ const [download]=await Promise.all([page.waitForEvent('download'),section.getByRole('link',{name:'Unduh'}).click()]);
+ expect(download.suggestedFilename()).toBe('upscale.webp');
+ expect(executions).toBe(1);
+ await page.screenshot({path:'artifacts/local/hd4-result-390.png',fullPage:true});
+});
+
+
 test('BMKG uses same-origin execution and displays forecast', async ({ page }) => {
   await page.route('**/api/tools/bmkg/execute', (route) => {
     expect(route.request().postDataJSON()).toEqual({ section: 'weather', adm4: '31.71.03.1001' });
@@ -479,11 +504,11 @@ test('catalog shows the same IDs before and after login', async ({ page }) => {
   for (const role of ['guest', 'member', 'vvip']) {
     await page.route('**/api/catalog', (route) => route.fulfill({ json: catalog(role) }));
     await page.goto('http://127.0.0.1:5173/');
-    await page.getByRole('button', { name: 'Lainnya' }).click();
+    await page.getByRole('button', { name: /Semua Tools \(\d+\)/ }).click();
     const icons = page.locator('[data-tool-icon]');
     await expect(icons).toHaveCount(implementedTools.length);
-    expect(await icons.evaluateAll((items) => items.map((i) => i.getAttribute('data-tool-icon')))).toEqual(
-      implementedTools.map((t) => t.id),
+    expect((await icons.evaluateAll((items) => items.map((i) => i.getAttribute('data-tool-icon')))).sort()).toEqual(
+      implementedTools.map((t) => t.id).sort(),
     );
     await page.unroute('**/api/catalog');
   }
@@ -1641,7 +1666,7 @@ test('catalog filters survive opening a tool and controls stay usable on narrow 
   await page.goto('http://127.0.0.1:5173/');
   const catalog = page.getByRole('list', { name: 'Grid tools' });
   const search = page.getByRole('searchbox', { name: 'Cari tools' });
-  await expect(catalog.getByRole('button')).toHaveCount(6);
+  await expect(catalog.getByRole('button')).toHaveCount(12);
 
   for (const width of [360, 390, 412, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -1651,15 +1676,16 @@ test('catalog filters survive opening a tool and controls stay usable on narrow 
       return rect.width >= 44 && rect.height >= 44;
     }))).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await expect(catalog.locator('svg[data-tool-icon][aria-hidden=true][stroke-width="1.75"]')).toHaveCount(6);
+    await expect(catalog.locator('svg[data-tool-icon][aria-hidden=true][stroke-width="2"]')).toHaveCount(11);
     await page.screenshot({ path: 'artifacts/local/catalog-refinement-' + width + '.png', fullPage: true });
   }
 
   await page.setViewportSize({ width: 360, height: 800 });
-  const category = page.getByRole('button', { name: 'Tools', exact: true });
+  await page.getByRole('button', { name: /Semua Tools \(\d+\)/ }).click();
+  const category = page.getByRole('group', { name: 'Kategori' }).getByRole('button', { name: 'Tools', exact: true });
   await category.click();
   await search.fill('Motion 2D');
-  const tool = catalog.getByRole('button', { name: 'Motion 2D', exact: true });
+  const tool = page.getByRole('list', { name: 'Kategori Tools' }).getByRole('button', { name: 'Motion 2D', exact: true });
   await expect(tool).toBeVisible();
   await tool.press('Enter');
   await expect(page.getByRole('heading', { name: 'Motion 2D', level: 1 })).toBeFocused();
@@ -1699,7 +1725,8 @@ test('public menu and account form keep the login flow on a mobile viewport', as
   await expect(page.locator('form').getByRole('button', { name: 'Masuk' })).toBeEnabled();
   await page.screenshot({ path: 'artifacts/local/account-login-390.png', fullPage: true });
   await page.locator('form').getByRole('button', { name: 'Masuk' }).click();
-  await expect(page.getByRole('heading', { name: 'Katalog tool' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Grid tools' })).toBeVisible();
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Profil', exact: true })).toBeVisible();
 });
@@ -1718,29 +1745,179 @@ test('the configured catalog banner stays 16:9 on mobile and desktop', async ({ 
     if (!box) throw new Error('Catalog banner is missing');
     expect(box.width / box.height).toBeCloseTo(16 / 9, 2);
     expect(box.width).toBeLessThanOrEqual(width);
+    const actions=await page.locator('.launcher-shortcuts').boundingBox();
+    expect(actions?.y).toBeGreaterThan(box.y+box.height-1);
   }
 });
 
-test('HD4 variant keeps native upload, actual dimensions, compare and download',async({page})=>{
- const source=await sharp({create:{width:8,height:6,channels:4,background:'#663399'}}).png().toBuffer();
- const result=await sharp({create:{width:20,height:15,channels:4,background:'#663399'}}).webp().toBuffer();
- let executions=0;
- await page.setViewportSize({width:390,height:844});
- await page.route('**/api/tools/image-upscale/config',route=>route.fulfill({json:{available:true,mode:'hd4'}}));
- await page.route('**/api/tools/image-upscale/execute',route=>{
-  executions++;
-  expect(route.request().postDataJSON()).toEqual({action:'enhance-v4',imageData:'data:image/png;base64,'+source.toString('base64')});
-  return route.fulfill({json:{state:'success',engine:'hd4',imageData:'data:image/webp;base64,'+result.toString('base64'),width:20,height:15,actualScale:2.5}});
- });
- const section=await open(page,'image-upscale');
- await expect(section.getByText('Image HD Enhancer V4 · Skala otomatis')).toBeVisible();
- await expect(section.getByLabel('Skala',{exact:true})).toHaveCount(0);
- await section.locator('input[type=file]').setInputFiles({name:'source.png',mimeType:'image/png',buffer:source});
- await section.getByRole('button',{name:'Tingkatkan gambar'}).click();
- await expect(section.getByText('8 × 6 → 20 × 15 (2.5×)')).toBeVisible();
- await expect(section.getByLabel('Perbandingan gambar')).toBeVisible();
- const [download]=await Promise.all([page.waitForEvent('download'),section.getByRole('link',{name:'Unduh'}).click()]);
- expect(download.suggestedFilename()).toBe('upscale.webp');
- expect(executions).toBe(1);
- await page.screenshot({path:'artifacts/local/hd4-result-390.png',fullPage:true});
+test('launcher opens grouped tools, respects recent activity, and keeps profile navigation accessible', async ({page})=>{
+  await page.route('**/api/session',route=>route.fulfill({json:{role:'member',user:{email:'member@example.invalid'},profile:{suspended:false,vvip_until:null}}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('http://127.0.0.1:5173/');
+  const nav=page.getByRole('navigation',{name:'Navigasi utama'});
+  await expect(nav.getByRole('button',{name:'Home'})).toHaveAttribute('aria-current','page');
+  await expect(page.locator('.launcher-grid-three')).toHaveCSS('grid-template-columns',/^[0-9.]+px [0-9.]+px [0-9.]+px$/);
+  await page.getByRole('button',{name:/Semua Tools \(\d+\)/}).click();
+  await expect(page.getByRole('heading',{name:'Semua Tools',exact:true})).toBeFocused();
+  await expect(page.locator('.launcher-grid-four').first()).toHaveCSS('grid-template-columns',/^[0-9.]+px [0-9.]+px [0-9.]+px [0-9.]+px$/);
+  await expect(nav).toHaveCount(0);
+  await page.screenshot({path:'artifacts/local/launcher-all-390.png',fullPage:true});
+  await expect(page.getByRole('button',{name:'Tutup semua tools'})).toBeVisible();
+  await page.getByRole('button',{name:'Tutup semua tools'}).click();
+  await expect(nav.getByRole('button',{name:'Home'})).toHaveAttribute('aria-current','page');
+  await nav.getByRole('button',{name:'Menu'}).click();
+  await expect(page.getByRole('heading',{name:'Saya'})).toBeVisible();
+  await expect(nav.getByRole('button',{name:'Menu'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Menu utama'}).getByRole('button',{name:'Profil'})).toBeVisible();
+  await expect(page.getByText('member@example.invalid',{exact:true})).toBeVisible();
+  await page.screenshot({path:'artifacts/local/launcher-me-390.png'});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('launcher interaction feedback responds to click, typing and reduced motion',async({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('http://127.0.0.1:5173/');
+  const home=page.getByRole('navigation',{name:'Navigasi utama'}).getByRole('button',{name:'Home'});
+  await expect(home).toBeVisible();
+  const bounds=await home.boundingBox();
+  if(!bounds)throw Error('Missing home control');
+  await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+  await page.mouse.down();
+  await expect(home).toHaveAttribute('data-lunar-pressed','');
+  await page.mouse.up();
+  await expect(home).not.toHaveAttribute('data-lunar-pressed','');
+  await expect(home).toHaveAttribute('data-lunar-clicked','');
+  const search=page.getByRole('searchbox',{name:'Cari tools'});
+  await search.fill('Motion');
+  await expect(search).toHaveAttribute('data-lunar-editing','');
+  await expect(search).toHaveValue('Motion');
+  await expect(search).not.toHaveAttribute('data-lunar-editing','',{timeout:1500});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await search.fill('QR');
+  await expect(search).not.toHaveAttribute('data-lunar-editing','');
+  await expect(search).toHaveValue('QR');
+  await expect(page.locator('.launcher-shell')).toHaveCSS('animation-name','none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto('http://127.0.0.1:5173/login');
+  const email=page.getByLabel('Email');
+  await email.fill('motion@example.invalid');
+  await expect(email).toHaveAttribute('data-lunar-editing','');
+  await expect(email).toHaveValue('motion@example.invalid');
+});
+
+test('touch swipe follows the launcher without opening tiles or hijacking vertical gestures',async({browser})=>{
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'no-preference',recordVideo:{dir:'artifacts/motion',size:{width:390,height:844}}});
+  const page=await context.newPage();
+  try{
+    await page.addInitScript(()=>{
+      const trace:unknown[]=[];
+      Object.assign(window,{__lunarTouchTrace:trace});
+      for(const type of ['touchstart','touchmove','touchend','touchcancel','pointerdown','pointermove','pointerup','pointercancel','gotpointercapture','lostpointercapture','mousedown','mouseup','click','hashchange']){
+        document.addEventListener(type,event=>{
+          const node=event.target instanceof Element?event.target:null;
+          const button=node?.closest('button');
+          const pointer=event instanceof MouseEvent?event:null;
+          const touch=event instanceof TouchEvent?event.changedTouches[0]:null;
+          const entry={type,t:Math.round(performance.now()),target:node?.tagName,button:button?.getAttribute('aria-label')??button?.textContent?.trim().slice(0,50),className:node?.getAttribute('class')?.slice(0,100),x:pointer?.clientX??touch?.clientX,y:pointer?.clientY??touch?.clientY,hash:location.hash,scrollY,pointerType:event instanceof PointerEvent?event.pointerType:undefined,defaultPrevented:event.defaultPrevented};
+          queueMicrotask(()=>{entry.defaultPrevented=event.defaultPrevented;trace.push(entry);if(trace.length>150)trace.shift()});
+        },{capture:true,passive:true});
+      }
+    });
+    await page.route('**/api/**',route=>route.fulfill({json:route.request().url().endsWith('/catalog')?catalog('member'):{allowed:true}}));
+    await page.goto('http://127.0.0.1:5173/');
+    await expect(page.locator('.launcher-home')).toBeVisible();
+    const cdp=await context.newCDPSession(page);
+    const touch=async(type:'touchStart'|'touchMove'|'touchEnd',x:number,y:number)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]});
+    // Cross the launcher horizontally, starting over a tool tile.
+    await touch('touchStart',321,350);
+    await touch('touchMove',294,350);
+    await touch('touchMove',224,350);
+    await expect(page.locator('.launcher-home')).toHaveAttribute('data-lunar-dragging','');
+    await touch('touchMove',116,350);
+    await touch('touchEnd',116,350);
+    await expect(page).toHaveURL(/#\/all-tools$/);
+    await expect(page.getByRole('heading',{name:'Semua Tools',exact:true})).toBeVisible();
+    // A vertical drag in the grouped catalog must remain ordinary scrolling.
+    await touch('touchStart',192,650);
+    await touch('touchMove',194,570);
+    await touch('touchMove',195,420);
+    await touch('touchEnd',195,420);
+    await expect(page).toHaveURL(/#\/all-tools$/);
+    await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(0);
+    // Real touchscreen scrolling can continue under momentum after touchEnd.
+    // Wait for a stable scroll position before starting the next distinct gesture.
+    await expect.poll(()=>page.evaluate(async()=>{
+      const before=scrollY;
+      await new Promise<void>(resolve=>setTimeout(resolve,100));
+      return Math.abs(scrollY-before)<1;
+    })).toBe(true);
+    // Swipe right to Home, then use explicit navigation to the profile.
+    await touch('touchStart',65,380);
+    await touch('touchMove',100,380);
+    await touch('touchMove',190,380);
+    await touch('touchMove',290,380);
+    await touch('touchEnd',290,380);
+    await expect(page.locator('.launcher-home')).toBeVisible();
+    await expect(page.locator('.local-tool')).toHaveCount(0);
+    await page.locator('.launcher-home').evaluate(async node=>{await Promise.all(node.getAnimations().map(animation=>animation.finished.catch(()=>undefined)));});
+    const menu=page.getByRole('button',{name:'Menu',exact:true});
+    await expect(menu).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(0);
+    // Use the same CDP touchscreen source for this separate tap; no mouse fallback.
+    const box=await menu.boundingBox();
+    if(!box)throw new Error('Missing mobile bottom navigation bounds');
+    const x=box.x+box.width/2,y=box.y+box.height/2;
+    await expect.poll(()=>page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('button')?.getAttribute('aria-label'),{x,y})).toBe('Menu');
+    // A deliberate lateral drag across the nav must not activate it.
+    await touch('touchStart',x,y);
+    await touch('touchMove',x-45,y);
+    await touch('touchEnd',x-45,y);
+    await expect(page.locator('.launcher-home')).toBeVisible();
+    await expect(page).toHaveURL(/#\/$/);
+    // A separate single touch now activates the nav even if Chromium suppresses click.
+    await touch('touchStart',x,y);
+    await touch('touchEnd',x,y);
+    await expect(page.getByRole('heading',{name:'Saya'})).toBeVisible();
+    await page.getByRole('navigation',{name:'Navigasi utama'}).getByRole('button',{name:'Home'}).tap();
+    const search=page.getByRole('searchbox',{name:'Cari tools'});
+    await search.pressSequentially('Motion',{delay:80});
+    await expect(search).toHaveValue('Motion');
+    await expect(search).toHaveAttribute('data-lunar-editing','');
+    await expect(search).not.toHaveAttribute('data-lunar-editing','',{timeout:1500});
+  }catch(error){
+    console.log('TOUCH TRACE',JSON.stringify(await page.evaluate(()=>({events:(window as unknown as {__lunarTouchTrace:unknown[]}).__lunarTouchTrace,viewport:{width:visualViewport?.width,height:visualViewport?.height,scale:visualViewport?.scale,offsetTop:visualViewport?.offsetTop},hash:location.hash,scrollY})),null,2));
+    throw error;
+  }finally{await context.close();}
+});
+
+test('banner displays a muted short video above the shortcuts and falls back after media failure', async ({page})=>{
+  const url='https://example.invalid/lunar-banner.webm';
+  const fixture=Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAICEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggHs7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAf0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIQm5Pj5j5uKKcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QO5rKA4JCwgRC6gRCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIQm5Pj5j5uKJnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjUwMDAwMDAwMAAfQ7Z1xOeBAKOogQAAgBACAJ0BKhAAEAAARwiFhYiFhIgCAgAMDiEA/v78OB+rSaRIAKOVgQD6ALEBAAEQEAAYABhYL/QACAAAHFO7a5G7j7OBALeK94EB8YIBo/CBAw==','base64');
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  let unavailable=false;
+  await page.route('**/api/website',route=>route.fulfill({json:{settings:{video:url},announcements:[]}}));
+  await page.route(url,route=>unavailable?route.fulfill({status:404}):route.fulfill({contentType:'video/webm',body:fixture}));
+  await page.goto('http://127.0.0.1:5173/');
+  const hero=page.getByRole('region',{name:'Banner website'});
+  const video=hero.locator('video');
+  await expect(video).toHaveJSProperty('muted',true);
+  await expect(video).toHaveJSProperty('playsInline',true);
+  await expect(video).toHaveJSProperty('controls',true);
+  await expect.poll(()=>video.evaluate(el=>(el as HTMLVideoElement).videoWidth)).toBe(16);
+  await expect.poll(()=>video.evaluate(el=>(el as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
+  const frame=await hero.boundingBox(), shortcuts=await page.locator('.launcher-shortcuts').boundingBox();
+  expect(frame?.width).toBeGreaterThan(0);
+  if(!frame||!shortcuts)throw new Error('Banner or shortcuts missing');
+  expect(frame.width/frame.height).toBeCloseTo(16/9,2);
+  expect(shortcuts.y).toBeGreaterThan(frame.y+frame.height-1);
+  await page.screenshot({path:'artifacts/local/banner-video-390.png'});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.reload();
+  await expect(video).toHaveJSProperty('paused',true);
+  unavailable=true;
+  await page.reload();
+  await expect(hero.locator('img')).toHaveAttribute('src','/lunar-banner.svg');
+  await expect(hero.locator('img')).toHaveJSProperty('naturalWidth',1280);
 });

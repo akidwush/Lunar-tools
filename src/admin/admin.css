@@ -550,3 +550,14 @@
     grid-row: 1;
   }
 }
+
+/* Admin inherits the launcher palette, not its public icon-grid layout. */
+.admin-core{
+  --admin-bg:#19181a;--admin-surface:#2a282c;--admin-line:#403d43;--admin-accent:#c6a5f3;--admin-text:#f7f6f8;--admin-muted:#bbb7bf;
+}
+body:has(.admin-core){background:#19181a}
+.admin-core .admin-panel.vision-glass{background:#222123;border-color:#37353a;border-radius:15px}
+.admin-core .admin-drawer{background:#222123}
+.admin-core nav button{border-radius:12px}
+.admin-core nav button[aria-current=page]{background:#353039;color:#f7f6f8}
+.admin-core nav button[aria-current=page] svg{color:#c6a5f3}
