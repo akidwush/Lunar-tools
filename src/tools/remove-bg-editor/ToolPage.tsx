@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { Download, ImagePlus } from 'lucide-react';
+import { Brush, Download, Eraser, Hand, ImagePlus, Redo2, RotateCcw, ScanLine, Undo2 } from 'lucide-react';
 import { save } from '../shared/Local';
 import type { Command, Reply } from './worker';
 import { claimEditorTransfer } from './transfer';
+import { ImageZoom, useImagePreview } from '../shared/image-preview';
 import '../shared/image-workspace.css';
 import './styles.css';
 
 const MODES = [
-  { value: 'wand', label: 'Hapus area sewarna' },
-  { value: 'erase', label: 'Kuas hapus' },
-  { value: 'restore', label: 'Kuas pulihkan' },
+  { value: 'wand', label: 'Hapus area sewarna', Icon: ScanLine },
+  { value: 'erase', label: 'Kuas hapus', Icon: Eraser },
+  { value: 'restore', label: 'Kuas pulihkan', Icon: Brush },
 ] as const;
 
 export default function Editor() {
@@ -17,7 +18,9 @@ export default function Editor() {
     picker = useRef<HTMLInputElement>(null),
     worker = useRef<Worker | null>(null),
     pointer = useRef<number | undefined>(undefined),
-    pending = useRef(0);
+    pending = useRef(0),
+    queued = useRef<Extract<Command, { op: 'stroke' }>['points']>([]),
+    frame = useRef(0);
   const [history, update] = useState<{ undo: number; redo: number }>(),
     [mode, choose] = useState<(typeof MODES)[number]['value']>('wand'),
     [size, resize] = useState(24),
@@ -26,9 +29,19 @@ export default function Editor() {
     [edge, shrink] = useState(1);
   const [busy, wait] = useState(false),
     [error, fail] = useState(''),
-    [fileName, setFileName] = useState('');
+    [fileName, setFileName] = useState(''),
+    [dimensions, setDimensions] = useState<{ width: number; height: number }>(),
+    [moving, setMoving] = useState(false);
+  const viewport = useImagePreview(Boolean(history) && moving);
+
+  function clearStroke() {
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+    queued.current = [];
+  }
   useEffect(
     () => () => {
+      clearStroke();
       worker.current?.terminate();
       worker.current = null;
     },
@@ -52,12 +65,24 @@ export default function Editor() {
   }, []);
   async function open(file: File, cutout?: Blob) {
     worker.current?.terminate();
+    worker.current = null;
+    clearStroke();
+    viewport.fit();
+    setMoving(false);
+    setDimensions(undefined);
     update(undefined);
     pending.current = 0;
     pointer.current = undefined;
     fail('');
     setFileName('');
-    const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    let w: Worker;
+    try {
+      w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      wait(false);
+      fail('Editor tidak dapat memulai pemrosesan lokal.');
+      return;
+    }
     worker.current = w;
     wait(true);
     function failed() {
@@ -67,6 +92,9 @@ export default function Editor() {
       wait(false);
       update(undefined);
       setFileName('');
+      setDimensions(undefined);
+      clearStroke();
+      pointer.current = undefined;
       fail('Pilih JPG, PNG, atau WebP hingga 3 MP dan 15 MB.');
     }
     w.onerror = failed;
@@ -97,6 +125,7 @@ export default function Editor() {
       target.width = bitmap.width;
       target.height = bitmap.height;
       setFileName(file.name);
+      setDimensions({ width: bitmap.width, height: bitmap.height });
       post({ op: 'init', bitmap, result });
       bitmap = result = undefined;
     } catch {
@@ -106,23 +135,39 @@ export default function Editor() {
       result?.close();
     }
   }
-  function draw(e: PointerEvent<HTMLCanvasElement>) {
-    const target = e.currentTarget,
-      box = target.getBoundingClientRect();
-    const x = ((e.clientX - box.left) * target.width) / box.width,
-      y = ((e.clientY - box.top) * target.height) / box.height;
-    if (mode === 'wand') post({ op: 'wand', x, y, tolerance });
-    else
-      post({
-        op: 'stroke',
-        points: [{ x, y }],
-        options: { mode, radius: size / 2, hardness: hardness / 100 },
-      });
+  function flushStroke() {
+    const points = queued.current;
+    clearStroke();
+    if (points.length) post({
+      op: 'stroke', points,
+      options: { mode, radius: size / 2, hardness: hardness / 100 },
+    });
   }
+
+  function draw(e: PointerEvent<HTMLCanvasElement>) {
+    const target = e.currentTarget;
+    const box = target.getBoundingClientRect();
+    const x = ((e.clientX - box.left) * target.width) / box.width;
+    const y = ((e.clientY - box.top) * target.height) / box.height;
+    if (mode === 'wand') {
+      post({ op: 'wand', x, y, tolerance });
+      return;
+    }
+    queued.current.push({ x, y });
+    if (queued.current.length >= 256) flushStroke();
+    else if (!frame.current) frame.current = requestAnimationFrame(flushStroke);
+  }
+
   function end(e: PointerEvent<HTMLCanvasElement>) {
     if (e.pointerId !== pointer.current) return;
     pointer.current = undefined;
-    post({ op: e.type === 'pointerup' ? 'end' : 'rollback' });
+    if (e.type === 'pointerup') {
+      flushStroke();
+      post({ op: 'end' });
+    } else {
+      clearStroke();
+      post({ op: 'rollback' });
+    }
   }
   return (
     <section className="local-tool route-card vision-glass image-workspace remove-bg-editor">
@@ -138,46 +183,54 @@ export default function Editor() {
           e.target.value = '';
         }}
       />
-      <div className="image-workspace-header">
-        <button type="button" onClick={() => picker.current?.click()}>
-          <ImagePlus size={18} aria-hidden="true" />
-          {fileName ? 'Ganti gambar' : 'Pilih gambar'}
+      {fileName && <div className="image-workspace-header">
+        <p className="image-workspace-file" title={fileName}>{fileName}</p>
+        <button type="button" disabled={busy} onClick={() => picker.current?.click()}>
+          <ImagePlus size={18} aria-hidden="true" /> Ganti gambar
         </button>
-        <p className="image-workspace-file" title={fileName || undefined}>{fileName || 'JPG, PNG, WebP · Maks. 3 MP'}</p>
+      </div>}
+      <div className="image-workspace-stage">
+        <div ref={viewport.viewport} {...viewport.handlers}
+          className={'image-workspace-canvas editor-stage' + (moving && history ? ' is-pannable' : '')}>
+          {!history && (busy
+            ? <p role="status" className="image-workspace-feedback">Memuat gambar…</p>
+            : <button type="button" className="image-workspace-upload" onClick={() => picker.current?.click()}>
+              <ImagePlus size={27} aria-hidden="true" /> <span>Pilih gambar</span><small>JPG, PNG, WebP · Maks. 3 MP</small>
+            </button>)}
+          <div className="editor-document" hidden={!history}
+            style={{ width: dimensions ? 'min(100%, calc(var(--workspace-height) * ' + dimensions.width / dimensions.height + '))' : undefined,
+              ...viewport.style }}>
+            <canvas ref={canvas} aria-label="Kanvas gambar" className={moving ? 'editor-pan' : ''}
+              onPointerDown={(e) => {
+                if (moving || busy || pointer.current !== undefined || e.button !== 0) return;
+                if (mode !== 'wand') {
+                  pointer.current = e.pointerId;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  post({ op: 'begin' });
+                }
+                draw(e);
+              }}
+              onPointerMove={(e) => { if (!moving && pointer.current === e.pointerId) draw(e); }}
+              onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}/>
+          </div>
+        </div>
+        {history && dimensions && <div className="image-workspace-meta">
+          <span>{dimensions.width} × {dimensions.height} px</span>
+        </div>}
       </div>
-      <canvas
-        hidden={!history}
-        ref={canvas}
-        aria-label="Kanvas gambar"
-        style={{
-          width: '100%',
-          touchAction: 'none',
-          cursor: 'crosshair',
-          background: 'repeating-conic-gradient(#463951 0 25%,#2b2435 0 50%) 0/20px 20px',
-        }}
-        onPointerDown={(e) => {
-          if (pointer.current !== undefined || e.button !== 0) return;
-          if (mode !== 'wand') {
-            pointer.current = e.pointerId;
-            e.currentTarget.setPointerCapture(e.pointerId);
-            post({ op: 'begin' });
-          }
-          draw(e);
-        }}
-        onPointerMove={(e) => {
-          if (pointer.current === e.pointerId) draw(e);
-        }}
-        onPointerUp={end}
-        onPointerCancel={end}
-        onLostPointerCapture={end}
-      />
+      {history && <div className="editor-toolbar">
+        <ImageZoom preview={viewport}/>
+        <button type="button" disabled={busy} aria-pressed={moving} onClick={() => setMoving(!moving)}>
+          <Hand size={18} aria-hidden="true" /> Geser kanvas
+        </button>
+      </div>}
       {error && <p role="alert">{error}</p>}
       <fieldset>
         <legend>Alat</legend>
         <div className="editor-options">
-          {MODES.map((tool) => (
-            <button key={tool.value} type="button" aria-pressed={mode === tool.value} onClick={() => choose(tool.value)}>
-              {tool.label}
+          {MODES.map(({value, label, Icon}) => (
+            <button key={value} type="button" aria-pressed={mode === value} disabled={busy} onClick={() => {choose(value);setMoving(false);}}>
+              <Icon size={17} aria-hidden="true" /> {label}
             </button>
           ))}
         </div>
@@ -185,17 +238,17 @@ export default function Editor() {
       {mode === 'wand' ? (
         <label>
           Toleransi {tolerance}
-          <input type="range" value={tolerance} onChange={(e) => limit(+e.target.value)} />
+          <input aria-label="Toleransi" type="range" disabled={busy} value={tolerance} onChange={(e) => limit(+e.target.value)} />
         </label>
       ) : (
         <>
           <label>
             Diameter {size} px
-            <input type="range" min="2" max="160" value={size} onChange={(e) => resize(+e.target.value)} />
+            <input aria-label="Diameter" type="range" disabled={busy} min="2" max="160" value={size} onChange={(e) => resize(+e.target.value)} />
           </label>
           <label>
             Kekerasan {hardness}%
-            <input type="range" value={hardness} onChange={(e) => adjust(+e.target.value)} />
+            <input aria-label="Kekerasan" type="range" disabled={busy} value={hardness} onChange={(e) => adjust(+e.target.value)} />
           </label>
         </>
       )}
@@ -203,7 +256,7 @@ export default function Editor() {
         <div className="pair">
           <fieldset>
             <legend>Tepi</legend>
-            <div className="editor-options">
+            <div className="editor-edge-options">
               {[1, 2, 3].map((n) => (
                 <button key={n} type="button" aria-pressed={edge === n} onClick={() => shrink(n)}>
                   {n} px
@@ -213,13 +266,13 @@ export default function Editor() {
           </fieldset>
           <button onClick={() => post({ op: 'refine', radius: edge })}>Rapikan tepi</button>
           <button disabled={!history?.undo} onClick={() => post({ op: 'undo' })}>
-            Urungkan
+            <Undo2 size={18} aria-hidden="true" /> Urungkan
           </button>
           <button disabled={!history?.redo} onClick={() => post({ op: 'redo' })}>
-            Ulangi
+            <Redo2 size={18} aria-hidden="true" /> Ulangi
           </button>
         </div>
-        <button onClick={() => post({ op: 'reset' })}>Pulihkan gambar</button>
+        <button onClick={() => post({ op: 'reset' })}><RotateCcw size={18} aria-hidden="true" /> Pulihkan gambar</button>
         <button
           className="image-workspace-primary"
           onClick={() =>

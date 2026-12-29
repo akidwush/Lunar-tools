@@ -48,10 +48,9 @@ section.image-workspace :is(button, a) {
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 160ms ease, transform 160ms ease;
+  touch-action: manipulation;
 }
 .image-workspace :is(button, a) svg { flex-shrink: 0; }
-.image-workspace :is(button, a):active:not(:disabled) { transform: scale(.97); }
 .image-workspace button:disabled { opacity: .56; cursor: not-allowed; }
 .image-workspace :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .image-workspace input[type="file"][hidden] { display: none; }
@@ -117,11 +116,12 @@ section.image-workspace input[type="range"] {
   display: grid;
   place-items: center;
   position: relative;
-  height: clamp(210px, 43svh, 510px);
+  height: var(--workspace-height);
   min-width: 0;
   overflow: hidden;
   margin: 0;
   isolation: isolate;
+  --workspace-height: clamp(210px, 43svh, 510px);
 }
 section.image-workspace .image-workspace-upload {
   display: grid;
@@ -180,9 +180,49 @@ section.image-workspace .image-workspace-primary {
 }
 @media (max-width: 420px) {
   section.image-workspace { gap: 11px; }
-  .image-workspace-canvas { height: clamp(190px, 36svh, 310px); }
+  .image-workspace-canvas { --workspace-height: clamp(190px, 36svh, 310px); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .image-workspace :is(button, a) { transition: none; }
-  .image-workspace :is(button, a):active:not(:disabled) { transform: none; }
+
+.image-workspace-canvas.is-pannable { touch-action: none; cursor: grab; }
+.image-workspace-canvas.is-pannable:active { cursor: grabbing; }
+.image-workspace-image-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-origin: center;
+}
+section.image-workspace .image-workspace-image-layer img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  object-fit: contain;
+  user-select: none;
+}
+.image-workspace-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+section.image-workspace .image-workspace-zoom button {
+  width: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+section.image-workspace .image-workspace-zoom output {
+  width: auto;
+  min-width: 44px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: center;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
 }

@@ -6,6 +6,7 @@ import { save, useUrl } from '../shared/Local';
 import { IMAGE_ERROR, IMAGE_TYPES, MAX_IMAGE_PIXELS, checkRasterFile } from './raster';
 import { runVectorBg, VectorBgError } from './remote';
 import type { Reply } from './worker';
+import { ImageZoom, useImagePreview } from '../shared/image-preview';
 import '../shared/image-workspace.css';
 import './styles.css';
 
@@ -36,6 +37,7 @@ export default function RemoveBackground() {
   const sourceUrl = useUrl(source);
   const resultUrl = useUrl(result?.png);
   const showingSource = original || !resultUrl;
+  const viewport = useImagePreview(Boolean(sourceUrl));
   const sourceLabel = result?.source ? (resultEngine==='vector'?'Gambar yang disiapkan':'Gambar yang diperkecil') : 'Gambar asli';
   const worker = useRef<Worker | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -76,6 +78,7 @@ export default function RemoveBackground() {
 
   async function choose(next: File) {
     const selection = ++chosen.current;
+    viewport.fit();
     if (stage !== 'idle') terminate();
     setStage('idle');
     setResult(undefined);
@@ -157,18 +160,21 @@ export default function RemoveBackground() {
         {file&&<button type="button" disabled={stage!=='idle'} onClick={()=>picker.current?.click()}><ImagePlus size={18} aria-hidden="true"/>Ganti gambar</button>}
       </div>
       <div className="image-workspace-stage">
-        <figure className={'image-workspace-canvas remove-bg-preview'+(result&&!showingSource?' has-transparency':'')}
+        <div ref={viewport.viewport} className={'image-workspace-canvas remove-bg-preview'+
+          (sourceUrl?' is-pannable':'')+(result&&!showingSource?' has-transparency':'')} {...viewport.handlers}
           onDragOver={event=>event.preventDefault()} onDrop={event=>{
             event.preventDefault();
             const next=event.dataTransfer.files[0];
             if(next&&stage==='idle')void choose(next);
           }}>
-          {sourceUrl?<img src={showingSource?sourceUrl:resultUrl} alt={showingSource?sourceLabel:'Hasil tanpa latar'}/>
+          {sourceUrl?<div className="image-workspace-image-layer" style={viewport.style}>
+            <img draggable={false} src={showingSource?sourceUrl:resultUrl} alt={showingSource?sourceLabel:'Hasil tanpa latar'}/>
+          </div>
             :file?<span className="image-workspace-feedback">Gambar akan diperkecil saat diproses.</span>
               :<button className="image-workspace-upload" type="button" onClick={()=>picker.current?.click()}>
                 <ImagePlus size={27} aria-hidden="true"/><span>Pilih gambar</span><small>JPG, PNG, WebP · Maks. 16 MP</small>
               </button>}
-        </figure>
+        </div>
         {file&&<div className="image-workspace-meta">
           <span className="image-workspace-file" title={file.name}>{file.name}</span>
           {result&&<span>{result.width} × {result.height} px · {resultEngine==='vector'?'Vector AI V4':'AI lokal'}</span>}
@@ -178,6 +184,7 @@ export default function RemoveBackground() {
           {editorAvailable&&source&&<button type="button" onClick={()=>openEditor({source,result:result.png})}><Layers size={18} aria-hidden="true"/>Buka editor latar</button>}
         </div>}
       </div>
+      {sourceUrl&&<ImageZoom preview={viewport}/>}
       {vectorStatus!=='ready'&&<div className="image-workspace-status">
         <p role="status">{vectorStatus==='loading'?'Memeriksa Vector Ink…':vectorStatus==='error'?'Status Vector Ink gagal dimuat.':'Vector Ink belum aktif di server ini.'}</p>
         {vectorStatus!=='loading'&&<button type="button" disabled={stage!=='idle'} onClick={()=>{setVectorStatus('loading');retryConfig(n=>n+1);}}>Cek lagi</button>}

@@ -1,15 +1,6 @@
 .remove-bg-preview.has-transparency {
   background: repeating-conic-gradient(var(--surface) 0 25%, var(--canvas) 0 50%) 0 / 18px 18px;
 }
-.remove-bg-page .remove-bg-preview img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-height: none;
-  border-radius: 0;
-  object-fit: contain;
-}
 .remove-bg-comparison,
 .remove-bg-mode {
   display: flex;

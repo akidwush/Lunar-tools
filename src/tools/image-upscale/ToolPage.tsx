@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
-import {Download,ImagePlus,Minus,Plus,Maximize,RotateCcw} from 'lucide-react';
+import {Download,ImagePlus,RotateCcw} from 'lucide-react';
+import {ImageZoom,useImagePreview} from '../shared/image-preview';
 import {markDownload} from '../../platform/library';
 import '../shared/image-workspace.css';
 import './styles.css';
@@ -23,16 +24,13 @@ export default function ToolPage(){
   }).catch(()=>{if(!abort.signal.aborted)setService('error')});
   return()=>abort.abort();
  },[configAttempt]);
- const [zoom,setZoom]=useState(1),[pan,setPan]=useState({x:0,y:0});
  const picker=useRef<HTMLInputElement>(null);
- const pointers=useRef(new Map<number,{x:number;y:number}>());
- const clamp=(n:number)=>Math.min(10,Math.max(1,n));
- function fit(){setZoom(1);setPan({x:0,y:0});}
- function reset(){setFile(null);setDimensions(null);setResult(null);setError('');setScale(4);setStyle('art');setNoise(1);setSplit(50);fit();if(picker.current)picker.current.value='';}
+ const viewport=useImagePreview(Boolean(preview));
+ function reset(){setFile(null);setDimensions(null);setResult(null);setError('');setScale(4);setStyle('art');setNoise(1);setSplit(50);viewport.fit();if(picker.current)picker.current.value='';}
  const controller=useRef<AbortController|null>(null);
  useEffect(()=>()=>{controller.current?.abort()},[]);
  useEffect(()=>{if(!file){setPreview('');return;}const url=URL.createObjectURL(file);setPreview(url);return ()=>URL.revokeObjectURL(url)},[file]);
- function select(next:File|undefined){if(!next)return;fit();setSplit(50);setError('');setResult(null);setDimensions(null);if(!['image/jpeg','image/png','image/webp'].includes(next.type)||next.size>(mode==='hd4'?2_500_000:3_000_000)){setFile(null);setError('Pilih JPG, PNG atau WebP maksimal '+(mode==='hd4'?'2,5':'3')+' MB.');return;}setFile(next);}
+ function select(next:File|undefined){if(!next)return;viewport.fit();setSplit(50);setError('');setResult(null);setDimensions(null);if(!['image/jpeg','image/png','image/webp'].includes(next.type)||next.size>(mode==='hd4'?2_500_000:3_000_000)){setFile(null);setError('Pilih JPG, PNG atau WebP maksimal '+(mode==='hd4'?'2,5':'3')+' MB.');return;}setFile(next);}
  async function execute(body:Record<string,unknown>,signal:AbortSignal):Promise<Record<string,unknown>>{
   const response=await fetch('/api/tools/image-upscale/execute',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
   const data:unknown=await response.json();if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Permintaan tidak dapat diproses.');
@@ -44,6 +42,12 @@ export default function ToolPage(){
     HD4_PROVIDER_UNAVAILABLE:'Koneksi ke Vector Ink gagal. Coba lagi nanti.',
     HD4_PROVIDER_ACCESS:'Akun provider belum memiliki akses HD4.',
     HD4_OUTPUT_LIMIT:'Hasil terlalu besar. Pilih gambar yang lebih kecil.',
+    HD4_INPUT_LIMIT:'Pilih gambar maksimal 2,5 MB.',
+    HD4_INPUT_FORMAT:'Gunakan JPG, PNG, atau WebP yang valid.',
+    HD4_BUSY:'Engine sedang memproses gambar lain. Coba lagi nanti.',
+    HD4_PROVIDER_ERROR:'Vector Ink gagal memproses gambar. Coba lagi nanti.',
+    HD4_OUTPUT_FORMAT:'Vector Ink mengembalikan format gambar yang tidak didukung.',
+    HD4_OUTPUT_INVALID:'Vector Ink mengembalikan gambar yang tidak valid.',
     HD4_INPUT_INVALID:'Gambar tidak dapat diproses. Gunakan JPG, PNG, atau WebP hingga 4 MP.',
     HD4_TIMEOUT:'Vector Ink belum merespons. Coba gambar yang lebih kecil.',
     SERVICE_UNAVAILABLE:'Engine belum aktif di server ini.',
@@ -82,13 +86,17 @@ export default function ToolPage(){
   {file&&<button type="button" disabled={busy} onClick={()=>picker.current?.click()}><ImagePlus size={18} aria-hidden="true"/>Ganti gambar</button>}
  </div>}
  <div className="image-workspace-stage">
- <div className={'upscale-preview image-workspace-canvas'+(preview?' has-image':'')} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)select(e.dataTransfer.files[0]);}}
- onWheel={e=>{if(preview){const next=clamp(zoom*Math.exp(-e.deltaY*.002));if(next===1)fit();else setZoom(next);}}}
- onPointerDown={e=>{if(!preview)return;e.currentTarget.setPointerCapture(e.pointerId);pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});}}
- onPointerMove={e=>{const old=pointers.current.get(e.pointerId);if(!old)return;const other=[...pointers.current.entries()].find(([id])=>id!==e.pointerId)?.[1];const next={x:e.clientX,y:e.clientY};pointers.current.set(e.pointerId,next);if(other){const a=Math.hypot(old.x-other.x,old.y-other.y),b=Math.hypot(next.x-other.x,next.y-other.y);if(a>0){const level=clamp(zoom*b/a);if(level===1)fit();else setZoom(level);}}else if(zoom>1)setPan(p=>({x:p.x+next.x-old.x,y:p.y+next.y-old.y}));}}
- onPointerUp={e=>pointers.current.delete(e.pointerId)} onPointerCancel={e=>pointers.current.delete(e.pointerId)} onLostPointerCapture={e=>pointers.current.delete(e.pointerId)}>
- {preview?<div className="upscale-image-layer" style={{transform:'translate('+pan.x+'px,'+pan.y+'px) scale('+zoom+')'}}><img draggable={false} src={preview} alt="Gambar asli" onError={()=>{setDimensions(null);setError('Gambar tidak dapat dibuka. Pilih file lain.');}} onLoad={e=>setDimensions({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})}/>{result&&<img draggable={false} src={result.imageData} alt="Hasil perbesar" style={{clipPath:'inset(0 '+(100-split)+'% 0 0)'}}/>}</div>:<button className="image-workspace-upload" disabled={busy} onClick={()=>picker.current?.click()}><ImagePlus size={27} aria-hidden="true"/><span>Pilih gambar</span><small>JPG, PNG, WebP · Maks. {mode==='hd4'?'2,5':'3'} MB</small></button>}
- {result&&zoom===1&&split>0&&split<100&&<span className="upscale-split-line" style={{insetInlineStart:split+'%'}} aria-hidden="true"/>}
+ <div ref={viewport.viewport} className={'upscale-preview image-workspace-canvas'+(preview?' is-pannable':'')}
+  {...viewport.handlers} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)select(e.dataTransfer.files[0]);}}>
+  {preview?<div className="image-workspace-image-layer" style={viewport.style}>
+   <img draggable={false} src={preview} alt="Gambar asli"
+    onError={()=>{setDimensions(null);setError('Gambar tidak dapat dibuka. Pilih file lain.');}}
+    onLoad={e=>setDimensions({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})}/>
+  </div>:<button className="image-workspace-upload" disabled={busy} onClick={()=>picker.current?.click()}><ImagePlus size={27} aria-hidden="true"/><span>Pilih gambar</span><small>JPG, PNG, WebP · Maks. {mode==='hd4'?'2,5':'3'} MB</small></button>}
+  {result&&<div className="upscale-result-window" style={{clipPath:'inset(0 '+(100-split)+'% 0 0)'}}>
+   <div className="image-workspace-image-layer" style={viewport.style}><img draggable={false} src={result.imageData} alt="Hasil perbesar"/></div>
+  </div>}
+  {result&&split>0&&split<100&&<span className="upscale-split-line" style={{insetInlineStart:split+'%'}} aria-hidden="true"/>}
  </div>
  {preview&&<div className="image-workspace-meta">
   <span className="image-workspace-file" title={file?.name}>{file?.name}</span>
@@ -96,11 +104,8 @@ export default function ToolPage(){
  </div>}
  {result&&<div className="upscale-compare"><span>Hasil</span><input aria-label="Perbandingan gambar" type="range" min={0} max={100} value={split} onChange={e=>setSplit(Number(e.target.value))}/><span>Asli</span></div>}
  </div>
- {preview&&<div className="upscale-toolbar" role="group" aria-label="Kontrol pratinjau">
-  <button aria-label="Perkecil zoom" disabled={zoom<=1} onClick={()=>zoom/1.25<=1?fit():setZoom(z=>clamp(z/1.25))}><Minus size={18} aria-hidden="true"/></button>
-  <output>{Math.round(zoom*100)}%</output>
-  <button aria-label="Perbesar zoom" disabled={zoom>=10} onClick={()=>setZoom(z=>clamp(z*1.25))}><Plus size={18} aria-hidden="true"/></button>
-  <button aria-label="Sesuaikan canvas" onClick={fit}><Maximize size={18} aria-hidden="true"/></button>
+ {preview&&<div className="upscale-toolbar">
+  <ImageZoom preview={viewport}/>
   <button aria-label="Reset" disabled={busy} onClick={reset}><RotateCcw size={18} aria-hidden="true"/></button>
  </div>}
  {mode==='legacy'&&<div className="upscale-settings">

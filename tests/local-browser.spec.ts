@@ -132,6 +132,8 @@ for (const width of [360, 390, 412, 768, 1024, 1440]) {
   for (const [index, group] of groups.entries()) {
     const label = capture ? ` (part ${index + 1})` : '';
     test('all implemented tool routes fit ' + width + label, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', error => errors.push(error.message));
       await page.setViewportSize({ width, height: 850 });
       for (const t of group) {
         const section = await open(page, t.id);
@@ -153,6 +155,7 @@ for (const width of [360, 390, 412, 768, 1024, 1440]) {
         if (capture)
           await page.screenshot({ path: 'artifacts/local/' + t.id + '-' + width + '.png', fullPage: true });
       }
+      expect(errors).toEqual([]);
     });
   }
 }
@@ -482,7 +485,10 @@ test('HTML to Video previews native WebGL, stops and rejects external scripts', 
   await expect(page.locator('iframe[sandbox]')).toHaveCount(0);
 });
 
-test('HD4 variant keeps native upload, actual dimensions, compare and download',async({page})=>{
+test('HD4 variant keeps native upload, actual dimensions, zoomed comparison and download',async({page})=>{
+ const errors:string[]=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
  const source=await sharp({create:{width:8,height:6,channels:4,background:'#663399'}}).png().toBuffer();
  const result=await sharp({create:{width:20,height:15,channels:4,background:'#663399'}}).webp().toBuffer();
  let executions=0;
@@ -508,11 +514,50 @@ test('HD4 variant keeps native upload, actual dimensions, compare and download',
  await expect(section.getByLabel('Perbandingan gambar')).toHaveValue('100');
  await page.keyboard.press('ArrowLeft');
  await expect(section.getByLabel('Perbandingan gambar')).toHaveValue('99');
+ await page.keyboard.press('Home');
+ await page.keyboard.press('PageUp');
+ const split=section.locator('.upscale-split-line');
+ const clip=section.locator('.upscale-result-window');
+ const initialSplit=(await split.boundingBox())?.x;
+ const initialClip=await clip.evaluate(el=>getComputedStyle(el).clipPath);
+ await section.getByRole('button',{name:'Perbesar zoom'}).click();
+ await expect(section.getByLabel('Tingkat zoom')).toHaveText('125%');
+ const canvasBounds=await section.locator('.upscale-preview').boundingBox();
+ if(!canvasBounds)throw Error('Missing HD4 stage bounds');
+ const center={x:canvasBounds.x+canvasBounds.width/2,y:canvasBounds.y+canvasBounds.height/2};
+ await page.mouse.move(center.x,center.y);
+ await page.mouse.down();
+ await page.mouse.move(center.x+18,center.y+12,{steps:3});
+ await page.mouse.up();
+ const originalLayer=section.getByAltText('Gambar asli').locator('..');
+ const resultLayer=section.getByAltText('Hasil perbesar').locator('..');
+ const matrix='matrix(1.25, 0, 0, 1.25, 18, 12)';
+ await expect(originalLayer).toHaveCSS('transform',matrix);
+ await expect(resultLayer).toHaveCSS('transform',matrix);
+ expect((await split.boundingBox())?.x).toBe(initialSplit);
+ await expect(clip).toHaveCSS('clip-path',initialClip);
+ await section.getByLabel('Perbandingan gambar').focus();
+ await page.keyboard.press('PageUp');
+ expect(await clip.evaluate(el=>getComputedStyle(el).clipPath)).not.toBe(initialClip);
+ await section.getByRole('button',{name:'Sesuaikan canvas'}).click();
+ await expect(section.getByLabel('Tingkat zoom')).toHaveText('100%');
  for(const width of [360,390,412,1440]){
    await page.setViewportSize({width,height:844});
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-   if(width===390||width===1440)await page.screenshot({path:'artifacts/local/hd4-result-'+width+'.png',fullPage:true});
+   await page.screenshot({path:'artifacts/local/hd4-result-'+width+'.png',fullPage:true});
  }
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const zoom=section.getByRole('button',{name:'Perbesar zoom'});
+ await zoom.scrollIntoViewIfNeeded();
+ const key=await zoom.boundingBox();
+ if(!key)throw Error('Missing zoom button bounds');
+ await page.mouse.move(key.x+key.width/2,key.y+key.height/2);
+ await page.mouse.down();
+ await expect(zoom).toHaveAttribute('data-lunar-pressed','');
+ await expect(zoom).toHaveCSS('scale','0.965');
+ await page.mouse.up();
+ await expect(section.getByLabel('Tingkat zoom')).toHaveText('125%');
+ expect(errors).toEqual([]);
 });
 
 test('image workspaces report unconfigured Vector Ink and recover configuration in-place',async({page})=>{
@@ -746,20 +791,65 @@ test('Remove BG V4 uses configured Vector AI, respects quota and transfers trans
  const {data,info}=await sharp(await download.path()).raw().toBuffer({resolveWithObject:true});
  expect([info.width,info.height,info.channels]).toEqual([width,height,4]);
  expect(data[3]).toBe(0);expect(data[(12*width+15)*4+3]).toBe(255);
+ await workspace.getByRole('button',{name:'Perbesar zoom'}).click();
+ const imageLayer=workspace.locator('.image-workspace-image-layer');
+ const resultTransform=await imageLayer.evaluate(el=>getComputedStyle(el).transform);
+ await workspace.getByRole('button',{name:/^Lihat (asli|sumber)$/}).click();
+ await expect(workspace.getByRole('button',{name:'Lihat hasil'})).toHaveAttribute('aria-pressed','true');
+ await expect(imageLayer).toHaveCSS('transform',resultTransform);
+ await workspace.getByRole('button',{name:'Lihat hasil'}).click();
+ await workspace.getByRole('button',{name:'Sesuaikan canvas'}).click();
  for(const w of [360,390,412,1440]){
   await page.setViewportSize({width:w,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
-  if(w===390||w===1440)await page.screenshot({path:'artifacts/local/remove-bg-v4-'+w+'.png',fullPage:true});
+  await page.screenshot({path:'artifacts/local/remove-bg-v4-'+w+'.png',fullPage:true});
  }
  await page.setViewportSize({width:390,height:844});
  await page.getByRole('button',{name:'Buka editor latar'}).click();
  const canvas=page.getByLabel('Kanvas gambar');await expect(canvas).toBeVisible();
- const pixel=()=>canvas.evaluate((el:HTMLCanvasElement)=>Array.from(el.getContext('2d')?.getImageData(2,2,1,1).data??[]));
+ const pixel=()=>canvas.evaluate((el:HTMLCanvasElement)=>Array.from(el.getContext('2d')?.getImageData(6,7,1,1).data??[]));
  await expect.poll(async()=>(await pixel())[3]).toBe(0);
- const bounds=await canvas.boundingBox();if(!bounds)throw Error('Missing canvas bounds');
+ const moving=page.getByRole('button',{name:'Geser kanvas'});
+ await moving.click();
+ await expect(moving).toHaveAttribute('aria-pressed','true');
+ const stage=page.locator('.editor-stage');
+ await stage.scrollIntoViewIfNeeded();
+ const stageBounds=await stage.boundingBox();
+ if(!stageBounds)throw Error('Missing editor stage bounds');
+ const touch=await page.context().newCDPSession(page);
+ await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
+ const middle={x:stageBounds.x+stageBounds.width/2,y:stageBounds.y+stageBounds.height/2};
+ const fingers=(spread:number)=>[{id:1,x:middle.x-spread,y:middle.y},{id:2,x:middle.x+spread,y:middle.y}];
+ await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:fingers(26)});
+ await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:fingers(36)});
+ await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await expect(page.getByLabel('Tingkat zoom')).not.toHaveText('100%');
+ expect((await pixel())[3]).toBe(0);
+ await expect(page.getByRole('button',{name:'Urungkan'})).toBeDisabled();
+ await touch.detach();
+ await page.getByRole('button',{name:'Sesuaikan canvas'}).click();
+ await page.getByRole('button',{name:'Perbesar zoom'}).click();
  await page.getByRole('group', { name: 'Alat' }).getByRole('button', { name: 'Kuas pulihkan' }).click();
- await canvas.click({position:{x:2*bounds.width/width,y:2*bounds.height/height}});
+ await expect(moving).toHaveAttribute('aria-pressed','false');
+ await page.getByLabel('Diameter').focus();
+ await page.keyboard.press('Home');
+ const bounds=await canvas.boundingBox();if(!bounds)throw Error('Missing canvas bounds');
+ await canvas.click({position:{x:6*bounds.width/width,y:7*bounds.height/height}});
  await expect.poll(pixel).toEqual([100,140,225,255]);
+ await page.getByRole('button',{name:'Urungkan'}).click();
+ await expect.poll(async()=>(await pixel())[3]).toBe(0);
+ await page.getByRole('button',{name:'Ulangi'}).click();
+ await expect.poll(pixel).toEqual([100,140,225,255]);
+ const [edited]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Unduh PNG'}).click()]);
+ const exported=await sharp(await edited.path()).raw().toBuffer({resolveWithObject:true});
+ expect([exported.info.width,exported.info.height,exported.info.channels]).toEqual([width,height,4]);
+ expect(exported.data[(7*width+6)*4+3]).toBe(255);
+ await page.getByRole('button',{name:'Sesuaikan canvas'}).click();
+ for(const w of [360,390,412,1440]){
+  await page.setViewportSize({width:w,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
+  await page.screenshot({path:'artifacts/local/remove-bg-editor-'+w+'.png',fullPage:true});
+ }
 });
 
 
@@ -781,6 +871,11 @@ test('SVG → Alight XML previews and exports the selected modes and settings', 
   await expect(page.getByAltText('Pratinjau layer Alight XML')).toBeVisible();
   await expect(page.getByText('4 bentuk')).toBeVisible();
   const mode = page.getByLabel('Mode konversi');
+  await expect(mode).toHaveCSS('background-image',/data:image\/svg/);
+  if(await mode.evaluate(()=>CSS.supports('appearance','base-select'))){
+    await expect(mode).toHaveCSS('appearance','base-select');
+    expect(await mode.evaluate(el=>getComputedStyle(el,'::picker(select)').borderTopStyle)).toBe('solid');
+  }
   await mode.selectOption('small-patch-cleanup');
   await page.getByRole('button', { name: 'Buat XML' }).click();
   await expect(page.getByText('1 patch dihapus')).toBeVisible();
