@@ -1673,6 +1673,7 @@ test('the configured catalog banner stays 16:9 on mobile and desktop', async ({ 
 });
 
 test('launcher opens grouped tools, respects recent activity, and keeps profile navigation accessible', async ({page})=>{
+  await page.route('**/api/session',route=>route.fulfill({json:{role:'member',user:{email:'member@example.invalid'},profile:{suspended:false,vvip_until:null}}}));
   await page.setViewportSize({width:390,height:844});
   await page.goto('http://127.0.0.1:5173/');
   const nav=page.getByRole('navigation',{name:'Navigasi utama'});
@@ -1681,6 +1682,7 @@ test('launcher opens grouped tools, respects recent activity, and keeps profile 
   await page.getByRole('button',{name:/Semua Tools \(\d+\)/}).click();
   await expect(page.getByRole('heading',{name:'Semua Tools',exact:true})).toBeFocused();
   await expect(page.locator('.launcher-grid-four').first()).toHaveCSS('grid-template-columns',/^[0-9.]+px [0-9.]+px [0-9.]+px [0-9.]+px$/);
+  await expect(nav).toHaveCount(0);
   await page.screenshot({path:'artifacts/local/launcher-all-390.png',fullPage:true});
   await expect(page.getByRole('button',{name:'Tutup semua tools'})).toBeVisible();
   await page.getByRole('button',{name:'Tutup semua tools'}).click();
@@ -1689,6 +1691,7 @@ test('launcher opens grouped tools, respects recent activity, and keeps profile 
   await expect(page.getByRole('heading',{name:'Saya'})).toBeVisible();
   await expect(nav.getByRole('button',{name:'Menu'})).toHaveAttribute('aria-current','page');
   await expect(page.getByRole('navigation',{name:'Menu utama'}).getByRole('button',{name:'Profil'})).toBeVisible();
-  await page.screenshot({path:'artifacts/local/launcher-me-390.png',fullPage:true});
+  await expect(page.getByText('member@example.invalid',{exact:true})).toBeVisible();
+  await page.screenshot({path:'artifacts/local/launcher-me-390.png'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

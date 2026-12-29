@@ -25,10 +25,11 @@ export function SitePage({kind,data,state}:{kind:'about'|'support'|'announcement
  </section>;
 }
 
-export function Profile(){
+export function Profile({compact=false}:{compact?:boolean}={}){
  const [session,setSession]=useState<{role:string;user:{email?:string}|null;profile?:{suspended:boolean;vvip_until:string|null}}>();
  const [error,setError]=useState(false);
  useEffect(()=>{let live=true;void api('session').then(value=>{if(live)setSession(value)}).catch(()=>{if(live)setError(true)});return()=>{live=false}},[]);
+ if(compact)return <p className="launcher-profile-email">{error?'Gagal memuat profil.':!session?'Memuat profil…':session.user?.email??'Email tidak tersedia'}</p>;
  return <section className="route-card vision-glass platform-stack">
   {error?<p role="alert">Gagal memuat profil.</p>:!session?<p role="status">Memuat…</p>:!session.user?<a className="route-item vision-glass" href="/login">Masuk</a>:
    <dl className="platform-stack">

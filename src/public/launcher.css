@@ -89,3 +89,8 @@ body:has(.launcher-shell),body:has(.launcher-me){background:#19181a}
 .launcher-activity-empty button{min-height:44px;border-radius:999px;border:1px solid #625d68;padding:6px 18px;color:var(--launch-text);cursor:pointer}
 .launcher-activity-list{list-style:none;margin:0;padding:0}
 .launcher-activity-list button{width:100%;text-align:left;min-height:44px;padding:8px 3px;overflow-wrap:anywhere;cursor:pointer}
+
+.launcher-all{padding-bottom:max(32px,env(safe-area-inset-bottom))}
+.launcher-search input:placeholder-shown{padding-right:12px}
+.launcher-profile-identity>div{min-width:0;overflow-wrap:anywhere}
+.launcher-profile-email{font-size:14px;margin-top:4px}

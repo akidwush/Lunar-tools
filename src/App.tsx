@@ -73,7 +73,7 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
   const tool = toolId ? catalog?.tools.find((entry) => entry.id === toolId) : undefined;
   const isLauncher = !path || path === 'all-tools';
   const isMe = path === 'menu';
-  const showNav = isLauncher || isMe;
+  const showNav = !path || isMe;
   const title = toolId ? tool?.name ?? 'Tool'
     : path === 'menu' ? 'Saya'
       : menuItems.find(([id]) => id === path)?.[1] ?? 'Halaman tidak tersedia';
@@ -100,7 +100,7 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
               <section className="launcher-profile-identity">
                 <span className="launcher-avatar"><UserRound size={38} strokeWidth={1.8} aria-hidden="true"/></span>
                 <div><h2>{role==='guest'?'Masuk ke Lunar':role==='vvip'?'Akun VIP':role==='suspended'?'Akun ditangguhkan':'Akun Member'}</h2>
-                {role==='guest'?<p>Guest</p>:<Profile/>}</div>
+                {role==='guest'?<p>Belum masuk</p>:<Profile compact/>}</div>
               </section>
               <section className="launcher-membership"><div><h2>Keanggotaan Lunar</h2><p>{role==='guest'?'Belum masuk':role==='vvip'?'VIP aktif':role==='suspended'?'Ditangguhkan':'Member'}</p></div>
                 <button type="button" onClick={()=>navigate(role==='guest'?'login':'profile')}>{role==='guest'?'Masuk':'Detail'}</button>
