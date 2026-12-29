@@ -1695,3 +1695,79 @@ test('launcher opens grouped tools, respects recent activity, and keeps profile 
   await page.screenshot({path:'artifacts/local/launcher-me-390.png'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test('launcher interaction feedback responds to click, typing and reduced motion',async({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('http://127.0.0.1:5173/');
+  const home=page.getByRole('navigation',{name:'Navigasi utama'}).getByRole('button',{name:'Home'});
+  await expect(home).toBeVisible();
+  const bounds=await home.boundingBox();
+  if(!bounds)throw Error('Missing home control');
+  await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+  await page.mouse.down();
+  await expect(home).toHaveAttribute('data-lunar-pressed','');
+  await page.mouse.up();
+  await expect(home).not.toHaveAttribute('data-lunar-pressed','');
+  await expect(home).toHaveAttribute('data-lunar-clicked','');
+  const search=page.getByRole('searchbox',{name:'Cari tools'});
+  await search.fill('Motion');
+  await expect(search).toHaveAttribute('data-lunar-editing','');
+  await expect(search).toHaveValue('Motion');
+  await expect(search).not.toHaveAttribute('data-lunar-editing','',{timeout:1500});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await search.fill('QR');
+  await expect(search).not.toHaveAttribute('data-lunar-editing','');
+  await expect(search).toHaveValue('QR');
+  await expect(page.locator('.launcher-shell')).toHaveCSS('animation-name','none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto('http://127.0.0.1:5173/login');
+  const email=page.getByLabel('Email');
+  await email.fill('motion@example.invalid');
+  await expect(email).toHaveAttribute('data-lunar-editing','');
+  await expect(email).toHaveValue('motion@example.invalid');
+});
+
+test('touch swipe follows the launcher without opening tiles or hijacking vertical gestures',async({browser})=>{
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'no-preference',recordVideo:{dir:'artifacts/motion',size:{width:390,height:844}}});
+  try{
+    const page=await context.newPage();
+    await page.route('**/api/**',route=>route.fulfill({json:route.request().url().endsWith('/catalog')?catalog('member'):{allowed:true}}));
+    await page.goto('http://127.0.0.1:5173/');
+    await expect(page.locator('.launcher-home')).toBeVisible();
+    const cdp=await context.newCDPSession(page);
+    const touch=async(type:'touchStart'|'touchMove'|'touchEnd',x:number,y:number)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]});
+    // Cross the launcher horizontally, starting over a tool tile.
+    await touch('touchStart',321,350);
+    await touch('touchMove',294,350);
+    await touch('touchMove',224,350);
+    await expect(page.locator('.launcher-home')).toHaveAttribute('data-lunar-dragging','');
+    await touch('touchMove',116,350);
+    await touch('touchEnd',116,350);
+    await expect(page).toHaveURL(/#\/all-tools$/);
+    await expect(page.getByRole('heading',{name:'Semua Tools',exact:true})).toBeVisible();
+    // A vertical drag in the grouped catalog must remain ordinary scrolling.
+    await touch('touchStart',192,650);
+    await touch('touchMove',194,570);
+    await touch('touchMove',195,420);
+    await touch('touchEnd',195,420);
+    await expect(page).toHaveURL(/#\/all-tools$/);
+    await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(0);
+    // Swipe right to Home, then use explicit navigation to the profile.
+    await touch('touchStart',65,380);
+    await touch('touchMove',100,380);
+    await touch('touchMove',190,380);
+    await touch('touchMove',290,380);
+    await touch('touchEnd',290,380);
+    await expect(page.locator('.launcher-home')).toBeVisible();
+    await expect(page.locator('.local-tool')).toHaveCount(0);
+    await page.getByRole('button',{name:'Menu',exact:true}).tap();
+    await expect(page.getByRole('heading',{name:'Saya'})).toBeVisible();
+    await page.getByRole('navigation',{name:'Navigasi utama'}).getByRole('button',{name:'Home'}).tap();
+    const search=page.getByRole('searchbox',{name:'Cari tools'});
+    await search.pressSequentially('Motion',{delay:80});
+    await expect(search).toHaveValue('Motion');
+    await expect(search).toHaveAttribute('data-lunar-editing','');
+    await expect(search).not.toHaveAttribute('data-lunar-editing','',{timeout:1500});
+  }finally{await context.close();}
+});

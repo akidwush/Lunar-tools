@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import {
   ArrowLeft, Bell, CircleHelp, Heart, History, LogIn, LogOut, MessageSquare, Star, UserRound, Grid2X2, House,
@@ -10,6 +10,7 @@ import { Library, Profile, PublicFeedback, SitePage } from './platform/PublicPag
 import Dashboard, { type CatalogView } from './public/Dashboard';
 import ToolPage from './public/ToolPage';
 import { useCatalog } from './public/useCatalog';
+import { useLauncherSwipe } from './platform/motion/useLauncherSwipe';
 
 const menuItems = [
   ['login', 'Masuk', LogIn],
@@ -56,10 +57,11 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
     heading.current?.focus({ preventScroll: true });
   }, [path]);
 
-  function navigate(page: string) {
+  const navigate = useCallback((page: string) => {
     if (page === 'login') window.location.href = '/login';
     else window.location.hash = '/' + page;
-  }
+  }, []);
+  useLauncherSwipe(path,navigate);
   async function logout() {
     try {
       await api('auth/logout', {});
@@ -88,7 +90,7 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
           closeAll={() => {setView(current=>({...current,categoryId:'all',query:''}));navigate('')}}
           openTool={(id) => {toolOrigin.current=path;navigate('tools/' + id)}} />
       ) : (
-        <main className={'route-shell' + (toolId ? ' route-workspace' : isMe ? ' launcher-me' : '')}>
+        <main key={path} className={'route-shell' + (toolId ? ' route-workspace' : isMe ? ' launcher-me' : '')}>
           <header className="route-header">
             <button type="button" className="chrome-icon-button route-back" aria-label="Kembali ke dashboard" onClick={() => navigate(toolId ? toolOrigin.current : '')}>
               <ArrowLeft size={22} strokeWidth={1.75} aria-hidden="true" />

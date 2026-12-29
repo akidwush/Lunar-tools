@@ -1,0 +1,37 @@
+/* Interaction feedback is intentionally independent of application behavior. */
+:where(button,a[href],[role="button"],summary,input[type=checkbox],input[type=radio]){
+  transition-property:scale,background-color,border-color,color,opacity;
+  transition-duration:150ms;
+  transition-timing-function:cubic-bezier(.2,.75,.25,1);
+}
+[data-lunar-pressed]{scale:.965;transition:scale 110ms cubic-bezier(.2,.75,.25,1)}
+[data-lunar-clicked]:not([data-lunar-pressed]){
+  animation:lunar-release 190ms cubic-bezier(.22,.8,.28,1) both;
+}
+@keyframes lunar-release{0%{scale:.965}55%{scale:1.012}100%{scale:1}}
+:where(input,textarea,select){transition:box-shadow 140ms ease,border-color 140ms ease,background-color 140ms ease}
+[data-lunar-editing]:not([type=range]){box-shadow:0 0 0 2px rgba(198,165,243,.34);animation:lunar-input-in 170ms ease-out both}
+@keyframes lunar-input-in{from{box-shadow:0 0 0 0 rgba(198,165,243,0)}to{box-shadow:0 0 0 2px rgba(198,165,243,.34)}}
+.launcher-search:has([data-lunar-editing]){box-shadow:0 0 0 2px rgba(198,165,243,.3);animation:lunar-input-in 170ms ease-out both}
+.launcher-search:has([data-lunar-editing]) input{box-shadow:none;animation:none}
+input[type=range]::-webkit-slider-thumb{transition:scale 140ms ease}
+input[type=range]:is(:active,[data-lunar-editing])::-webkit-slider-thumb{scale:1.14}
+input[type=range]::-moz-range-thumb{transition:scale 140ms ease}
+input[type=range]:is(:active,[data-lunar-editing])::-moz-range-thumb{scale:1.14}
+.launcher-shell,.launcher-me{
+  touch-action:pan-y pinch-zoom;
+  translate:var(--lunar-drag-x,0px) 0;
+  transition:translate 230ms cubic-bezier(.2,.8,.2,1);
+}
+.launcher-shell[data-lunar-dragging],.launcher-me[data-lunar-dragging]{transition:none;user-select:none}
+@media(prefers-reduced-motion:reduce){
+  [data-lunar-pressed]{scale:1;transition:none}
+  [data-lunar-clicked]{animation:none}
+  [data-lunar-editing],.launcher-search:has([data-lunar-editing]){box-shadow:none;animation:none}
+  .launcher-shell,.launcher-me{translate:none;transition:none}
+  :where(button,a[href],[role="button"],summary,input,textarea,select){transition:none}
+}
+body:has(.launcher-shell),body:has(.launcher-me){overflow-x:clip}
+.launcher-me,.route-shell:not(.launcher-me){animation:lunar-route-in 230ms cubic-bezier(.2,.8,.2,1) both}
+@keyframes lunar-route-in{from{opacity:.65;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.launcher-me,.route-shell:not(.launcher-me){animation:none}}
