@@ -1,0 +1,44 @@
+.life-source { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.life-canvas { height: auto; min-height: clamp(220px, 43vh, 430px); padding: 14px; }
+.life-workspace[data-has-result="true"] .life-canvas { min-height: 0; }
+.life-canvas img {
+  display: block;
+  width: 100%;
+  max-height: min(56vh, 520px);
+  object-fit: contain;
+}
+.life-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.life-actions > button { flex: 1 1 auto; }
+.life-status, .life-result-summary > p:not(.life-verdict), .life-evidence-group p { color: var(--muted); }
+.life-status, .life-evidence-group p { font-size: .8125rem; }
+.life-progress { height: 5px; background: var(--surface); border-radius: 4px; overflow: hidden; }
+.life-progress > span { display: block; height: 100%; background: var(--accent); }
+.life-result { min-width: 0; border-top: 1px solid var(--line); }
+.life-result-summary { padding: 12px 0 14px; }
+.life-result h3, .life-result h4 { font-weight: 650; }
+.life-result-summary .life-verdict { font-size: clamp(1.65rem, 3.6vw, 2.3rem); line-height: 1.1; margin: 7px 0 10px; }
+.life-reasons { display: grid; gap: 4px; color: var(--muted); margin: 0; list-style: none; padding: 0; }
+.life-pilot { margin-top: 6px; }
+.life-pilot summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+.life-pilot summary::-webkit-details-marker { display: none; }
+.life-pilot p { max-width: 50ch; color: var(--muted); }
+.life-measurements { display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
+.life-measurements div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.life-measurements dd { margin: 0; }
+.life-evidence { margin-top: 14px; }
+.life-evidence-group { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+.life-evidence h3 { margin-bottom: 7px; }
+@media (min-width: 800px) {
+  section.life-workspace[data-has-result="true"] { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; }
+  .life-result { border-top: 0; border-left: 1px solid var(--line); padding-left: 20px; }
+  .life-result-summary { padding-top: 0; }
+}

@@ -1,22 +1,27 @@
-# Lunar Image Forensics Engine · Phase 01
+# Lunar Image Forensics Engine
 
-LIFE adalah fondasi offline CPU dengan entry point `src/tools/ai-image-detector/index.ts`. Engine ini berstatus core internal. Tidak ada ID katalog terdaftar, UI, API eksekusi, backend atau kebutuhan membership pada fase ini.
+LIFE is an offline CPU image analysis workspace and a pure TypeScript core. The workspace uses the existing Lunar route `/#/tools/ai-image-detector` and catalog access rules. Its registration defaults to Member and inactive. The browser accepts static JPG, PNG and WebP and displays measured evidence, limitations and the origin decision. Current calibration is unvalidated, so the decision is `Tidak pasti`.
+
+Once Lunar loads the page and Worker assets, it analyzes files on the device without sending the image or its metadata over the network. Use **Pilih gambar**, then **Periksa gambar**. **Batalkan** stops a job, and **Ganti gambar** clears the previous result. Files and results are held for the current session. The original file is never modified.
+
+## Engine contracts
 
 ```ts
 import { analyzeImage } from '../../src/tools/ai-image-detector/index.ts';
+import { assessImageOrigin } from '../../src/tools/ai-image-detector/origin/index.ts';
 
 const result = await analyzeImage(
   { width: 1, height: 1, rgba: Uint8Array.of(255, 255, 255, 255) },
   { signal: new AbortController().signal },
 );
+const assessment = assessImageOrigin(result);
 ```
 
-Kirim RGBA8 straight-alpha sRGB dengan dimensi positif. `originalBytes` dan `file` opsional dipakai untuk metadata lokal. Jangan ubah/detach buffer selama tugas berjalan. Saat integrasi Worker, transfer kepemilikan buffer dan abaikan hasil jika job telah dibatalkan. Engine meminjam buffer tanpa copy per piksel dan tidak bergantung pada DOM, jaringan, React, decoder, model atau dependency baru. Decoder browser hanya digunakan oleh harness tes JPEG/PNG. Fitur valid berbentuk scalar/array dengan definisi satuan. Fitur tidak tersedia memakai status dan alasan. Klasifikasi tetap `not_evaluated`.
+Send straight-alpha sRGB RGBA8, with positive integer dimensions. Optional `originalBytes` and `file` provide local metadata. Do not modify or detach a borrowed pixel buffer during analysis. `LifeReport` retains its Phase 01 `classification: 'not_evaluated'` contract. `assessImageOrigin()` supplies separately typed evidence and an abstention with reasons. Invalid features carry a status and reason instead of a numeric substitute. The core has no DOM, React, decoder, network, model or new dependency.
 
-Batas awal 4096 per sisi dan 16.777.216 piksel, 24 MiB untuk byte file opsional, serta estimasi gabungan 96 MiB bagi view sumber yang dipinjam, byte file dan ruang kerja. Opsi `memoryLimitBytes` dapat menurunkan batas gabungan. Angka tersebut adalah batas kerja terukur pada Node dengan fixture sintetis dan bukan jaminan memori perangkat. Ringkasan maksimum 256 per sisi, hingga empat patch native maksimal 128 per sisi. Progress memiliki tahapan tervalidasi, scan warna, metadata, ekstraksi dan selesai. `AbortSignal` dicheck pada task boundary, dan `LifeError.code` membedakan dimensi, piksel, file, resource dan pembatalan.
+The core accepts up to 4096 pixels per side, 16,777,216 pixels, and 24 MiB of optional file bytes, bounded by a 96 MiB estimated working set. A caller can lower `memoryLimitBytes`. In the browser, a separate preflight budget also accounts for estimated decoding surfaces. Dimensions or file sizes below the individual limits can still exceed a memory estimate. The core uses an overview of up to 256 pixels per side and up to four native patches of up to 128 per side. Progress and cancellation are cooperative. The browser has a Worker watchdog for persistent stalls.
 
-- [Penelitian primer](../research/life/PHASE-01-RESEARCH.md)
-- [Rumus dan batas metode](../research/life/PHASE-01-MATHEMATICS.md)
-- [Benchmark dan robustness](../research/life/PHASE-01-BENCHMARK.md)
-- [Laporan dan status](../research/life/PHASE-01-REPORT.md)
-- [Kontrak handoff](../research/life/PHASE-02-HANDOFF.md)
+- [Phase 01 research](../research/life/PHASE-01-RESEARCH.md), [mathematics](../research/life/PHASE-01-MATHEMATICS.md), [benchmark](../research/life/PHASE-01-BENCHMARK.md) and [report](../research/life/PHASE-01-REPORT.md)
+- [Phase 01 handoff](../research/life/PHASE-02-HANDOFF.md)
+- [Phase 02 evidence, calibration protocol and evaluation](../research/life/PHASE-02-REPORT.md)
+- [Phase 03 browser integration and validation](../research/life/PHASE-03-REPORT.md)
