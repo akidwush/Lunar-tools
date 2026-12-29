@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { checkTool } from '../../public/catalog';
 import { openEditor } from '../remove-bg-editor/transfer';
 import { Studio, save, useUrl } from '../shared/Local';
-import { IMAGE_ERROR, IMAGE_TYPES, checkRasterFile } from './raster';
+import { IMAGE_ERROR, IMAGE_TYPES, MAX_IMAGE_PIXELS, checkRasterFile } from './raster';
 import type { Reply } from './worker';
 import './styles.css';
 
@@ -14,13 +15,18 @@ const STAGES: Record<Exclude<Stage, 'idle'>, string> = {
 };
 
 export default function RemoveBackground() {
-  const [file, setFile] = useState<File>();
+  const [selection, setSelection] = useState<{ file: File; needsResize: boolean }>();
   const [result, setResult] = useState<Result>();
   const [stage, setStage] = useState<Stage>('idle');
   const [error, setError] = useState('');
   const [original, setOriginal] = useState(false);
-  const sourceUrl = useUrl(file);
+  const [editorAvailable, setEditorAvailable] = useState(false);
+  const file = selection?.file;
+  const source = result?.source ?? (selection?.needsResize ? undefined : file);
+  const sourceUrl = useUrl(source);
   const resultUrl = useUrl(result?.png);
+  const showingSource = original || !resultUrl;
+  const sourceLabel = result?.source ? 'Gambar yang diperkecil' : 'Gambar asli';
   const worker = useRef<Worker | null>(null);
   const chosen = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -36,19 +42,27 @@ export default function RemoveBackground() {
     terminate();
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    void checkTool('remove-bg-editor').then((access) => {
+      if (active && access?.allowed === true) setEditorAvailable(true);
+    }, () => {});
+    return () => { active = false; };
+  }, []);
+
   async function choose(next: File) {
     const selection = ++chosen.current;
     if (stage !== 'idle') terminate();
     setStage('idle');
     setResult(undefined);
     setOriginal(false);
-    setFile(undefined);
+    setSelection(undefined);
     setError('');
     try {
-      await checkRasterFile(next);
-      if (chosen.current === selection) setFile(next);
-    } catch {
-      if (chosen.current === selection) setError(IMAGE_ERROR);
+      const [width, height] = await checkRasterFile(next);
+      if (chosen.current === selection) setSelection({ file: next, needsResize: width * height > MAX_IMAGE_PIXELS });
+    } catch (error) {
+      if (chosen.current === selection) setError(error instanceof Error ? error.message : IMAGE_ERROR);
     }
   }
 
@@ -88,16 +102,17 @@ export default function RemoveBackground() {
   return (
     <Studio title="Remove BG">
       <label>
-        JPG, PNG, WebP · 3 MP
+        JPG, PNG, WebP · Maks. 16 MP
         <input type="file" accept={IMAGE_TYPES.join(',')} onChange={(event) => {
           const next = event.target.files?.[0];
           event.target.value = '';
           if (next) void choose(next);
         }} />
       </label>
+      {selection?.needsResize && !sourceUrl && <p className="remove-bg-file-name">{file?.name}</p>}
       {sourceUrl && (
         <figure className="remove-bg-preview">
-          <img src={original || !resultUrl ? sourceUrl : resultUrl} alt={original || !resultUrl ? 'Gambar asli' : 'Hasil tanpa latar'} />
+          <img src={showingSource ? sourceUrl : resultUrl} alt={showingSource ? sourceLabel : 'Hasil tanpa latar'} />
         </figure>
       )}
       {error && <p role="alert">{error}</p>}
@@ -105,13 +120,17 @@ export default function RemoveBackground() {
       {stage !== 'idle' ? (
         <button onClick={() => { terminate(); setStage('idle'); }}>Batalkan</button>
       ) : (
-        <button className="primary" onClick={start} disabled={!file}>Hapus latar</button>
+        <button className="primary" onClick={start} disabled={!file}>
+          {selection?.needsResize ? 'Perkecil ke 3 MP dan hapus latar' : 'Hapus latar'}
+        </button>
       )}
-      {result && file && (
+      {result && file && source && (
         <>
-          <div className="pair">
-            <button aria-pressed={original} onClick={() => setOriginal(!original)}>Lihat {original ? 'hasil' : 'asli'}</button>
-            <button onClick={() => openEditor({ source: file, result: result.png })}>Buka editor latar</button>
+          <div className={editorAvailable ? 'pair' : undefined}>
+            <button aria-pressed={original} onClick={() => setOriginal(!original)}>
+              Lihat {original ? 'hasil' : result.source ? 'sumber' : 'asli'}
+            </button>
+            {editorAvailable && <button onClick={() => openEditor({ source, result: result.png })}>Buka editor latar</button>}
           </div>
           <button className="primary" onClick={() => save(result.png, file.name.replace(/\.[^.]+$/, '') + '-tanpa-latar.png')}>
             Unduh PNG

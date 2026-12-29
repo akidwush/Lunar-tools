@@ -2,13 +2,21 @@ export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_IMAGE_BYTES = 15 * 1024 ** 2;
 export const MAX_IMAGE_PIXELS = 3_000_000;
 export const MAX_IMAGE_SIDE = 8192;
+export const MAX_SOURCE_PIXELS = 16_000_000;
 export const MODEL_SIDE = 320;
 
-export const IMAGE_ERROR = 'Pilih JPG, PNG, atau WebP hingga 3 MP dan 15 MiB.';
+export const IMAGE_ERROR = 'Pilih JPG, PNG, atau WebP yang valid.';
+const SIZE_ERROR = 'Gunakan gambar hingga 16 MP, 15 MiB, dan 8192 px per sisi.';
 
-export function validRasterSize(width: number, height: number) {
+export function validSourceSize(width: number, height: number) {
   return width > 0 && height > 0 && Math.max(width, height) <= MAX_IMAGE_SIDE &&
-    width * height <= MAX_IMAGE_PIXELS;
+    width * height <= MAX_SOURCE_PIXELS;
+}
+
+export function processingSize(width: number, height: number): [number, number] {
+  if (width * height <= MAX_IMAGE_PIXELS) return [width, height];
+  const scale = Math.sqrt(MAX_IMAGE_PIXELS / (width * height));
+  return [Math.floor(width * scale), Math.floor(height * scale)];
 }
 
 export function modelInput(rgba: Uint8ClampedArray) {
@@ -81,8 +89,11 @@ export function rasterDimensions(data: DataView, type: string): [number, number]
 }
 
 export async function checkRasterFile(file: File) {
-  if (!IMAGE_TYPES.includes(file.type) || !file.size || file.size > MAX_IMAGE_BYTES) throw Error(IMAGE_ERROR);
+  if (!IMAGE_TYPES.includes(file.type) || !file.size) throw Error(IMAGE_ERROR);
+  if (file.size > MAX_IMAGE_BYTES) throw Error(SIZE_ERROR);
   const header = await (file.type === 'image/jpeg' ? file : file.slice(0, 33)).arrayBuffer();
   const dimensions = rasterDimensions(new DataView(header), file.type);
-  if (!dimensions || !validRasterSize(...dimensions)) throw Error(IMAGE_ERROR);
+  if (!dimensions || dimensions[0] < 1 || dimensions[1] < 1) throw Error(IMAGE_ERROR);
+  if (!validSourceSize(...dimensions)) throw Error(SIZE_ERROR);
+  return dimensions;
 }
