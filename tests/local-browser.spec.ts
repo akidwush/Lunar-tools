@@ -1061,6 +1061,96 @@ test('Anime Layer Splitter exports 16-bit PNG and hands the ZIP to Motion 2D', a
   await page.screenshot({ path: 'artifacts/local/psd-16bit-motion-handoff.png', fullPage: true });
 });
 
+test.describe('Motion 2D on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('cancels a pending access check and can retry PSD ZIP import and export', async ({ page }) => {
+    test.setTimeout(75_000);
+    const { readFile } = await import('node:fs/promises');
+    const { unzip } = await import('../src/tools/motion-2d/core');
+    await open(page, 'anime-layer-splitter');
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'layers.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: psdFixture(),
+    });
+    await expect(page.getByText('2 / 2 layer')).toBeVisible();
+    await page.getByRole('button', { name: 'Ekspor layer' }).tap();
+    const [archive] = await Promise.all([
+      page.waitForEvent('download'), page.getByRole('link', { name: 'Unduh ZIP' }).tap(),
+    ]);
+    const file = {
+      name: 'layers.zip', mimeType: 'application/zip', buffer: await readFile(await archive.path()),
+    };
+
+    await open(page, 'motion-2d');
+    const picker = page.locator('input[name=assets]');
+    const cancel = page.getByRole('button', { name: 'Batalkan', exact: true });
+    const endpoint = '**/api/tools/motion-2d';
+
+    async function holdNextCheck() {
+      const started = Promise.withResolvers<void>();
+      const respond = Promise.withResolvers<void>();
+      await page.route(endpoint, async (route) => {
+        started.resolve();
+        await respond.promise;
+        await route.fulfill({ status: 403, json: { error: 'TOOL_ACCESS_DENIED' } });
+      }, { times: 1 });
+      return { started: started.promise, respond: () => respond.resolve() };
+    }
+
+    const pendingImport = await holdNextCheck();
+    try {
+      await picker.setInputFiles(file);
+      await pendingImport.started;
+      await cancel.tap();
+      await expect(picker).toBeEnabled({ timeout: 3000 });
+      await expect(cancel).toHaveCount(0);
+      await expect(page.getByLabel('Pratinjau Motion 2D')).toHaveCount(0);
+
+      await picker.setInputFiles(file);
+      await expect(page.getByText('4 × 4 px · 2 layer')).toBeVisible();
+      const denied = page.waitForResponse((response) => response.url().endsWith('/api/tools/motion-2d') && response.status() === 403);
+      pendingImport.respond();
+      await denied;
+      await expect(page.getByRole('alert')).toHaveCount(0);
+    } finally {
+      pendingImport.respond();
+    }
+
+    await page.getByText('Ekspor', { exact: true }).tap();
+    await page.getByRole('combobox', { name: 'Durasi' }).selectOption('4');
+    await page.getByRole('combobox', { name: 'Format' }).selectOption('png');
+    const make = page.getByRole('button', { name: 'Buat ekspor' });
+    const pendingExport = await holdNextCheck();
+    try {
+      await make.tap();
+      await pendingExport.started;
+      await cancel.tap();
+      await expect(make).toBeEnabled({ timeout: 3000 });
+      await expect(cancel).toHaveCount(0);
+      await expect(page.getByLabel('Pratinjau Motion 2D')).toBeVisible();
+
+      await make.tap();
+      const download = page.getByRole('button', { name: 'Unduh motion-2d.zip' });
+      await expect(download).toBeVisible({ timeout: 45_000 });
+      const denied = page.waitForResponse((response) => response.url().endsWith('/api/tools/motion-2d') && response.status() === 403);
+      pendingExport.respond();
+      await denied;
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      const [frames] = await Promise.all([page.waitForEvent('download'), download.tap()]);
+      const entries = await unzip(new Blob([new Uint8Array(await readFile(await frames.path()))]));
+      expect(entries.size).toBe(120);
+      expect(await sharp(entries.get('frame-0000.png')).metadata()).toMatchObject({ width: 4, height: 4, hasAlpha: true });
+      await page.screenshot({ path: 'artifacts/local/motion-cancel-then-export-390.png', fullPage: true });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect(download).toBeVisible();
+      await page.screenshot({ path: 'artifacts/local/motion-cancel-then-export-1440.png', fullPage: true });
+    } finally {
+      pendingExport.respond();
+    }
+  });
+});
+
+
 test('Virus Scan reports local file and URL findings without making remote requests', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const outgoing: string[] = [];
@@ -1419,93 +1509,4 @@ test('Prompt Studio compiles native image and motion blueprints and downloads re
   await page.screenshot({ path: 'artifacts/local/prompt-studio-result-360.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'artifacts/local/prompt-studio-result-1440.png', fullPage: true });
-});
-
-test.describe('Motion 2D on a touch screen', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
-
-  test('cancels a pending access check and can retry PSD ZIP import and export', async ({ page }) => {
-    test.setTimeout(75_000);
-    const { readFile } = await import('node:fs/promises');
-    const { unzip } = await import('../src/tools/motion-2d/core');
-    await open(page, 'anime-layer-splitter');
-    await page.locator('input[type=file]').setInputFiles({
-      name: 'layers.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: psdFixture(),
-    });
-    await expect(page.getByText('2 / 2 layer')).toBeVisible();
-    await page.getByRole('button', { name: 'Ekspor layer' }).tap();
-    const [archive] = await Promise.all([
-      page.waitForEvent('download'), page.getByRole('link', { name: 'Unduh ZIP' }).tap(),
-    ]);
-    const file = {
-      name: 'layers.zip', mimeType: 'application/zip', buffer: await readFile(await archive.path()),
-    };
-
-    await open(page, 'motion-2d');
-    const picker = page.locator('input[name=assets]');
-    const cancel = page.getByRole('button', { name: 'Batalkan', exact: true });
-    const endpoint = '**/api/tools/motion-2d';
-
-    async function holdNextCheck() {
-      const started = Promise.withResolvers<void>();
-      const respond = Promise.withResolvers<void>();
-      await page.route(endpoint, async (route) => {
-        started.resolve();
-        await respond.promise;
-        await route.fulfill({ status: 403, json: { error: 'TOOL_ACCESS_DENIED' } });
-      }, { times: 1 });
-      return { started: started.promise, respond: () => respond.resolve() };
-    }
-
-    const pendingImport = await holdNextCheck();
-    try {
-      await picker.setInputFiles(file);
-      await pendingImport.started;
-      await cancel.tap();
-      await expect(picker).toBeEnabled({ timeout: 3000 });
-      await expect(cancel).toHaveCount(0);
-      await expect(page.getByLabel('Pratinjau Motion 2D')).toHaveCount(0);
-
-      await picker.setInputFiles(file);
-      await expect(page.getByText('4 × 4 px · 2 layer')).toBeVisible();
-      const denied = page.waitForResponse((response) => response.url().endsWith('/api/tools/motion-2d') && response.status() === 403);
-      pendingImport.respond();
-      await denied;
-      await expect(page.getByRole('alert')).toHaveCount(0);
-    } finally {
-      pendingImport.respond();
-    }
-
-    await page.getByText('Ekspor', { exact: true }).tap();
-    await page.getByRole('combobox', { name: 'Durasi' }).selectOption('4');
-    await page.getByRole('combobox', { name: 'Format' }).selectOption('png');
-    const make = page.getByRole('button', { name: 'Buat ekspor' });
-    const pendingExport = await holdNextCheck();
-    try {
-      await make.tap();
-      await pendingExport.started;
-      await cancel.tap();
-      await expect(make).toBeEnabled({ timeout: 3000 });
-      await expect(cancel).toHaveCount(0);
-      await expect(page.getByLabel('Pratinjau Motion 2D')).toBeVisible();
-
-      await make.tap();
-      const download = page.getByRole('button', { name: 'Unduh motion-2d.zip' });
-      await expect(download).toBeVisible({ timeout: 45_000 });
-      const denied = page.waitForResponse((response) => response.url().endsWith('/api/tools/motion-2d') && response.status() === 403);
-      pendingExport.respond();
-      await denied;
-      await expect(page.getByRole('alert')).toHaveCount(0);
-      const [frames] = await Promise.all([page.waitForEvent('download'), download.tap()]);
-      const entries = await unzip(new Blob([new Uint8Array(await readFile(await frames.path()))]));
-      expect(entries.size).toBe(120);
-      expect(await sharp(entries.get('frame-0000.png')).metadata()).toMatchObject({ width: 4, height: 4, hasAlpha: true });
-      await page.screenshot({ path: 'artifacts/local/motion-cancel-then-export-390.png', fullPage: true });
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await expect(download).toBeVisible();
-      await page.screenshot({ path: 'artifacts/local/motion-cancel-then-export-1440.png', fullPage: true });
-    } finally {
-      pendingExport.respond();
-    }
-  });
 });
