@@ -1,5 +1,5 @@
 import { Grid2X2, Moon, Search, X, UserRound } from 'lucide-react';
-import { useRef, type Ref } from 'react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 import ToolGlyph from '../tools/ToolGlyph';
 import type { SiteSettings } from '../platform/contracts';
 import { useLibrary } from '../platform/library';
@@ -14,11 +14,32 @@ type Props = {
   openTool: (id: string) => void;
 };
 
+const DEFAULT_BANNER = '/lunar-banner.svg';
+
 function Hero({ video, banner }: { video?: string; banner?: string }) {
-  if (!video && !banner) return null;
-  return <section className="hero launcher-banner" aria-label="Banner website">
-    {video ? <video src={video} poster={banner || undefined} controls playsInline loop preload="none" />
-      : <img src={banner} alt="" referrerPolicy="no-referrer" />}
+  const [videoFailed,setVideoFailed]=useState(false);
+  const [bannerFailed,setBannerFailed]=useState(false);
+  const player=useRef<HTMLVideoElement>(null);
+  const poster=(!bannerFailed&&banner)||DEFAULT_BANNER;
+  useEffect(()=>{
+    const element=player.current;
+    if(!element)return;
+    const motion=matchMedia('(prefers-reduced-motion: reduce)');
+    let started=false;
+    let inView=false;
+    const sync=()=>{
+      if(motion.matches||document.hidden||!inView){element.pause();return;}
+      if(!started){started=true;void element.play().catch(()=>{});}
+    };
+    const observer=new IntersectionObserver(([entry])=>{inView=entry.isIntersecting&&entry.intersectionRatio>=.5;sync();},{threshold:.5});
+    observer.observe(element);
+    motion.addEventListener('change',sync);
+    document.addEventListener('visibilitychange',sync);
+    return()=>{observer.disconnect();motion.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);element.pause();};
+  },[video,videoFailed]);
+  return <section className="hero launcher-banner" aria-label="Banner website" data-no-swipe>
+    {video&&!videoFailed ? <video ref={player} src={video} poster={poster} muted controls playsInline preload="metadata" onError={()=>setVideoFailed(true)}/>
+      : <img src={poster} alt="" referrerPolicy="no-referrer" onError={()=>{if(poster!==DEFAULT_BANNER)setBannerFailed(true)}}/>}
   </section>;
 }
 
@@ -71,6 +92,7 @@ export default function Dashboard({catalog,error,retry,settings,videoUrl,heading
         <ul className="launcher-grid launcher-grid-four" aria-label="Terakhir digunakan">{recently.map(t=><LauncherTile key={t.id} tool={t} onOpen={openTool}/>)}</ul></section>}
       {groups.map(g=><section key={g.id} className="launcher-group"><h2>{g.name}</h2><ul className="launcher-grid launcher-grid-four" aria-label={'Kategori '+g.name}>{g.tools.map(t=><LauncherTile key={t.id} tool={t} onOpen={openTool}/>)}</ul></section>)}
     </>:<>
+      {!query&&<Hero key={(settings.video||videoUrl||'')+'|'+(settings.banner||'')} video={settings.video||videoUrl||undefined} banner={settings.banner}/>}
       {!query&&shortcuts.length>0&&<div className="launcher-shortcuts" aria-label="Tool utama">
         {shortcuts.map((tool,index)=><button key={tool.id} type="button" className={'launcher-shortcut'+(index===1?' launcher-shortcut-primary':'')} onClick={()=>openTool(tool.id)} aria-label={tool.name}><ToolGlyph id={tool.id}/><span>{tool.name}</span></button>)}
       </div>}
@@ -80,7 +102,6 @@ export default function Dashboard({catalog,error,retry,settings,videoUrl,heading
           {!query&&<li><button type="button" className="launcher-tile launcher-open-all" onClick={openAll}><span className="launcher-icon"><Grid2X2 size={27} strokeWidth={2.1} aria-hidden="true"/></span><span className="launcher-label">Semua Tools ({tools.length})</span></button></li>}
         </ul>}
       </section>
-      {!query&&<Hero video={settings.video||videoUrl||undefined} banner={settings.banner}/>}
     </>}
     {(!catalog||error||filtered.length===0)&&<div className="catalog-empty">
       <p role={error?'alert':!catalog?'status':undefined}>{error||(!catalog?'Memuat katalog...':query?'Tool tidak ditemukan.':'Belum ada tool di kategori ini.')}</p>

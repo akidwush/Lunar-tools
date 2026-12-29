@@ -1669,6 +1669,8 @@ test('the configured catalog banner stays 16:9 on mobile and desktop', async ({ 
     if (!box) throw new Error('Catalog banner is missing');
     expect(box.width / box.height).toBeCloseTo(16 / 9, 2);
     expect(box.width).toBeLessThanOrEqual(width);
+    const actions=await page.locator('.launcher-shortcuts').boundingBox();
+    expect(actions?.y).toBeGreaterThan(box.y+box.height-1);
   }
 });
 
@@ -1770,4 +1772,35 @@ test('touch swipe follows the launcher without opening tiles or hijacking vertic
     await expect(search).toHaveAttribute('data-lunar-editing','');
     await expect(search).not.toHaveAttribute('data-lunar-editing','',{timeout:1500});
   }finally{await context.close();}
+});
+
+test('banner displays a muted short video above the shortcuts and falls back after media failure', async ({page})=>{
+  const url='https://example.invalid/lunar-banner.webm';
+  const fixture=Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAICEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggHs7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAf0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIQm5Pj5j5uKKcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QO5rKA4JCwgRC6gRCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIQm5Pj5j5uKJnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjUwMDAwMDAwMAAfQ7Z1xOeBAKOogQAAgBACAJ0BKhAAEAAARwiFhYiFhIgCAgAMDiEA/v78OB+rSaRIAKOVgQD6ALEBAAEQEAAYABhYL/QACAAAHFO7a5G7j7OBALeK94EB8YIBo/CBAw==','base64');
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  let unavailable=false;
+  await page.route('**/api/website',route=>route.fulfill({json:{settings:{video:url},announcements:[]}}));
+  await page.route(url,route=>unavailable?route.fulfill({status:404}):route.fulfill({contentType:'video/webm',body:fixture}));
+  await page.goto('http://127.0.0.1:5173/');
+  const hero=page.getByRole('region',{name:'Banner website'});
+  const video=hero.locator('video');
+  await expect(video).toHaveJSProperty('muted',true);
+  await expect(video).toHaveJSProperty('playsInline',true);
+  await expect(video).toHaveJSProperty('controls',true);
+  await expect.poll(()=>video.evaluate(el=>(el as HTMLVideoElement).videoWidth)).toBe(16);
+  await expect.poll(()=>video.evaluate(el=>(el as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
+  const frame=await hero.boundingBox(), shortcuts=await page.locator('.launcher-shortcuts').boundingBox();
+  expect(frame?.width).toBeGreaterThan(0);
+  if(!frame||!shortcuts)throw new Error('Banner or shortcuts missing');
+  expect(frame.width/frame.height).toBeCloseTo(16/9,2);
+  expect(shortcuts.y).toBeGreaterThan(frame.y+frame.height-1);
+  await page.screenshot({path:'artifacts/local/banner-video-390.png'});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.reload();
+  await expect(video).toHaveJSProperty('paused',true);
+  unavailable=true;
+  await page.reload();
+  await expect(hero.locator('img')).toHaveAttribute('src','/lunar-banner.svg');
+  await expect(hero.locator('img')).toHaveJSProperty('naturalWidth',1280);
 });

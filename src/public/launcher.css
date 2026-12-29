@@ -41,7 +41,7 @@ body:has(.launcher-shell),body:has(.launcher-me){background:#19181a}
 .launcher-tile:active .launcher-icon,.launcher-shortcut:active,.launcher-close:active,.launcher-account:active,.launcher-me-shortcuts button:active{transform:scale(.95)}
 .launcher-icon,.launcher-shortcut,.launcher-close,.launcher-account,.launcher-me-shortcuts button{transition:transform 160ms cubic-bezier(.2,.8,.2,1),background-color 150ms}
 @media(hover:hover){.launcher-tile:hover .launcher-icon{background:var(--launch-circle)}}
-.launcher-banner{width:100%;border:0;border-radius:17px;margin-top:28px}
+.launcher-banner{width:100%;max-width:none;border:0;border-radius:17px;margin:0 0 18px;background:var(--launch-circle);aspect-ratio:16/9}
 .launcher-all-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
 .launcher-all-header h1{font-size:25px;line-height:1.2;font-weight:760;margin:0;letter-spacing:-.035em}
 .launcher-close{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;background:#f7f6f8;color:#222;cursor:pointer}
@@ -71,7 +71,7 @@ body:has(.launcher-shell),body:has(.launcher-me){background:#19181a}
 .launcher-me .route-item svg{color:#e3dfe7}
 @keyframes launcher-enter{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @keyframes launcher-sheet{from{opacity:.65;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
-@media(min-width:700px){.launcher-header .launcher-search{flex-basis:260px}.launcher-grid-three{grid-template-columns:repeat(6,minmax(0,1fr))}.launcher-grid-four{grid-template-columns:repeat(6,minmax(0,1fr))}.launcher-label{font-size:14px}.launcher-shortcut{min-height:88px}.launcher-banner{max-width:640px;margin-inline:auto}}
+@media(min-width:700px){.launcher-header .launcher-search{flex-basis:260px}.launcher-grid-three{grid-template-columns:repeat(6,minmax(0,1fr))}.launcher-grid-four{grid-template-columns:repeat(6,minmax(0,1fr))}.launcher-label{font-size:14px}.launcher-shortcut{min-height:88px}.launcher-banner{max-width:100%;margin-inline:auto}}
 @media(max-width:380px){.launcher-brand h1{font-size:15px}.launcher-brand svg{width:22px}.launcher-header{gap:5px}.launcher-shortcut{font-size:14px;padding:9px}.launcher-all .launcher-icon{width:57px;height:57px}.launcher-label{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.launcher-shell,.launcher-bottom-nav button[aria-current=page]::after{animation:none}.launcher-icon,.launcher-shortcut,.launcher-close,.launcher-account,.launcher-me-shortcuts button,.launcher-bottom-nav button{transition:none}}
 /* The active search gets the available width on narrow screens. */
@@ -94,3 +94,6 @@ body:has(.launcher-shell),body:has(.launcher-me){background:#19181a}
 .launcher-search input:placeholder-shown{padding-right:12px}
 .launcher-profile-identity>div{min-width:0;overflow-wrap:anywhere}
 .launcher-profile-email{font-size:14px;margin-top:4px}
+
+.launcher-banner video{object-fit:contain;background:#242228}
+.launcher-banner img{object-fit:cover}
