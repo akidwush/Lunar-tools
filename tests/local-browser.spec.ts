@@ -1693,3 +1693,53 @@ test('HD4 variant keeps native upload, actual dimensions, compare and download',
  expect(executions).toBe(1);
  await page.screenshot({path:'artifacts/local/hd4-result-390.png',fullPage:true});
 });
+
+test('Remove BG V4 uses configured Vector AI, respects quota and transfers transparent PNG to editor',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ const width=32,height=24;
+ const pixels=Buffer.alloc(width*height*4);
+ const mask=Buffer.alloc(width*height*4);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=(y*width+x)*4,foreground=x>=8&&x<24&&y>=5&&y<19;
+  pixels[i]=foreground?230:100;pixels[i+1]=foreground?80:140;pixels[i+2]=foreground?70:225;pixels[i+3]=255;
+  pixels.copy(mask,i,i,i+4);mask[i+3]=foreground?255:0;
+ }
+ const source=await sharp(pixels,{raw:{width,height,channels:4}}).png().toBuffer();
+ const output=await sharp(mask,{raw:{width,height,channels:4}}).png().toBuffer();
+ let quota=true,calls=0;
+ await page.route('**/api/tools/remove-bg/config',r=>r.fulfill({json:{vectorAiAvailable:true}}));
+ await page.route('**/api/tools/remove-bg/execute',r=>{
+  calls++;expect(r.request().postDataJSON()).toEqual({imageData:'data:image/png;base64,'+source.toString('base64')});
+  return quota?r.fulfill({status:429,json:{error:'REMOVE_BG_RATE_LIMITED'}}):r.fulfill({json:{engine:'vector-ink-v4',imageData:'data:image/png;base64,'+output.toString('base64'),width,height}});
+ });
+ await open(page,'remove-bg');
+ await expect(page.getByRole('button',{name:'Vector AI · Online'})).toHaveAttribute('aria-pressed','true');
+ await page.locator('input[type=file]').setInputFiles({name:'shape.png',mimeType:'image/png',buffer:source});
+ await page.getByRole('button',{name:'Hapus latar'}).click();
+ await expect(page.getByRole('alert')).toContainText('Batas Vector AI tercapai');
+ expect(calls).toBe(1);
+ await expect(page.getByRole('button',{name:'Unduh PNG'})).toHaveCount(0);
+ quota=false;
+ await page.getByRole('button',{name:'Hapus latar'}).click();
+ await expect(page.getByRole('button',{name:'Unduh PNG'})).toBeVisible();
+ await expect(page.getByText('32 × 24 px · Vector AI V4')).toBeVisible();
+ expect(calls).toBe(2);
+ const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Unduh PNG'}).click()]);
+ const {data,info}=await sharp(await download.path()).raw().toBuffer({resolveWithObject:true});
+ expect([info.width,info.height,info.channels]).toEqual([width,height,4]);
+ expect(data[3]).toBe(0);expect(data[(12*width+15)*4+3]).toBe(255);
+ for(const w of [360,390,412,1440]){
+  await page.setViewportSize({width:w,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
+  if(w===390||w===1440)await page.screenshot({path:'artifacts/local/remove-bg-v4-'+w+'.png',fullPage:true});
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole('button',{name:'Buka editor latar'}).click();
+ const canvas=page.getByLabel('Kanvas gambar');await expect(canvas).toBeVisible();
+ const pixel=()=>canvas.evaluate((el:HTMLCanvasElement)=>Array.from(el.getContext('2d')?.getImageData(2,2,1,1).data??[]));
+ await expect.poll(async()=>(await pixel())[3]).toBe(0);
+ const bounds=await canvas.boundingBox();if(!bounds)throw Error('Missing canvas bounds');
+ await page.getByLabel('Alat').selectOption('restore');
+ await canvas.click({position:{x:2*bounds.width/width,y:2*bounds.height/height}});
+ await expect.poll(pixel).toEqual([100,140,225,255]);
+});

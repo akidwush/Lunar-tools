@@ -1,0 +1,98 @@
+import sharp from 'sharp';
+import {isIP} from 'node:net';
+import {decodeImage} from '../image-upscale/decoder.ts';
+import {createSecureTransport} from '../image-upscale/transport.ts';
+
+export const MAX_REMOVE_BG_INPUT=2_950_000;
+export const MAX_REMOVE_BG_PIXELS=3_000_000;
+export const MAX_REMOVE_BG_OUTPUT=3_000_000;
+const MAX_RESPONSE=Math.ceil(MAX_REMOVE_BG_OUTPUT*4/3)+65_536;
+const ENDPOINT='https://us-central1-vector-ink.cloudfunctions.net/removeBackground';
+type Mime='image/jpeg'|'image/png'|'image/webp';
+export type RemoveBgConfig={endpoint:string;token:string;uid:string};
+export class RemoveBgError extends Error {
+ readonly code:string;readonly status:number;
+ constructor(code:string,status:number){super(code);this.code=code;this.status=status}
+}
+const fail=(code:string,status=400):never=>{throw new RemoveBgError(code,status)};
+export function removeBgConfig(env:NodeJS.ProcessEnv=process.env):RemoveBgConfig|null{
+ if(env.REMOVE_BG_PROVIDER_AUTHORIZED!=='true')return null;
+ const token=env.REMOVE_BG_PROVIDER_TOKEN?.trim(),uid=env.REMOVE_BG_PROVIDER_UID?.trim();
+ // Use a provider-issued account token and stable provider-assigned identifier.
+ // Never mint rotating identities, hardcode generator credentials, or bypass limits.
+ if(!token||!uid||token.length>8192||uid.length>256||/[\r\n]/.test(token+uid))return null;
+ try{
+  const url=new URL(env.REMOVE_BG_PROVIDER_URL||ENDPOINT);
+  if(url.protocol!=='https:'||url.username||url.password||url.hash||url.search||url.port||isIP(url.hostname)||!url.hostname.includes('.'))return null;
+  return {endpoint:url.href,token,uid};
+ }catch{return null}
+}
+const asRecord=(value:unknown):Record<string,unknown>|null=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value)):null;
+function imageBytes(value:unknown,max:number,source=false){
+ if(typeof value!=='string'||value.length>Math.ceil(max*4/3)+64)return fail(source?'REMOVE_BG_INPUT_LIMIT':'REMOVE_BG_OUTPUT_LIMIT',source?413:502);
+ const match=/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+ if(source&&!match)return fail('REMOVE_BG_INVALID_IMAGE',415);
+ const raw=match?.[2]??value;
+ if(!/^[A-Za-z0-9+/]+={0,2}$/.test(raw))return fail(source?'REMOVE_BG_INVALID_IMAGE':'REMOVE_BG_INVALID_OUTPUT',source?415:502);
+ const bytes=Buffer.from(raw,'base64');
+ if(!bytes.length||bytes.length>max||bytes.toString('base64').replace(/=+$/,'')!==raw.replace(/=+$/,''))return fail(source?'REMOVE_BG_INVALID_IMAGE':'REMOVE_BG_INVALID_OUTPUT',source?415:502);
+ return {bytes,mime:match?.[1] as Mime|undefined};
+}
+function callableImage(payload:unknown){
+ const root=asRecord(payload);
+ if(!root)return fail('REMOVE_BG_INVALID_OUTPUT',502);
+ const error=asRecord(root.error);
+ if(error){
+  if(error.status==='RESOURCE_EXHAUSTED')return fail('REMOVE_BG_RATE_LIMITED',429);
+  if(error.status==='UNAUTHENTICATED'||error.status==='PERMISSION_DENIED')return fail('REMOVE_BG_PROVIDER_ACCESS',503);
+  return fail('REMOVE_BG_PROVIDER_ERROR',503);
+ }
+ const v=root.result??root.data;
+ const entry=asRecord(v),image=entry?.image, nested=asRecord(image);
+ const encoded=typeof v==='string'?v:typeof image==='string'?image:nested?.b64_json??nested?.base64??entry?.b64_json??entry?.base64;
+ return imageBytes(encoded,MAX_REMOVE_BG_OUTPUT).bytes;
+}
+export function createRemoveBgEngine(config:RemoveBgConfig,request=createSecureTransport('hd4',MAX_RESPONSE,config.endpoint)){
+ let active=0;
+ return async(source:unknown,signal:AbortSignal)=>{
+  const input=imageBytes(source,MAX_REMOVE_BG_INPUT,true);
+  if(!input.mime)return fail('REMOVE_BG_INVALID_IMAGE',415);
+  signal.throwIfAborted();
+  const bounded=AbortSignal.any([signal,AbortSignal.timeout(55_000)]);
+  if(active>=2)return fail('REMOVE_BG_BUSY',503);
+  active++;
+  try{
+   let size:{width:number;height:number};
+   try{size=await decodeImage(input.bytes,input.mime,bounded,MAX_REMOVE_BG_PIXELS)}
+   catch{return fail('REMOVE_BG_INVALID_IMAGE',415)}
+   let response:Response;
+   try{
+    response=await request(config.endpoint,{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},redirect:'error',signal:bounded,
+     body:JSON.stringify({data:{token:config.token,dataUrl:'data:'+input.mime+';base64,'+input.bytes.toString('base64'),ssuid:config.uid}})});
+   }catch{return fail(bounded.aborted?'REMOVE_BG_TIMEOUT':'REMOVE_BG_UNAVAILABLE',bounded.aborted?504:503)}
+   if(!response.ok){await response.body?.cancel().catch(()=>undefined);return fail(response.status===429?'REMOVE_BG_RATE_LIMITED':response.status===401||response.status===403?'REMOVE_BG_PROVIDER_ACCESS':'REMOVE_BG_PROVIDER_ERROR',response.status===429?429:503)}
+   let text:string;
+   try{
+    const reader=response.body?.getReader();
+    if(!reader)return fail('REMOVE_BG_INVALID_OUTPUT',502);
+    const chunks:Uint8Array[]=[];let length=0;
+    try{while(true){bounded.throwIfAborted();const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>MAX_RESPONSE){await reader.cancel();return fail('REMOVE_BG_OUTPUT_LIMIT',502)}chunks.push(value);}}
+    finally{reader.releaseLock()}
+    text=Buffer.concat(chunks).toString('utf8');
+   }catch(error){if(error instanceof RemoveBgError)throw error;return fail('REMOVE_BG_INVALID_OUTPUT',502)}
+   let parsed:unknown;try{parsed=JSON.parse(text)}catch{return fail('REMOVE_BG_INVALID_OUTPUT',502)}
+   const raw=callableImage(parsed);
+   try{
+    const image=sharp(raw,{limitInputPixels:MAX_REMOVE_BG_PIXELS,failOn:'warning',sequentialRead:true});
+    const metadata=await image.metadata();
+    if(!['png','webp'].includes(metadata.format??'')||!metadata.hasAlpha||(metadata.pages??1)!==1||metadata.width!==size.width||metadata.height!==size.height)return fail('REMOVE_BG_INVALID_OUTPUT',502);
+    const stats=await image.stats();const alpha=stats.channels.at(-1);
+    if(!alpha||alpha.min===255||alpha.max===0)return fail('REMOVE_BG_INVALID_MASK',502);
+    const png=await image.png().toBuffer();
+    bounded.throwIfAborted();
+    if(png.length>MAX_REMOVE_BG_OUTPUT)return fail('REMOVE_BG_OUTPUT_LIMIT',502);
+    return {imageData:'data:image/png;base64,'+png.toString('base64'),...size,engine:'vector-ink-v4' as const};
+   }catch(error){if(error instanceof RemoveBgError)throw error;return fail('REMOVE_BG_INVALID_OUTPUT',502)}
+  }finally{active--}
+ };
+}
