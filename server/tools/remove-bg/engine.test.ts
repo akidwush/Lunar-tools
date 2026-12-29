@@ -32,6 +32,19 @@ test('exact donor callable request, one call, validated transparent PNG and dime
  const {data:bytes,info}=await sharp(raster).raw().toBuffer({resolveWithObject:true});
  assert.deepEqual([info.width,info.height,info.channels],[8,6,4]);assert.equal(bytes[3],0);assert.equal(bytes[3*4+3],255);
 });
+test('official Remove BG accepts wrapped JSON and a MIME-prefixed mask',async()=>{
+ const active=removeBgConfig({
+  REMOVE_BG_PROVIDER_AUTHORIZED:'true',REMOVE_BG_PROVIDER_TOKEN:config.token,REMOVE_BG_PROVIDER_UID:config.uid
+ });
+ assert.ok(active);
+ const output=await mask();
+ const result=await createRemoveBgEngine(active,async(url)=>{
+  assert.equal(url,'https://us-central1-vector-ink.cloudfunctions.net/removeBackground');
+  return Response.json({result:JSON.stringify({image:{base64:'data:image/webp;base64,\n'+output.toString('base64')}})});
+ })(data(await image()),sig);
+ assert.match(result.imageData,/^data:image\/png;base64,/);
+ assert.equal(result.engine,'vector-ink-v4');
+});
 test('reject malformed, oversized and aborted input without upload',async()=>{
  let calls=0;const f=createRemoveBgEngine(config,async()=>{calls++;return response(await mask())});
  await assert.rejects(f(data(Buffer.from('bad')),sig),e=>e instanceof RemoveBgError&&e.status===415);

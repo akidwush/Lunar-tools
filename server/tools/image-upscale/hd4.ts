@@ -1,6 +1,6 @@
 import {isIP} from 'node:net';
 import {decodeImage,INPUT_PIXELS,OUTPUT_PIXELS} from './decoder.ts';
-import {createSecureTransport} from './transport.ts';
+import {VECTOR_INK_UPSCALE,vectorInkImageTransport} from '../vector-ink-image-transport.ts';
 import type {Mime} from './providers/primary.ts';
 
 export const HD4_MAX_INPUT=2_500_000;
@@ -9,7 +9,6 @@ export class Hd4Error extends Error {
  readonly code:string;readonly status:number;
  constructor(code:string,status:number){super(code);this.code=code;this.status=status}
 }
-const DONOR_CALLABLE_ENDPOINT='https://us-central1-vector-ink.cloudfunctions.net/upscaleImage';
 const MAX_CALLABLE_BYTES=Math.ceil(HD4_MAX_OUTPUT*4/3)+65_536;
 export type Hd4Config={endpoint:string;token?:string;protocol?:'binary'|'callable'};
 export type Hd4Result={state:'success';imageData:string;width:number;height:number;actualScale:number;engine:'hd4'};
@@ -20,9 +19,11 @@ const reject=(code:string,status=400):never=>{throw new Hd4Error(code,status)};
 export function hd4Config(env:NodeJS.ProcessEnv=process.env):Hd4Config|null {
  if(env.HD4_PROVIDER_AUTHORIZED!=='true')return null;
  try {
-  const url=new URL(env.HD4_PROVIDER_URL||DONOR_CALLABLE_ENDPOINT);
-  const protocol=env.HD4_PROVIDER_PROTOCOL||(env.HD4_PROVIDER_URL?'binary':'callable');
+  const url=new URL(env.HD4_PROVIDER_URL||VECTOR_INK_UPSCALE);
+  const isVectorInk=url.href===VECTOR_INK_UPSCALE;
+  const protocol=env.HD4_PROVIDER_PROTOCOL?.trim()||(isVectorInk?'callable':'binary');
   if(protocol!=='binary'&&protocol!=='callable')return null;
+  if(isVectorInk&&protocol!=='callable')return null;
   if(url.protocol!=='https:'||url.username||url.password||url.port||url.hash||url.search||isIP(url.hostname)||!url.hostname.includes('.'))return null;
   if(/\r|\n/.test(env.HD4_PROVIDER_TOKEN??''))return null;
   return {endpoint:url.href,token:env.HD4_PROVIDER_TOKEN||undefined,protocol};
@@ -69,13 +70,15 @@ function parseCallable(bytes:Buffer):Buffer{
  const entry=record(value);if(!entry)return reject('HD4_OUTPUT_FORMAT',502);
  const img=entry.image;
  const fields=record(img);
- const encoded=(fields?.b64_json??fields?.base64)??(typeof img==='string'?img:entry.b64_json);
- if(typeof encoded!=='string'||encoded.length>Math.ceil(HD4_MAX_OUTPUT*4/3)+4||! /^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return reject('HD4_OUTPUT_FORMAT',502);
+ const candidate=(fields?.b64_json??fields?.base64)??(typeof img==='string'?img:entry.b64_json);
+ if(typeof candidate!=='string')return reject('HD4_OUTPUT_FORMAT',502);
+ const encoded=candidate.trim();
+ if(encoded.length>Math.ceil(HD4_MAX_OUTPUT*4/3)+4||! /^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return reject('HD4_OUTPUT_FORMAT',502);
  const decoded=Buffer.from(encoded,'base64');
  if(!decoded.length||decoded.length>HD4_MAX_OUTPUT||decoded.toString('base64').replace(/=+$/,'')!==encoded.replace(/=+$/,''))return reject('HD4_OUTPUT_LIMIT',502);
  return decoded;
 }
-export function createHd4Engine(config:Hd4Config,request= createSecureTransport('hd4',config.protocol==='callable'?MAX_CALLABLE_BYTES:HD4_MAX_OUTPUT,config.endpoint), decode=decodeImage) {
+export function createHd4Engine(config:Hd4Config,request=vectorInkImageTransport(config.endpoint,VECTOR_INK_UPSCALE,config.protocol==='callable'?MAX_CALLABLE_BYTES:HD4_MAX_OUTPUT), decode=decodeImage) {
  let inflight=0;
  return async function enhance(source:unknown,signal:AbortSignal):Promise<Hd4Result>{
   signal.throwIfAborted();
@@ -106,6 +109,9 @@ export function createHd4Engine(config:Hd4Config,request= createSecureTransport(
    let length=0;
    try{
     while(true){bounded.throwIfAborted();const part=await reader.read();if(part.done)break;length+=part.value.length;if(length>responseLimit)return reject('HD4_OUTPUT_LIMIT',502);chunks.push(part.value);}
+   }catch(error){
+    if(error instanceof Hd4Error)throw error;
+    return reject(bounded.aborted?'HD4_TIMEOUT':'HD4_PROVIDER_UNAVAILABLE',bounded.aborted?504:503);
    }finally{await reader.cancel().catch(()=>undefined);reader.releaseLock();}
    if(!length)return reject('HD4_OUTPUT_FORMAT',502);
    const raw=Buffer.concat(chunks);

@@ -4,9 +4,11 @@ import {createHd4Engine,hd4Config,Hd4Error} from './hd4.ts';
 
 export const MAX_UPSCALE_JSON_BYTES=4_010_000;
 let engine:ReturnType<typeof createSecuredUpscaleEngine>|undefined;
-export function upscaleMode(){return process.env.HD4_PROVIDER_AUTHORIZED==='true'?'hd4':'legacy';}
-export function upscaleAvailable(){
- return upscaleMode()==='hd4'?!!hd4Config():process.env.VERCEL!=='1'&&process.env.UPSCALE_PROVIDER_AUTHORIZED==='true';
+export function upscaleMode(env:NodeJS.ProcessEnv=process.env){
+ return env.VERCEL==='1'||env.HD4_PROVIDER_AUTHORIZED==='true'?'hd4':'legacy';
+}
+export function upscaleAvailable(env:NodeJS.ProcessEnv=process.env){
+ return upscaleMode(env)==='hd4'?!!hd4Config(env):env.UPSCALE_PROVIDER_AUTHORIZED==='true';
 }
 let hd4:ReturnType<typeof createHd4Engine>|undefined;
 export async function runImageUpscale(body:Record<string,unknown>,context:{signal:AbortSignal;ownerId?:string}){

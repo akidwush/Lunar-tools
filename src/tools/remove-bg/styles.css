@@ -1,12 +1,30 @@
-.remove-bg-preview {
-  display: grid;
-  place-items: center;
-  min-height: 160px;
-  padding: 12px;
-  border-radius: 14px;
-  background: repeating-conic-gradient(#463951 0 25%, #2b2435 0 50%) 0 / 20px 20px;
+.remove-bg-preview.has-transparency {
+  background: repeating-conic-gradient(var(--surface) 0 25%, var(--canvas) 0 50%) 0 / 18px 18px;
 }
-
-.remove-bg-file-name {
-  overflow-wrap: anywhere;
+.remove-bg-page .remove-bg-preview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  object-fit: contain;
+}
+.remove-bg-comparison,
+.remove-bg-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.remove-bg-comparison { padding: 6px 8px; border-top: 1px solid var(--line); }
+.remove-bg-mode { flex: 1 1 13rem; }
+.remove-bg-comparison button,
+.remove-bg-mode button { flex: 1 1 7rem; }
+section.remove-bg-page .remove-bg-comparison button {
+  border-color: transparent;
+  background: transparent;
+}
+section.remove-bg-page .remove-bg-mode button[aria-pressed=true] {
+  color: var(--accent);
+  border-color: var(--accent);
 }

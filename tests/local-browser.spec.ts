@@ -11,6 +11,16 @@ async function open(page: Page, id: string) {
   await expect(section).toBeVisible();
   return section;
 }
+async function openImageToolFromCatalog(page:Page,id:'image-upscale'|'remove-bg'){
+  const name=id==='image-upscale'?'Perbesar Gambar 4x':'Remove BG';
+  await page.goto('http://127.0.0.1:5173/');
+  await page.getByRole('searchbox',{name:'Cari tools'}).fill(name);
+  await page.getByRole('button',{name,exact:true}).click();
+  await expect(page).toHaveURL(new RegExp('#/tools/'+id+'$'));
+  const workspace=page.locator('.image-workspace');
+  await expect(workspace).toBeVisible();
+  return workspace;
+}
 async function chooseMotionLayer(page:Page,name:string){
   await page.getByRole('button',{name:/^Layer aktif/}).click();
   await page.getByRole('region',{name:'Pilih layer'}).getByRole('button',{name:new RegExp('^'+name+' ')}).click();
@@ -469,9 +479,10 @@ test('HD4 variant keeps native upload, actual dimensions, compare and download',
   expect(route.request().postDataJSON()).toEqual({action:'enhance-v4',imageData:'data:image/png;base64,'+source.toString('base64')});
   return route.fulfill({json:{state:'success',engine:'hd4',imageData:'data:image/webp;base64,'+result.toString('base64'),width:20,height:15,actualScale:2.5}});
  });
- const section=await open(page,'image-upscale');
+ const section=await openImageToolFromCatalog(page,'image-upscale');
  await expect(section.getByText('Image HD Enhancer V4 · Skala otomatis')).toBeVisible();
  await expect(section.getByLabel('Skala',{exact:true})).toHaveCount(0);
+ await expect(section.getByRole('button',{name:'Pilih gambar'})).toBeVisible();
  await section.locator('input[type=file]').setInputFiles({name:'source.png',mimeType:'image/png',buffer:source});
  await section.getByRole('button',{name:'Tingkatkan gambar'}).click();
  await expect(section.getByText('8 × 6 → 20 × 15 (2.5×)')).toBeVisible();
@@ -479,7 +490,42 @@ test('HD4 variant keeps native upload, actual dimensions, compare and download',
  const [download]=await Promise.all([page.waitForEvent('download'),section.getByRole('link',{name:'Unduh'}).click()]);
  expect(download.suggestedFilename()).toBe('upscale.webp');
  expect(executions).toBe(1);
- await page.screenshot({path:'artifacts/local/hd4-result-390.png',fullPage:true});
+ await section.getByLabel('Perbandingan gambar').focus();
+ await page.keyboard.press('End');
+ await expect(section.getByLabel('Perbandingan gambar')).toHaveValue('100');
+ await page.keyboard.press('ArrowLeft');
+ await expect(section.getByLabel('Perbandingan gambar')).toHaveValue('99');
+ for(const width of [360,390,412,1440]){
+   await page.setViewportSize({width,height:844});
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+   if(width===390||width===1440)await page.screenshot({path:'artifacts/local/hd4-result-'+width+'.png',fullPage:true});
+ }
+});
+
+test('image workspaces report unconfigured Vector Ink and recover configuration in-place',async({page})=>{
+ let hd4Available=false;
+ await page.route('**/api/tools/image-upscale/config',route=>route.fulfill({json:{available:hd4Available,mode:'hd4'}}));
+ await page.setViewportSize({width:360,height:800});
+ const hd4=await openImageToolFromCatalog(page,'image-upscale');
+ await expect(hd4.getByRole('status')).toHaveText('Vector Ink HD4 belum aktif di server ini.');
+ await expect(hd4.getByRole('button',{name:'Tingkatkan gambar'})).toBeDisabled();
+ await expect(hd4.getByLabel('Skala',{exact:true})).toHaveCount(0);
+ const input=await sharp({create:{width:14,height:10,channels:4,background:'#705991'}}).png().toBuffer();
+ await hd4.locator('input[type=file]').setInputFiles({name:'source.png',mimeType:'image/png',buffer:input});
+ hd4Available=true;
+ await hd4.getByRole('button',{name:'Cek lagi'}).click();
+ await expect(hd4.getByRole('button',{name:'Tingkatkan gambar'})).toBeEnabled();
+ await expect(hd4.getByText('14 × 10')).toBeVisible();
+
+ let vectorAvailable=false;
+ await page.route('**/api/tools/remove-bg/config',route=>route.fulfill({json:{vectorAiAvailable:vectorAvailable}}));
+ const bg=await openImageToolFromCatalog(page,'remove-bg');
+ await expect(bg.getByRole('status')).toHaveText('Vector Ink belum aktif di server ini.');
+ await expect(bg.getByRole('button',{name:'Vector AI · Online'})).toBeDisabled();
+ await expect(bg.getByRole('button',{name:'AI lokal'})).toHaveAttribute('aria-pressed','true');
+ vectorAvailable=true;
+ await bg.getByRole('button',{name:'Cek lagi'}).click();
+ await expect(bg.getByRole('button',{name:'Vector AI · Online'})).toHaveAttribute('aria-pressed','true');
 });
 
 
@@ -671,7 +717,7 @@ test('Remove BG V4 uses configured Vector AI, respects quota and transfers trans
   calls++;expect(r.request().postDataJSON()).toEqual({imageData:'data:image/png;base64,'+source.toString('base64')});
   return quota?r.fulfill({status:429,json:{error:'REMOVE_BG_RATE_LIMITED'}}):r.fulfill({json:{engine:'vector-ink-v4',imageData:'data:image/png;base64,'+output.toString('base64'),width,height}});
  });
- await open(page,'remove-bg');
+ await openImageToolFromCatalog(page,'remove-bg');
  await expect(page.getByRole('button',{name:'Vector AI · Online'})).toHaveAttribute('aria-pressed','true');
  await page.locator('input[type=file]').setInputFiles({name:'shape.png',mimeType:'image/png',buffer:source});
  await page.getByRole('button',{name:'Hapus latar'}).click();
