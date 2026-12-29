@@ -80,3 +80,12 @@ body:has(.launcher-shell),body:has(.launcher-me){background:#19181a}
   .launcher-header:has(.launcher-search:focus-within) .launcher-brand{flex:0 0 29px}
   .launcher-header:has(.launcher-search:focus-within) .launcher-brand h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
+.launcher-profile-activity{background:#222123;border-radius:20px;padding:15px 16px;margin:0 0 18px}
+.launcher-profile-tabs{display:flex;gap:18px;border-bottom:1px solid var(--launch-divider);margin-bottom:10px}
+.launcher-profile-tabs button{position:relative;color:var(--launch-muted);min-height:44px;padding:8px 3px;cursor:pointer;font-size:14px;text-align:left}
+.launcher-profile-tabs button[aria-pressed=true]{color:var(--launch-text);font-weight:700}
+.launcher-profile-tabs button[aria-pressed=true]::after{content:"";position:absolute;bottom:0;left:10%;width:80%;height:3px;border-radius:99px;background:var(--launch-accent)}
+.launcher-activity-empty{display:grid;gap:12px;justify-items:center;text-align:center;color:var(--launch-muted);padding:20px 4px 14px;font-size:14px}
+.launcher-activity-empty button{min-height:44px;border-radius:999px;border:1px solid #625d68;padding:6px 18px;color:var(--launch-text);cursor:pointer}
+.launcher-activity-list{list-style:none;margin:0;padding:0}
+.launcher-activity-list button{width:100%;text-align:left;min-height:44px;padding:8px 3px;overflow-wrap:anywhere;cursor:pointer}

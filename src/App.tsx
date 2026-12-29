@@ -26,7 +26,8 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
   const { data: catalog, error, retry } = useCatalog();
   const website = useWebsite();
   const { settings, announcements } = website.data;
-  const { announcementReads } = useLibrary();
+  const { announcementReads, recent, downloads } = useLibrary();
+  const [profileTab, setProfileTab] = useState<'recent' | 'downloads'>('recent');
   const unread = announcements.filter((item) => !isAnnouncementRead(item, announcementReads)).length;
   const role = catalog?.role ?? 'guest';
 
@@ -105,6 +106,17 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
                 <button type="button" onClick={()=>navigate(role==='guest'?'login':'profile')}>{role==='guest'?'Masuk':'Detail'}</button>
               </section>
               <div className="launcher-me-shortcuts"><button type="button" onClick={()=>navigate('library')}><Star size={21} strokeWidth={2} aria-hidden="true"/>Koleksi</button><button type="button" onClick={()=>navigate('history')}><History size={21} strokeWidth={2} aria-hidden="true"/>Unduhan</button></div>
+              <section className="launcher-profile-activity" aria-label="Aktivitas saya">
+                <div className="launcher-profile-tabs" role="group" aria-label="Aktivitas">
+                  <button type="button" aria-pressed={profileTab==='recent'} onClick={()=>setProfileTab('recent')}>Terakhir digunakan</button>
+                  <button type="button" aria-pressed={profileTab==='downloads'} onClick={()=>setProfileTab('downloads')}>Unduhan</button>
+                </div>
+                {profileTab==='recent' ? (
+                  recent.some(id=>catalog?.tools.some(t=>t.id===id))? <ul className="launcher-activity-list">{recent.flatMap(id=>{const entry=catalog?.tools.find(t=>t.id===id);return entry?[entry]:[]}).slice(0,4).map(entry=><li key={entry.id}><button type="button" onClick={()=>{toolOrigin.current='menu';navigate('tools/'+entry.id)}}>{entry.name}</button></li>)}</ul>
+                    : <div className="launcher-activity-empty"><History size={30} strokeWidth={1.65} aria-hidden="true"/><p>Belum ada tool yang digunakan.</p><button type="button" onClick={()=>navigate('all-tools')}>Buka Tools</button></div>
+                ) : downloads.length ? <ul className="launcher-activity-list">{downloads.slice(0,4).map(file=><li key={file.id}><button type="button" onClick={()=>navigate('history')}>{file.name}</button></li>)}</ul>
+                    : <div className="launcher-activity-empty"><History size={30} strokeWidth={1.65} aria-hidden="true"/><p>Belum ada unduhan.</p></div>}
+              </section>
               <nav className="route-menu" aria-label="Menu utama">
               {menuItems.filter(([id]) => id === 'login' ? role === 'guest' : id !== 'profile' || role !== 'guest')
                 .map(([id, label, Icon]) => (
@@ -133,9 +145,9 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
         </main>
       )}
       {showNav && <nav className="launcher-bottom-nav" aria-label="Navigasi utama">
-        <button type="button" aria-current={!path?'page':undefined} onClick={()=>navigate('')}><House size={22} strokeWidth={2}/><span>Home</span></button>
-        <button type="button" aria-current={path==='all-tools'?'page':undefined} onClick={()=>{setView(current=>({...current,categoryId:'all',query:''}));navigate('all-tools')}}><Grid2X2 size={22} strokeWidth={2}/><span>Tools</span></button>
-        <button type="button" aria-label="Menu" aria-current={isMe?'page':undefined} onClick={()=>navigate('menu')}><UserRound size={22} strokeWidth={2}/><span>Saya</span></button>
+        <button type="button" aria-current={!path?'page':undefined} onClick={()=>navigate('')}><House size={22} strokeWidth={2} aria-hidden="true"/><span>Home</span></button>
+        <button type="button" aria-current={path==='all-tools'?'page':undefined} onClick={()=>{setView(current=>({...current,categoryId:'all',query:''}));navigate('all-tools')}}><Grid2X2 size={22} strokeWidth={2} aria-hidden="true"/><span>Tools</span></button>
+        <button type="button" aria-label="Menu" aria-current={isMe?'page':undefined} onClick={()=>navigate('menu')}><UserRound size={22} strokeWidth={2} aria-hidden="true"/><span>Saya</span></button>
       </nav>}
     </MotionConfig>
   );
