@@ -1,0 +1,46 @@
+.remove-bg-editor legend {
+  margin-bottom: 6px;
+  color: var(--muted);
+}
+.editor-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.editor-options button { flex: 1 0 auto; }
+section.remove-bg-editor :is(.editor-options, .editor-edge-options) button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.editor-edge-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+section.remove-bg-editor .editor-edge-options button { padding-inline: 3px; }
+
+.editor-document[hidden] { display: none; }
+.editor-document {
+  display: grid;
+  transform-origin: center;
+  background: repeating-conic-gradient(var(--surface) 0 25%, var(--canvas) 0 50%) 0 / 18px 18px;
+}
+.editor-document canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+.editor-document canvas.editor-pan { pointer-events: none; }
+.editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+section.remove-bg-editor .editor-toolbar > button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}

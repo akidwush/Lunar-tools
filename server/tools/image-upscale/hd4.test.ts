@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import {createHd4Engine,hd4Config,Hd4Error} from './hd4.ts';
 import {allowedDestination} from './transport.ts';
+import {VECTOR_INK_UPSCALE,vectorInkImageTransport} from '../vector-ink-image-transport.ts';
 const config={endpoint:'https://authorized.example.invalid/api/hd4',token:'fixture-token'};
 const signal=new AbortController().signal;
 const image=async(width:number,height:number,format:'png'|'webp'='png')=>sharp({create:{width,height,channels:4,background:'#454080'}}).toFormat(format).toBuffer();
@@ -16,6 +17,28 @@ test('HD4 fails closed before explicit operator authorization and exact destinat
  assert.deepEqual(hd4Config({HD4_PROVIDER_AUTHORIZED:'true',HD4_PROVIDER_URL:config.endpoint,HD4_PROVIDER_TOKEN:config.token}),{...config,protocol:'binary'});
  assert.equal(allowedDestination(config.endpoint,'hd4',config.endpoint).href,config.endpoint);
  assert.throws(()=>allowedDestination('https://other.example.invalid/hd4','hd4',config.endpoint));
+});
+test('official Vector Ink URL uses the callable protocol even when configured explicitly',()=>{
+ const endpoint='https://us-central1-vector-ink.cloudfunctions.net/upscaleImage';
+ const env={HD4_PROVIDER_AUTHORIZED:'true',HD4_PROVIDER_URL:endpoint};
+ assert.equal(hd4Config(env)?.protocol,'callable');
+ assert.equal(hd4Config({...env,HD4_PROVIDER_PROTOCOL:'binary'}),null);
+});
+test('official transport uses runtime HTTPS with redirects blocked and rejects any other destination',async(t)=>{
+ const request=t.mock.method(globalThis,'fetch',async()=>new Response('{}'));
+ const send=vectorInkImageTransport(VECTOR_INK_UPSCALE,VECTOR_INK_UPSCALE,1024);
+ await assert.rejects(send('https://other.example.invalid/hd4',{method:'POST'}));
+ await send(VECTOR_INK_UPSCALE,{method:'POST',redirect:'follow'});
+ assert.equal(request.mock.callCount(),1);
+ assert.deepEqual(request.mock.calls[0].arguments,[VECTOR_INK_UPSCALE,{method:'POST',cache:'no-store',redirect:'error'}]);
+});
+test('Vercel exposes the HD4 capability without enabling it or offering legacy',async()=>{
+ const {upscaleAvailable,upscaleMode}=await import('./route.ts');
+ const env={VERCEL:'1',UPSCALE_PROVIDER_AUTHORIZED:'true'};
+ assert.equal(upscaleMode(env),'hd4');
+ assert.equal(upscaleAvailable(env),false);
+ assert.equal(upscaleAvailable({...env,HD4_PROVIDER_AUTHORIZED:'true'}),true);
+ assert.equal(upscaleMode({UPSCALE_PROVIDER_AUTHORIZED:'true'}),'legacy');
 });
 test('HD4 sends one exact source and returns decoded real dimensions and MIME, never fake 4×',async()=>{
  const input=await image(8,6), output=await image(20,15,'webp');

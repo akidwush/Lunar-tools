@@ -1,30 +1,63 @@
 import {useEffect,useRef,useState} from 'react';
-import {ImagePlus,Minus,Plus,Maximize,RotateCcw} from 'lucide-react';
+import {Download,ImagePlus,RotateCcw} from 'lucide-react';
+import {ImageZoom,useImagePreview} from '../shared/image-preview';
+import {markDownload} from '../../platform/library';
+import '../shared/image-workspace.css';
 import './styles.css';
 export default function ToolPage(){
  const [file,setFile]=useState<File|null>(null),[preview,setPreview]=useState(''),[dimensions,setDimensions]=useState<{width:number;height:number}|null>(null);
  const [scale,setScale]=useState(4),[style,setStyle]=useState('art'),[noise,setNoise]=useState(1),[split,setSplit]=useState(50);
  const [result,setResult]=useState<{imageData:string;width:number;height:number;actualScale?:number}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [mode,setMode]=useState<'legacy'|'hd4'>('legacy'),[available,setAvailable]=useState<boolean|null>(null);
- useEffect(()=>{const abort=new AbortController();void fetch('/api/tools/image-upscale/config',{credentials:'same-origin',signal:abort.signal}).then(async response=>{if(!response.ok){setAvailable(false);return;}const data:unknown=await response.json();if(data&&typeof data==='object'){if('mode' in data&&data.mode==='hd4')setMode('hd4');setAvailable('available' in data&&data.available===true);}}).catch(()=>{if(!abort.signal.aborted)setAvailable(false)});return()=>abort.abort()},[]);
- const [zoom,setZoom]=useState(1),[pan,setPan]=useState({x:0,y:0});
+ const [mode,setMode]=useState<'legacy'|'hd4'>('hd4');
+ const [service,setService]=useState<'loading'|'ready'|'disabled'|'error'>('loading');
+ const [configAttempt,retryConfig]=useState(0);
+ useEffect(()=>{
+  const abort=new AbortController();
+  const signal=AbortSignal.any([abort.signal,AbortSignal.timeout(10_000)]);
+  void fetch('/api/tools/image-upscale/config',{credentials:'same-origin',signal}).then(async response=>{
+   if(!response.ok)throw Error();
+   const data:unknown=await response.json();
+   if(!data||typeof data!=='object'||!('available' in data)||typeof data.available!=='boolean')throw Error();
+   if(abort.signal.aborted)return;
+   setMode('mode' in data&&data.mode==='legacy'?'legacy':'hd4');
+   setService(data.available?'ready':'disabled');
+  }).catch(()=>{if(!abort.signal.aborted)setService('error')});
+  return()=>abort.abort();
+ },[configAttempt]);
  const picker=useRef<HTMLInputElement>(null);
- const pointers=useRef(new Map<number,{x:number;y:number}>());
- const clamp=(n:number)=>Math.min(10,Math.max(1,n));
- function fit(){setZoom(1);setPan({x:0,y:0});}
- function reset(){setFile(null);setDimensions(null);setResult(null);setError('');setScale(4);setStyle('art');setNoise(1);setSplit(50);fit();if(picker.current)picker.current.value='';}
+ const viewport=useImagePreview(Boolean(preview));
+ function reset(){setFile(null);setDimensions(null);setResult(null);setError('');setScale(4);setStyle('art');setNoise(1);setSplit(50);viewport.fit();if(picker.current)picker.current.value='';}
  const controller=useRef<AbortController|null>(null);
  useEffect(()=>()=>{controller.current?.abort()},[]);
  useEffect(()=>{if(!file){setPreview('');return;}const url=URL.createObjectURL(file);setPreview(url);return ()=>URL.revokeObjectURL(url)},[file]);
- function select(next:File|undefined){if(!next)return;fit();setSplit(50);setError('');setResult(null);setDimensions(null);if(!['image/jpeg','image/png','image/webp'].includes(next.type)||next.size>(mode==='hd4'?2_500_000:3_000_000)){setFile(null);setError('Pilih JPG, PNG atau WebP maksimal '+(mode==='hd4'?'2,5':'3')+' MB.');return;}setFile(next);}
+ function select(next:File|undefined){if(!next)return;viewport.fit();setSplit(50);setError('');setResult(null);setDimensions(null);if(!['image/jpeg','image/png','image/webp'].includes(next.type)||next.size>(mode==='hd4'?2_500_000:3_000_000)){setFile(null);setError('Pilih JPG, PNG atau WebP maksimal '+(mode==='hd4'?'2,5':'3')+' MB.');return;}setFile(next);}
  async function execute(body:Record<string,unknown>,signal:AbortSignal):Promise<Record<string,unknown>>{
   const response=await fetch('/api/tools/image-upscale/execute',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
   const data:unknown=await response.json();if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Permintaan tidak dapat diproses.');
-  if(!response.ok){const error='error' in data?data.error:undefined;throw Error(error==='HD4_NO_DIMENSION_GAIN'?'Engine belum menghasilkan resolusi lebih tinggi.':error==='HD4_RATE_LIMITED'?'Batas provider tercapai. Coba lagi nanti.':error==='SERVICE_UNAVAILABLE'?'Engine belum tersedia.':error==='HD4_PROVIDER_ACCESS'?'Akses provider belum tersedia.':error==='HD4_OUTPUT_LIMIT'?'Ukuran hasil melebihi batas server.':'Permintaan tidak dapat diproses.');}
+  if(!response.ok){
+   const code='error' in data?data.error:undefined;
+   const messages:Record<string,string>={
+    HD4_NO_DIMENSION_GAIN:'Vector Ink belum menghasilkan resolusi lebih tinggi.',
+    HD4_RATE_LIMITED:'Batas permintaan Vector Ink tercapai. Coba lagi nanti.',
+    HD4_PROVIDER_UNAVAILABLE:'Koneksi ke Vector Ink gagal. Coba lagi nanti.',
+    HD4_PROVIDER_ACCESS:'Akun provider belum memiliki akses HD4.',
+    HD4_OUTPUT_LIMIT:'Hasil terlalu besar. Pilih gambar yang lebih kecil.',
+    HD4_INPUT_LIMIT:'Pilih gambar maksimal 2,5 MB.',
+    HD4_INPUT_FORMAT:'Gunakan JPG, PNG, atau WebP yang valid.',
+    HD4_BUSY:'Engine sedang memproses gambar lain. Coba lagi nanti.',
+    HD4_PROVIDER_ERROR:'Vector Ink gagal memproses gambar. Coba lagi nanti.',
+    HD4_OUTPUT_FORMAT:'Vector Ink mengembalikan format gambar yang tidak didukung.',
+    HD4_OUTPUT_INVALID:'Vector Ink mengembalikan gambar yang tidak valid.',
+    HD4_INPUT_INVALID:'Gambar tidak dapat diproses. Gunakan JPG, PNG, atau WebP hingga 4 MP.',
+    HD4_TIMEOUT:'Vector Ink belum merespons. Coba gambar yang lebih kecil.',
+    SERVICE_UNAVAILABLE:'Engine belum aktif di server ini.',
+   };
+   throw Error(typeof code==='string'&&Object.hasOwn(messages,code)?messages[code]:'Permintaan tidak dapat diproses.');
+  }
   return Object.fromEntries(Object.entries(data));
  }
  async function process(){
-  if(!file||!dimensions||busy||!available)return;
+  if(!file||!dimensions||busy||service!=='ready')return;
   const abort=new AbortController();controller.current=abort;setBusy(true);setError('');setResult(null);
   try{
    if(mode==='legacy'&&dimensions.width*dimensions.height*scale*scale>16_000_000)throw Error('Dimensi hasil melebihi batas 16 megapiksel.');
@@ -45,29 +78,50 @@ export default function ToolPage(){
   }catch(e){if(!abort.signal.aborted)setError(e instanceof Error?e.message:'Pemrosesan gagal.');}
   finally{if(controller.current===abort){controller.current=null;setBusy(false);}}
  }
- return <section className="upscale-page">
+ const downloadName='upscale.'+(result?.imageData.startsWith('data:image/jpeg')?'jpg':result?.imageData.startsWith('data:image/webp')?'webp':'png');
+ return <section className="upscale-page image-workspace">
  <input ref={picker} type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={busy} onChange={e=>{select(e.target.files?.[0]);e.target.value='';}}/>
- <div className="upscale-workspace">
- <div className="upscale-toolbar">
- <button aria-label="Pilih gambar" disabled={busy} onClick={()=>picker.current?.click()}><ImagePlus size={19}/></button>
- <div className="upscale-zoom"><button aria-label="Perkecil zoom" disabled={!preview||zoom<=1} onClick={()=>setZoom(z=>clamp(z/1.25))}><Minus size={17}/></button><output>{Math.round(zoom*100)}%</output><button aria-label="Perbesar zoom" disabled={!preview||zoom>=10} onClick={()=>setZoom(z=>clamp(z*1.25))}><Plus size={17}/></button></div>
- <button aria-label="Sesuaikan canvas" onClick={fit} disabled={!preview}><Maximize size={18}/></button><button aria-label="Reset" disabled={busy} onClick={reset}><RotateCcw size={18}/></button>
+ {(mode==='hd4'||file)&&<div className="image-workspace-header">
+  {mode==='hd4'&&<p>Image HD Enhancer V4 · Skala otomatis</p>}
+  {file&&<button type="button" disabled={busy} onClick={()=>picker.current?.click()}><ImagePlus size={18} aria-hidden="true"/>Ganti gambar</button>}
+ </div>}
+ <div className="image-workspace-stage">
+ <div ref={viewport.viewport} className={'upscale-preview image-workspace-canvas'+(preview?' is-pannable':'')}
+  {...viewport.handlers} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)select(e.dataTransfer.files[0]);}}>
+  {preview?<div className="image-workspace-image-layer" style={viewport.style}>
+   <img draggable={false} src={preview} alt="Gambar asli"
+    onError={()=>{setDimensions(null);setError('Gambar tidak dapat dibuka. Pilih file lain.');}}
+    onLoad={e=>setDimensions({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})}/>
+  </div>:<button className="image-workspace-upload" disabled={busy} onClick={()=>picker.current?.click()}><ImagePlus size={27} aria-hidden="true"/><span>Pilih gambar</span><small>JPG, PNG, WebP · Maks. {mode==='hd4'?'2,5':'3'} MB</small></button>}
+  {result&&<div className="upscale-result-window" style={{clipPath:'inset(0 '+(100-split)+'% 0 0)'}}>
+   <div className="image-workspace-image-layer" style={viewport.style}><img draggable={false} src={result.imageData} alt="Hasil perbesar"/></div>
+  </div>}
+  {result&&split>0&&split<100&&<span className="upscale-split-line" style={{insetInlineStart:split+'%'}} aria-hidden="true"/>}
  </div>
- <div className="upscale-preview" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)select(e.dataTransfer.files[0]);}}
- onWheel={e=>{if(preview)setZoom(z=>clamp(z*Math.exp(-e.deltaY*.002)));}}
- onPointerDown={e=>{if(!preview)return;e.currentTarget.setPointerCapture(e.pointerId);pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});}}
- onPointerMove={e=>{const old=pointers.current.get(e.pointerId);if(!old)return;const other=[...pointers.current.entries()].find(([id])=>id!==e.pointerId)?.[1];const next={x:e.clientX,y:e.clientY};pointers.current.set(e.pointerId,next);if(other){const a=Math.hypot(old.x-other.x,old.y-other.y),b=Math.hypot(next.x-other.x,next.y-other.y);if(a>0)setZoom(z=>clamp(z*b/a));}else setPan(p=>({x:p.x+next.x-old.x,y:p.y+next.y-old.y}));}}
- onPointerUp={e=>pointers.current.delete(e.pointerId)} onPointerCancel={e=>pointers.current.delete(e.pointerId)} onLostPointerCapture={e=>pointers.current.delete(e.pointerId)}>
- {preview?<div className="upscale-image-layer" style={{transform:'translate('+pan.x+'px,'+pan.y+'px) scale('+zoom+')'}}><img draggable={false} src={preview} alt="Gambar asli" onLoad={e=>setDimensions({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})}/>{result&&<img draggable={false} src={result.imageData} alt="Hasil perbesar" style={{clipPath:'inset(0 '+(100-split)+'% 0 0)'}}/>}</div>:<button className="upscale-upload" disabled={busy} onClick={()=>picker.current?.click()}><ImagePlus size={30}/><span>Pilih gambar</span><small>JPG, PNG, WebP</small></button>}
- </div>
+ {preview&&<div className="image-workspace-meta">
+  <span className="image-workspace-file" title={file?.name}>{file?.name}</span>
+  {dimensions&&<span>{dimensions.width} × {dimensions.height}{result?' → '+result.width+' × '+result.height+(result.actualScale?' ('+result.actualScale+'×)':''):''}</span>}
+ </div>}
  {result&&<div className="upscale-compare"><span>Hasil</span><input aria-label="Perbandingan gambar" type="range" min={0} max={100} value={split} onChange={e=>setSplit(Number(e.target.value))}/><span>Asli</span></div>}
- {dimensions&&<div className="upscale-meta">{dimensions.width} × {dimensions.height}{result?' → '+result.width+' × '+result.height+(result.actualScale?' ('+result.actualScale+'×)':''):''}</div>}
  </div>
+ {preview&&<div className="upscale-toolbar">
+  <ImageZoom preview={viewport}/>
+  <button aria-label="Reset" disabled={busy} onClick={reset}><RotateCcw size={18} aria-hidden="true"/></button>
+ </div>}
  {mode==='legacy'&&<div className="upscale-settings">
  <label className="upscale-field"><span>Skala <output>{scale}×</output></span><input aria-label="Skala" type="range" min={2} max={4} step={2} disabled={busy} value={scale} onChange={e=>setScale(Number(e.target.value))}/><span className="upscale-ticks"><span>2×</span><span>4×</span></span></label>
  <fieldset><legend>Jenis</legend><div className="upscale-segment">{['art','photo'].map(v=><button key={v} aria-pressed={style===v} disabled={busy} onClick={()=>setStyle(v)}>{v==='art'?'Art':'Photo'}</button>)}</div></fieldset>
  <label className="upscale-field"><span>Noise reduction <output>{noise}</output></span><input aria-label="Noise reduction" type="range" min={-1} max={3} step={1} disabled={busy} value={noise} onChange={e=>setNoise(Number(e.target.value))}/><span className="upscale-ticks">{[-1,0,1,2,3].map(n=><span key={n}>{n}</span>)}</span></label>
  </div>}
- {mode==='hd4'&&<p className="upscale-meta">Image HD Enhancer V4 · Skala otomatis</p>}{available!==true&&<p role="status">{available===null?'Memeriksa engine…':'Engine belum tersedia.'}</p>}
- {error&&<p role="alert">{error}</p>}<div className="upscale-actions"><button className="upscale-primary" disabled={!dimensions||busy||!available} onClick={()=>void process()}>{busy?'Memproses…':mode==='hd4'?'Tingkatkan gambar':'Perbesar gambar '+scale+'×'}</button>{busy&&<button onClick={()=>controller.current?.abort()}>Batalkan</button>}{result&&<a download={'upscale.'+(result.imageData.startsWith('data:image/jpeg')?'jpg':result.imageData.startsWith('data:image/webp')?'webp':'png')} href={result.imageData}>Unduh</a>}</div></section>
+ {service!=='ready'&&<div className="image-workspace-status">
+  <p role="status">{service==='loading'?'Memeriksa engine…':service==='error'?'Status engine gagal dimuat.':mode==='hd4'?'Vector Ink HD4 belum aktif di server ini.':'Engine perbesar gambar belum aktif di server ini.'}</p>
+  {service!=='loading'&&<button type="button" onClick={()=>{setService('loading');retryConfig(n=>n+1);}}>Cek lagi</button>}
+ </div>}
+ {error&&<p className="image-workspace-error" role="alert">{error}</p>}
+ {busy&&<p className="image-workspace-feedback" role="status">{mode==='hd4'?'Memproses dengan Vector Ink…':'Memperbesar gambar…'}</p>}
+ <div className="image-workspace-actions">
+  <button className={result?'':'image-workspace-primary'} disabled={!dimensions||busy||service!=='ready'} onClick={()=>void process()}>{busy?'Memproses…':mode==='hd4'?'Tingkatkan gambar':'Perbesar gambar '+scale+'×'}</button>
+  {busy&&<button onClick={()=>controller.current?.abort()}>Batalkan</button>}
+  {result&&<a className="image-workspace-primary" download={downloadName} href={result.imageData} onClick={()=>markDownload(downloadName)}><Download size={18} aria-hidden="true"/>Unduh</a>}
+ </div></section>
 }
