@@ -1352,7 +1352,9 @@ test('Crypto Market Scanner computes closed OHLCV and downloads the report local
   await page.goto('http://127.0.0.1:5173/');
   await page.getByPlaceholder('Cari tools').fill('Crypto Market Scanner');
   const card = page.getByRole('button', { name: /Crypto Market Scanner/ });
-  await expect(card.locator('[data-tool-icon=crypto-market] path')).toBeVisible();
+  const icon = card.locator('svg[data-tool-icon=crypto-market]');
+  await expect(icon).toBeVisible();
+  await expect(icon).toHaveClass(/\blucide-chart-candlestick\b/);
   await card.click();
   await expect(page).toHaveURL(/#\/tools\/crypto-market$/);
   const input = page.getByLabel('JSON OHLCV (m15, h1, d1)');
