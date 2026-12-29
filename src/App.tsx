@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import {
-  ArrowLeft, Bell, CircleHelp, Heart, History, LogIn, LogOut, MessageSquare, Star, UserRound,
+  ArrowLeft, Bell, CircleHelp, Heart, History, LogIn, LogOut, MessageSquare, Star, UserRound, Grid2X2, House,
 } from 'lucide-react';
 import { api } from './auth/client';
 import { useFavicon, useWebsite } from './platform/client';
@@ -34,6 +34,7 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
   const [path, setPath] = useState(() => window.location.hash.slice(1).replace(/^\//, ''));
   const heading = useRef<HTMLHeadingElement>(null);
   const lastPath = useRef(path);
+  const toolOrigin = useRef('');
 
   useEffect(listenForDownloads, []);
   useFavicon(settings.favicon);
@@ -69,26 +70,42 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
 
   const toolId = path.startsWith('tools/') ? path.slice(6) : undefined;
   const tool = toolId ? catalog?.tools.find((entry) => entry.id === toolId) : undefined;
+  const isLauncher = !path || path === 'all-tools';
+  const isMe = path === 'menu';
+  const showNav = isLauncher || isMe;
   const title = toolId ? tool?.name ?? 'Tool'
-    : path === 'menu' ? 'Menu'
+    : path === 'menu' ? 'Saya'
       : menuItems.find(([id]) => id === path)?.[1] ?? 'Halaman tidak tersedia';
 
   return (
     <MotionConfig reducedMotion="user">
-      {!path ? (
+      {isLauncher ? (
         <Dashboard catalog={catalog} error={error} retry={retry} settings={settings} videoUrl={videoUrl}
           heading={heading} view={view} changeView={(update) => setView((current) => ({ ...current, ...update }))}
-          openMenu={() => navigate('menu')} openTool={(id) => navigate('tools/' + id)} />
+          allTools={path==='all-tools'} openMenu={() => navigate('menu')}
+          openAll={() => {setView(current=>({...current,categoryId:'all'}));navigate('all-tools')}}
+          closeAll={() => {setView(current=>({...current,categoryId:'all',query:''}));navigate('')}}
+          openTool={(id) => {toolOrigin.current=path;navigate('tools/' + id)}} />
       ) : (
-        <main className={'route-shell' + (toolId ? ' route-workspace' : '')}>
+        <main className={'route-shell' + (toolId ? ' route-workspace' : isMe ? ' launcher-me' : '')}>
           <header className="route-header">
-            <button type="button" className="chrome-icon-button route-back" aria-label="Kembali ke dashboard" onClick={() => navigate('')}>
+            <button type="button" className="chrome-icon-button route-back" aria-label="Kembali ke dashboard" onClick={() => navigate(toolId ? toolOrigin.current : '')}>
               <ArrowLeft size={22} strokeWidth={1.75} aria-hidden="true" />
             </button>
             <h1 ref={heading} tabIndex={-1}>{title}</h1>
           </header>
           {path === 'menu' ? (
-            <nav className="route-menu" aria-label="Menu utama">
+            <div className="launcher-profile-content">
+              <section className="launcher-profile-identity">
+                <span className="launcher-avatar"><UserRound size={38} strokeWidth={1.8} aria-hidden="true"/></span>
+                <div><h2>{role==='guest'?'Masuk ke Lunar':role==='vvip'?'Akun VIP':role==='suspended'?'Akun ditangguhkan':'Akun Member'}</h2>
+                {role==='guest'?<p>Guest</p>:<Profile/>}</div>
+              </section>
+              <section className="launcher-membership"><div><h2>Keanggotaan Lunar</h2><p>{role==='guest'?'Belum masuk':role==='vvip'?'VIP aktif':role==='suspended'?'Ditangguhkan':'Member'}</p></div>
+                <button type="button" onClick={()=>navigate(role==='guest'?'login':'profile')}>{role==='guest'?'Masuk':'Detail'}</button>
+              </section>
+              <div className="launcher-me-shortcuts"><button type="button" onClick={()=>navigate('library')}><Star size={21} strokeWidth={2} aria-hidden="true"/>Koleksi</button><button type="button" onClick={()=>navigate('history')}><History size={21} strokeWidth={2} aria-hidden="true"/>Unduhan</button></div>
+              <nav className="route-menu" aria-label="Menu utama">
               {menuItems.filter(([id]) => id === 'login' ? role === 'guest' : id !== 'profile' || role !== 'guest')
                 .map(([id, label, Icon]) => (
                   <button key={id} type="button" className="route-item"
@@ -103,7 +120,7 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
                 <LogOut size={22} strokeWidth={1.75} aria-hidden="true" />
                 Keluar
               </button>}
-            </nav>
+            </nav></div>
           ) : toolId ? (
             <ToolPage key={path} id={toolId} tool={tool} maintenanceMessage={settings.maintenanceMessage} />
           ) : path === 'about' || path === 'support' || path === 'announcements' ? (
@@ -115,6 +132,11 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
               : <section className="route-card"><p>Halaman tidak tersedia.</p></section>}
         </main>
       )}
+      {showNav && <nav className="launcher-bottom-nav" aria-label="Navigasi utama">
+        <button type="button" aria-current={!path?'page':undefined} onClick={()=>navigate('')}><House size={22} strokeWidth={2}/><span>Home</span></button>
+        <button type="button" aria-current={path==='all-tools'?'page':undefined} onClick={()=>{setView(current=>({...current,categoryId:'all',query:''}));navigate('all-tools')}}><Grid2X2 size={22} strokeWidth={2}/><span>Tools</span></button>
+        <button type="button" aria-label="Menu" aria-current={isMe?'page':undefined} onClick={()=>navigate('menu')}><UserRound size={22} strokeWidth={2}/><span>Saya</span></button>
+      </nav>}
     </MotionConfig>
   );
 }

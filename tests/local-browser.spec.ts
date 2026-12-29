@@ -479,11 +479,11 @@ test('catalog shows the same IDs before and after login', async ({ page }) => {
   for (const role of ['guest', 'member', 'vvip']) {
     await page.route('**/api/catalog', (route) => route.fulfill({ json: catalog(role) }));
     await page.goto('http://127.0.0.1:5173/');
-    await page.getByRole('button', { name: 'Lainnya' }).click();
+    await page.getByRole('button', { name: /Semua Tools \(\d+\)/ }).click();
     const icons = page.locator('[data-tool-icon]');
     await expect(icons).toHaveCount(implementedTools.length);
-    expect(await icons.evaluateAll((items) => items.map((i) => i.getAttribute('data-tool-icon')))).toEqual(
-      implementedTools.map((t) => t.id),
+    expect((await icons.evaluateAll((items) => items.map((i) => i.getAttribute('data-tool-icon')))).sort()).toEqual(
+      implementedTools.map((t) => t.id).sort(),
     );
     await page.unroute('**/api/catalog');
   }
@@ -1590,7 +1590,7 @@ test('catalog filters survive opening a tool and controls stay usable on narrow 
   await page.goto('http://127.0.0.1:5173/');
   const catalog = page.getByRole('list', { name: 'Grid tools' });
   const search = page.getByRole('searchbox', { name: 'Cari tools' });
-  await expect(catalog.getByRole('button')).toHaveCount(6);
+  await expect(catalog.getByRole('button')).toHaveCount(12);
 
   for (const width of [360, 390, 412, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -1600,15 +1600,16 @@ test('catalog filters survive opening a tool and controls stay usable on narrow 
       return rect.width >= 44 && rect.height >= 44;
     }))).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await expect(catalog.locator('svg[data-tool-icon][aria-hidden=true][stroke-width="1.75"]')).toHaveCount(6);
+    await expect(catalog.locator('svg[data-tool-icon][aria-hidden=true][stroke-width="2"]')).toHaveCount(11);
     await page.screenshot({ path: 'artifacts/local/catalog-refinement-' + width + '.png', fullPage: true });
   }
 
   await page.setViewportSize({ width: 360, height: 800 });
-  const category = page.getByRole('button', { name: 'Tools', exact: true });
+  await page.getByRole('button', { name: /Semua Tools \(\d+\)/ }).click();
+  const category = page.getByRole('group', { name: 'Kategori' }).getByRole('button', { name: 'Tools', exact: true });
   await category.click();
   await search.fill('Motion 2D');
-  const tool = catalog.getByRole('button', { name: 'Motion 2D', exact: true });
+  const tool = page.getByRole('list', { name: 'Kategori Tools' }).getByRole('button', { name: 'Motion 2D', exact: true });
   await expect(tool).toBeVisible();
   await tool.press('Enter');
   await expect(page.getByRole('heading', { name: 'Motion 2D', level: 1 })).toBeFocused();
@@ -1648,7 +1649,8 @@ test('public menu and account form keep the login flow on a mobile viewport', as
   await expect(page.locator('form').getByRole('button', { name: 'Masuk' })).toBeEnabled();
   await page.screenshot({ path: 'artifacts/local/account-login-390.png', fullPage: true });
   await page.locator('form').getByRole('button', { name: 'Masuk' }).click();
-  await expect(page.getByRole('heading', { name: 'Katalog tool' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Grid tools' })).toBeVisible();
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Profil', exact: true })).toBeVisible();
 });
@@ -1668,4 +1670,25 @@ test('the configured catalog banner stays 16:9 on mobile and desktop', async ({ 
     expect(box.width / box.height).toBeCloseTo(16 / 9, 2);
     expect(box.width).toBeLessThanOrEqual(width);
   }
+});
+
+test('launcher opens grouped tools, respects recent activity, and keeps profile navigation accessible', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('http://127.0.0.1:5173/');
+  const nav=page.getByRole('navigation',{name:'Navigasi utama'});
+  await expect(nav.getByRole('button',{name:'Home'})).toHaveAttribute('aria-current','page');
+  await expect(page.locator('.launcher-grid-three')).toHaveCSS('grid-template-columns',/^[0-9.]+px [0-9.]+px [0-9.]+px$/);
+  await page.getByRole('button',{name:/Semua Tools \(\d+\)/}).click();
+  await expect(page.getByRole('heading',{name:'Semua Tools',exact:true})).toBeFocused();
+  await expect(page.locator('.launcher-grid-four').first()).toHaveCSS('grid-template-columns',/^[0-9.]+px [0-9.]+px [0-9.]+px [0-9.]+px$/);
+  await page.screenshot({path:'artifacts/local/launcher-all-390.png',fullPage:true});
+  await expect(page.getByRole('button',{name:'Tutup semua tools'})).toBeVisible();
+  await page.getByRole('button',{name:'Tutup semua tools'}).click();
+  await expect(nav.getByRole('button',{name:'Home'})).toHaveAttribute('aria-current','page');
+  await nav.getByRole('button',{name:'Menu'}).click();
+  await expect(page.getByRole('heading',{name:'Saya'})).toBeVisible();
+  await expect(nav.getByRole('button',{name:'Menu'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Menu utama'}).getByRole('button',{name:'Profil'})).toBeVisible();
+  await page.screenshot({path:'artifacts/local/launcher-me-390.png',fullPage:true});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
