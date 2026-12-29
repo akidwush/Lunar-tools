@@ -143,6 +143,7 @@ export default function RemoveBackground() {
 
   return (
     <section className="local-tool image-workspace remove-bg-page">
+      <h2 className="sr-only">Remove BG</h2>
       <input ref={picker} type="file" accept={IMAGE_TYPES.join(',')} hidden disabled={stage!=='idle'} onChange={(event) => {
           const next = event.target.files?.[0];
           event.target.value = '';
