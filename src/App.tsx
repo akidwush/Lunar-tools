@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import {
   ArrowLeft, Bell, CircleHelp, Heart, History, LogIn, LogOut, MessageSquare, Star, UserRound, Grid2X2, House,
@@ -46,14 +46,15 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
   useEffect(() => {
     function sync() {
       setPath(window.location.hash.slice(1).replace(/^\//, ''));
-      window.scrollTo(0, 0);
     }
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (lastPath.current === path) return;
     lastPath.current = path;
+    // Reset the new route, not the old scrolling surface.
+    window.scrollTo({top:0,left:0,behavior:"instant"});
     heading.current?.focus({ preventScroll: true });
   }, [path]);
 
@@ -83,7 +84,7 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
   return (
     <MotionConfig reducedMotion="user">
       {isLauncher ? (
-        <Dashboard catalog={catalog} error={error} retry={retry} settings={settings} videoUrl={videoUrl}
+        <Dashboard key={path} catalog={catalog} error={error} retry={retry} settings={settings} videoUrl={videoUrl}
           heading={heading} view={view} changeView={(update) => setView((current) => ({ ...current, ...update }))}
           allTools={path==='all-tools'} openMenu={() => navigate('menu')}
           openAll={() => {setView(current=>({...current,categoryId:'all'}));navigate('all-tools')}}

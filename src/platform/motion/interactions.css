@@ -35,3 +35,6 @@ body:has(.launcher-shell),body:has(.launcher-me){overflow-x:clip}
 .launcher-me,.route-shell:not(.launcher-me){animation:lunar-route-in 230ms cubic-bezier(.2,.8,.2,1) both}
 @keyframes lunar-route-in{from{opacity:.65;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.launcher-me,.route-shell:not(.launcher-me){animation:none}}
+
+/* Bottom navigation is an independent tap surface, not a swipe or scroll target. */
+.launcher-bottom-nav,.launcher-bottom-nav button{touch-action:manipulation}

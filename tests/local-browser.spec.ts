@@ -1773,7 +1773,14 @@ test('touch swipe follows the launcher without opening tiles or hijacking vertic
     await page.locator('.launcher-home').evaluate(async node=>{await Promise.all(node.getAnimations().map(animation=>animation.finished.catch(()=>undefined)));});
     const menu=page.getByRole('button',{name:'Menu',exact:true});
     await expect(menu).toBeVisible();
-    await menu.tap();
+    await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(0);
+    // Use the same CDP touchscreen source for this separate tap; no mouse fallback.
+    const box=await menu.boundingBox();
+    if(!box)throw new Error('Missing mobile bottom navigation bounds');
+    const x=box.x+box.width/2,y=box.y+box.height/2;
+    await expect.poll(()=>page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('button')?.getAttribute('aria-label'),{x,y})).toBe('Menu');
+    await touch('touchStart',x,y);
+    await touch('touchEnd',x,y);
     await expect(page.getByRole('heading',{name:'Saya'})).toBeVisible();
     await page.getByRole('navigation',{name:'Navigasi utama'}).getByRole('button',{name:'Home'}).tap();
     const search=page.getByRole('searchbox',{name:'Cari tools'});
