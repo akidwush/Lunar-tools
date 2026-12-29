@@ -509,15 +509,17 @@ test('HD4 variant keeps native upload, actual dimensions, zoomed comparison and 
  const [download]=await Promise.all([page.waitForEvent('download'),section.getByRole('link',{name:'Unduh'}).click()]);
  expect(download.suggestedFilename()).toBe('upscale.webp');
  expect(executions).toBe(1);
- await section.getByLabel('Perbandingan gambar').focus();
- await page.keyboard.press('End');
- await expect(section.getByLabel('Perbandingan gambar')).toHaveValue('100');
- await page.keyboard.press('ArrowLeft');
- await expect(section.getByLabel('Perbandingan gambar')).toHaveValue('99');
- await page.keyboard.press('Home');
- await page.keyboard.press('PageUp');
+ const comparison=section.getByLabel('Perbandingan gambar');
+ await comparison.press('End');
+ await expect(comparison).toHaveValue('100');
+ await comparison.press('ArrowLeft');
+ await expect(comparison).toHaveValue('99');
+ await comparison.press('Home');
+ await comparison.press('PageUp');
+ await expect(comparison).toHaveValue('10');
  const split=section.locator('.upscale-split-line');
  const clip=section.locator('.upscale-result-window');
+ await expect(clip).toHaveCSS('clip-path','inset(0px 90% 0px 0px)');
  const initialSplit=(await split.boundingBox())?.x;
  const initialClip=await clip.evaluate(el=>getComputedStyle(el).clipPath);
  await section.getByRole('button',{name:'Perbesar zoom'}).click();
@@ -536,9 +538,9 @@ test('HD4 variant keeps native upload, actual dimensions, zoomed comparison and 
  await expect(resultLayer).toHaveCSS('transform',matrix);
  expect((await split.boundingBox())?.x).toBe(initialSplit);
  await expect(clip).toHaveCSS('clip-path',initialClip);
- await section.getByLabel('Perbandingan gambar').focus();
- await page.keyboard.press('PageUp');
- expect(await clip.evaluate(el=>getComputedStyle(el).clipPath)).not.toBe(initialClip);
+ await comparison.press('ArrowRight');
+ await expect(comparison).toHaveValue('11');
+ await expect(clip).toHaveCSS('clip-path','inset(0px 89% 0px 0px)');
  await section.getByRole('button',{name:'Sesuaikan canvas'}).click();
  await expect(section.getByLabel('Tingkat zoom')).toHaveText('100%');
  for(const width of [360,390,412,1440]){
@@ -793,7 +795,8 @@ test('Remove BG V4 uses configured Vector AI, respects quota and transfers trans
  expect(data[3]).toBe(0);expect(data[(12*width+15)*4+3]).toBe(255);
  await workspace.getByRole('button',{name:'Perbesar zoom'}).click();
  const imageLayer=workspace.locator('.image-workspace-image-layer');
- const resultTransform=await imageLayer.evaluate(el=>getComputedStyle(el).transform);
+ const resultTransform='matrix(1.25, 0, 0, 1.25, 0, 0)';
+ await expect(imageLayer).toHaveCSS('transform',resultTransform);
  await workspace.getByRole('button',{name:/^Lihat (asli|sumber)$/}).click();
  await expect(workspace.getByRole('button',{name:'Lihat hasil'})).toHaveAttribute('aria-pressed','true');
  await expect(imageLayer).toHaveCSS('transform',resultTransform);
