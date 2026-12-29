@@ -92,7 +92,14 @@ test('LIFE catalog to worker result stays offline through cancel, replacement an
   console.log('LIFE UI ' + latency.replace(/\s+/g, ' '));
   for (const width of [360, 390, 412, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await workspace.evaluate(element => element.scrollWidth <= element.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // Chromium can update window and document viewport dimensions on different frames.
+    await expect.poll(() => workspace.evaluate(element => ({
+      viewport: innerWidth,
+      pageOverflow: Math.max(0, document.documentElement.scrollWidth - innerWidth),
+      toolOverflow: Math.max(0, element.scrollWidth - element.clientWidth - 1),
+    })), { message: `LIFE fits the settled ${width}px viewport` }).toEqual({
+      viewport: width, pageOverflow: 0, toolOverflow: 0,
+    });
     for (const control of await workspace.getByRole('button').all()) {
       await expect(control).toHaveCSS('appearance', 'none');
       expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
