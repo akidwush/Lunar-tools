@@ -1420,3 +1420,70 @@ test('Prompt Studio compiles native image and motion blueprints and downloads re
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'artifacts/local/prompt-studio-result-1440.png', fullPage: true });
 });
+
+test('catalog filters survive opening a tool and controls stay usable on narrow screens', async ({ page }) => {
+  await page.goto('http://127.0.0.1:5173/');
+  const catalog = page.getByRole('list', { name: 'Grid tools' });
+  const search = page.getByRole('searchbox', { name: 'Cari tools' });
+  await expect(catalog.getByRole('button')).toHaveCount(6);
+
+  for (const width of [360, 390, 412, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const controls = page.locator('.catalog-shell button, .catalog-search input');
+    expect(await controls.evaluateAll((nodes) => nodes.every((node) => {
+      const rect = node.getBoundingClientRect();
+      return rect.width >= 44 && rect.height >= 44;
+    }))).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(catalog.locator('svg[data-tool-icon][aria-hidden=true][stroke-width="1.75"]')).toHaveCount(6);
+    await page.screenshot({ path: 'artifacts/local/catalog-refinement-' + width + '.png', fullPage: true });
+  }
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  const category = page.getByRole('button', { name: 'Tools', exact: true });
+  await category.click();
+  await search.fill('Motion 2D');
+  const tool = catalog.getByRole('button', { name: 'Motion 2D', exact: true });
+  await expect(tool).toBeVisible();
+  await tool.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Motion 2D', level: 1 })).toBeFocused();
+  await expect(page.locator('.local-tool')).toBeVisible();
+  await page.getByRole('button', { name: 'Kembali ke dashboard' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(category).toHaveAttribute('aria-pressed', 'true');
+  await expect(search).toHaveValue('Motion 2D');
+
+  await search.fill('tidak ditemukan xqz');
+  await expect(page.getByText('Tool tidak ditemukan.')).toBeVisible();
+  const clear = page.getByRole('button', { name: 'Bersihkan pencarian' });
+  const bounds = await clear.boundingBox();
+  expect(bounds?.width).toBe(44);
+  expect(bounds?.height).toBe(44);
+  await clear.press('Enter');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('');
+});
+
+test('public menu and account form keep the login flow on a mobile viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let signedIn = false;
+  const session = { email: 'fixture@example.invalid', password: 'fixture-password-2026' };
+  await page.route('**/api/catalog', (route) => route.fulfill({ json: catalog(signedIn ? 'member' : 'guest') }));
+  await page.route('**/api/auth/login', (route) => {
+    expect(route.request().postDataJSON()).toEqual(session);
+    signedIn = true;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto('http://127.0.0.1:5173/');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Menu utama' }).getByRole('button', { name: 'Masuk', exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel('Email').fill(session.email);
+  await page.getByLabel('Password').fill(session.password);
+  await expect(page.locator('form').getByRole('button', { name: 'Masuk' })).toBeEnabled();
+  await page.screenshot({ path: 'artifacts/local/account-login-390.png', fullPage: true });
+  await page.locator('form').getByRole('button', { name: 'Masuk' }).click();
+  await expect(page.getByRole('heading', { name: 'Katalog tool' })).toBeVisible();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Profil', exact: true })).toBeVisible();
+});
