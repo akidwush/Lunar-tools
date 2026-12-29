@@ -211,7 +211,7 @@ test('owner publishes site content and scheduled notices, reviews feedback and r
  await Promise.all([admin.close(),publicContext.close()]);
 });
 
-test('member profile and local library retain only tool and download metadata',async({browser})=>{
+test('member profile keeps recent tools and downloads after removing favorites',async({browser})=>{
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await connect(context,'member');
  const page=await context.newPage();
@@ -220,15 +220,25 @@ test('member profile and local library retain only tool and download metadata',a
  await expect(page.getByText('VIP berlaku sampai')).toBeVisible();
  await page.evaluate(()=>{
   const legacy={tool:'qr-generator',name:'legacy.png',at:1700000000000};
-  localStorage.setItem('lunar-library-v1',JSON.stringify({downloads:[legacy,legacy]}));
+  localStorage.setItem('lunar-library-v1',JSON.stringify({
+   favorites:['qr-generator'],downloads:[legacy,legacy],announcementReads:[{id:'old-notice',version:2}],
+  }));
  });
+ await page.goto(origin+'/#/menu');
+ await expect(page.getByRole('heading',{name:'Saya',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/koleksi|favorit/i})).toHaveCount(0);
+ await expect(page.getByText('Belum ada tool yang digunakan.')).toBeVisible();
  await page.goto(origin+'/#/tools/qr-generator');
- await page.getByRole('button',{name:'Simpan favorit'}).click();
  await page.locator('input[name=url]').fill('example.org');
+ await expect(page.getByRole('button',{name:/favorit/i})).toHaveCount(0);
  await page.getByRole('button',{name:'Buat QR'}).click();
  const [file]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Unduh PNG'}).click()]);
  expect(file.suggestedFilename()).toBe('qr.png');
  expect(await file.failure()).toBeNull();
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('lunar-library-v1')??'{}'));
+ expect(Object.keys(saved).sort()).toEqual(['announcementReads','downloads','recent']);
+ expect(saved.announcementReads).toEqual([{id:'old-notice',version:2}]);
+ expect(saved.recent).toEqual(['qr-generator']);
  await page.goto(origin+'/#/history');
  await page.reload();
  await expect(page.getByText('qr.png')).toBeVisible();
@@ -246,7 +256,16 @@ test('member profile and local library retain only tool and download metadata',a
  await page.getByRole('button',{name:'Bersihkan riwayat'}).click();
  await expect(page.getByText('Belum ada unduhan yang dimulai dari browser ini.')).toBeVisible();
  await page.goto(origin+'/#/library');
- await expect(page.getByRole('link',{name:'QR Generator'})).toHaveCount(2);
+ await expect(page.getByRole('heading',{name:'Halaman tidak tersedia'})).toBeVisible();
+ await page.goto(origin+'/#/menu');
+ await expect(page.getByRole('region',{name:'Aktivitas saya'}).getByRole('button',{name:'QR Generator'})).toBeVisible();
+ for(const width of [360,390,412,1440]){
+  await page.setViewportSize({width,height:844});
+  await fits(page);
+  if(width===390||width===1440)await page.screenshot({path:`artifacts/platform/menu-without-collection-${width}.png`,fullPage:true});
+ }
+ await page.locator('.launcher-me-shortcuts').getByRole('button',{name:'Unduhan'}).click();
+ await expect(page.getByRole('heading',{name:'Riwayat Unduhan'})).toBeVisible();
  if(real)expect((await context.request.get(origin+'/api/admin/feedback')).status()).toBe(403);
  await context.close();
 });

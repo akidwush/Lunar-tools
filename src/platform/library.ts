@@ -3,10 +3,10 @@ import type {PublicAnnouncement} from './contracts';
 
 type Download={id:string;tool:string;name:string;at:number};
 type AnnouncementRevision=Pick<PublicAnnouncement,'id'|'version'>;
-type Library={favorites:string[];recent:string[];downloads:Download[];announcementReads:AnnouncementRevision[]};
+type Library={recent:string[];downloads:Download[];announcementReads:AnnouncementRevision[]};
 const key='lunar-library-v1';
 const change='lunar-library-changed';
-const empty:Library={favorites:[],recent:[],downloads:[],announcementReads:[]};
+const empty:Library={recent:[],downloads:[],announcementReads:[]};
 let raw:string|null|undefined;
 let snapshot=empty;
 function read(){
@@ -15,8 +15,7 @@ function read(){
   if(value!==raw){
    raw=value;
    const candidate:Partial<Library>|null=value?JSON.parse(value):empty;
-   const ids=(items:unknown):string[]=>Array.isArray(items)?items.filter((id):id is string=>typeof id==='string').slice(0,60):[];
-   snapshot=candidate?{favorites:ids(candidate.favorites),recent:ids(candidate.recent),
+   snapshot=candidate?{recent:Array.isArray(candidate.recent)?candidate.recent.filter(id=>typeof id==='string').slice(0,60):[],
     downloads:Array.isArray(candidate.downloads)?candidate.downloads
      .filter(x=>x&&typeof x.name==='string'&&typeof x.tool==='string'&&typeof x.at==='number'&&Number.isFinite(new Date(x.at).getTime()))
      .slice(0,60).map((x,index)=>({id:typeof x.id==='string'&&x.id?x.id:'legacy-'+index,tool:x.tool,name:x.name,at:x.at})):[],
@@ -38,11 +37,6 @@ function subscribe(listener:()=>void){
  return()=>{window.removeEventListener(change,listener);window.removeEventListener('storage',listener)};
 }
 export const useLibrary=()=>useSyncExternalStore(subscribe,read);
-export function toggleFavorite(id:string){
- const data=read();
- const favorites=data.favorites.includes(id)?data.favorites.filter(item=>item!==id):[id,...data.favorites].slice(0,60);
- update({...data,favorites});
-}
 export function markToolUsed(id:string){
  const data=read();
  if(data.recent[0]===id)return;

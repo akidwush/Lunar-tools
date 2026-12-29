@@ -15,9 +15,6 @@
 .platform-stack :is(textarea,input,select){min-width:0;max-width:100%}
 .route-card.platform-stack label{display:grid;gap:6px}
 .route-card.platform-stack :is(textarea,select){background:var(--lunar-bg);color:inherit;border:1px solid var(--lunar-line);border-radius:8px;min-height:44px;padding:10px;font-size:1rem}
-.platform-star{display:flex;margin:0 0 12px auto;justify-content:center;align-items:center;gap:8px;width:auto;font-size:.87rem}
-.platform-star svg{width:20px;height:20px;stroke-width:1.75}
-.platform-star[aria-pressed=true]{border-color:var(--lunar-accent);color:var(--lunar-accent)}
 .platform-maintenance{padding:12px;border:1px solid var(--lunar-accent);border-radius:8px;overflow-wrap:anywhere}
 .admin-drawer nav{overflow-y:auto;min-height:0}
 

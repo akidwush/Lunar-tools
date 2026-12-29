@@ -63,7 +63,7 @@ body:has(.launcher-shell),body:has(.launcher-me){background:#19181a}
 .launcher-membership h2{font-size:18px;font-weight:750;margin-bottom:5px}
 .launcher-membership p{font-size:14px;color:#d2cbd8}
 .launcher-membership button{padding:10px 19px;min-height:44px;border-radius:999px;background:#faf8fd;color:#211e25;font-weight:700}
-.launcher-me-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 23px}
+.launcher-me-shortcuts{display:grid;margin:14px 0 23px}
 .launcher-me-shortcuts button{display:flex;justify-content:center;align-items:center;gap:9px;min-height:56px;background:var(--launch-circle);border-radius:14px;font-weight:650;cursor:pointer}
 .launcher-me .route-menu{background:#222123;border-radius:18px;padding:8px 12px}
 .launcher-me .route-menu .route-item{border-color:var(--launch-divider);min-height:51px}
