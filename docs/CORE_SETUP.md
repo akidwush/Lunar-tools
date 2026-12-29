@@ -41,6 +41,8 @@ These checks do **not** verify a live Supabase database or outbound provider. Be
 
 Guest/Member/VVIP access and maintenance are enforced on the Node API before real tracing execution. Suspending a user revokes access when the backend checks their profile. Admin tool/category changes use versioned RPCs and audit entries. A disabled provider returns an error; no substitute engine is used.
 
+Sign-in from a tool's access screen carries its manifest ID in `/login?tool=<id>`. A successful sign-in opens the matching local tool route and runs its usual access check. Unknown or missing IDs land on the dashboard.
+
 ## Rate limiting
 
 `TRUST_PROXY=true` is set **only** for the internal Docker API. It uses the normalized `X-Real-IP` header delivered by the internal Nginx container. Auth routes and Auto Trace routes have independent budgets. If running Node publicly outside this Compose topology, disable `TRUST_PROXY`. The in-memory limiters are not shared between multiple API replicas; use a centralized store before horizontal scaling.

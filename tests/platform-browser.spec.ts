@@ -299,3 +299,85 @@ test('visible announcement center and menu follow the server schedule without re
   expect(websiteReads).toBe(0);
  }finally{await ownerContext.close()}
 });
+
+test.describe('login from a tool',()=>{
+ test.skip(real,'Uses an isolated authentication fixture');
+ const toolId='qr-generator';
+ const toolName='QR Generator';
+
+ async function authFixture(page:Page,permitMember:boolean){
+  let signedIn=false;
+  await page.route('**/api/**',route=>{
+   const request=route.request();
+   const path=new URL(request.url()).pathname;
+   if(path==='/api/catalog')return route.fulfill({json:{
+    role:signedIn?'member':'guest',
+    categories:[{id:'tools',name:'Tools'}],
+    tools:[{id:toolId,name:toolName,category_id:'tools',access_policy:permitMember?'member':'vvip',maintenance:false,allowed:signedIn&&permitMember}],
+   }});
+   if(path==='/api/tools/'+toolId)return signedIn&&permitMember
+    ? route.fulfill({json:{allowed:true}})
+    : route.fulfill({status:403,json:{error:'TOOL_ACCESS_DENIED'}});
+   if(path==='/api/auth/login'){
+    expect(request.method()).toBe('POST');
+    const {email,password}=request.postDataJSON();
+    expect(email).toBe('fixture@example.invalid');
+    if(password!=='fixture-password')return route.fulfill({status:401,json:{error:'INVALID_CREDENTIALS'}});
+    signedIn=true;
+    return route.fulfill({json:{ok:true}});
+   }
+   if(path==='/api/website')return route.fulfill({json:{settings:{},announcements:[]}});
+   return route.fulfill({status:404,json:{error:'NOT_FOUND'}});
+  });
+ }
+
+ async function submitLogin(page:Page,password='fixture-password'){
+  await page.getByLabel('Email').fill('fixture@example.invalid');
+  await page.getByLabel('Password',{exact:true}).fill(password);
+  await page.locator('form').getByRole('button',{name:'Masuk',exact:true}).click();
+ }
+
+ test('mobile users return to the selected tool and can export after sign-in',async({browser})=>{
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  try{
+   const page=await context.newPage();
+   await authFixture(page,true);
+   await page.goto(origin+'/');
+   await page.getByRole('button',{name:/QR Generator/}).tap();
+   await expect(page.getByText('Akses tidak diizinkan untuk akun ini.')).toBeVisible();
+   await page.getByRole('link',{name:'Masuk / ganti akun'}).tap();
+   await submitLogin(page,'incorrect');
+   await expect(page.getByRole('alert')).toHaveText('Email atau password tidak valid.');
+   await submitLogin(page);
+   await expect(page).toHaveURL(origin+'/#/tools/'+toolId);
+   await page.locator('input[name=url]').fill('example.org');
+   await page.getByRole('button',{name:'Buat QR'}).tap();
+   const [png]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Unduh PNG'}).tap()]);
+   const {default:sharp}=await import('sharp');
+   expect(await sharp(await png.path()).metadata()).toMatchObject({format:'png'});
+   expect(png.suggestedFilename()).toBe('qr.png');
+   await fits(page);
+   await page.screenshot({path:'artifacts/platform/mobile-resumed-tool-390.png',fullPage:true});
+  }finally{
+   await context.close();
+  }
+ });
+
+ test('returning to a tool still requires its own access and unrelated destinations are ignored',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await authFixture(page,false);
+  await page.goto(origin+'/#/tools/'+toolId);
+  await page.getByRole('link',{name:'Masuk / ganti akun'}).click();
+  await submitLogin(page);
+  await expect(page).toHaveURL(origin+'/#/tools/'+toolId);
+  await expect(page.getByText('Akses tidak diizinkan untuk akun ini.')).toBeVisible();
+  await expect(page.locator('.local-tool')).toHaveCount(0);
+  await page.screenshot({path:'artifacts/platform/desktop-resumed-tool-denied-1440.png',fullPage:true});
+
+  await page.goto(origin+'/login?tool='+encodeURIComponent('https://example.invalid/'));
+  await submitLogin(page);
+  await expect(page).toHaveURL(origin+'/');
+  await expect(page.getByRole('button',{name:/QR Generator/})).toBeVisible();
+  await fits(page);
+ });
+});
