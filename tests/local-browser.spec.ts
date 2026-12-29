@@ -1755,6 +1755,13 @@ test('touch swipe follows the launcher without opening tiles or hijacking vertic
     await touch('touchEnd',195,420);
     await expect(page).toHaveURL(/#\/all-tools$/);
     await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(0);
+    // Real touchscreen scrolling can continue under momentum after touchEnd.
+    // Wait for a stable scroll position before starting the next distinct gesture.
+    await expect.poll(()=>page.evaluate(async()=>{
+      const before=scrollY;
+      await new Promise<void>(resolve=>setTimeout(resolve,100));
+      return Math.abs(scrollY-before)<1;
+    })).toBe(true);
     // Swipe right to Home, then use explicit navigation to the profile.
     await touch('touchStart',65,380);
     await touch('touchMove',100,380);
@@ -1763,7 +1770,10 @@ test('touch swipe follows the launcher without opening tiles or hijacking vertic
     await touch('touchEnd',290,380);
     await expect(page.locator('.launcher-home')).toBeVisible();
     await expect(page.locator('.local-tool')).toHaveCount(0);
-    await page.getByRole('button',{name:'Menu',exact:true}).tap();
+    await page.locator('.launcher-home').evaluate(async node=>{await Promise.all(node.getAnimations().map(animation=>animation.finished.catch(()=>undefined)));});
+    const menu=page.getByRole('button',{name:'Menu',exact:true});
+    await expect(menu).toBeVisible();
+    await menu.tap();
     await expect(page.getByRole('heading',{name:'Saya'})).toBeVisible();
     await page.getByRole('navigation',{name:'Navigasi utama'}).getByRole('button',{name:'Home'}).tap();
     const search=page.getByRole('searchbox',{name:'Cari tools'});
