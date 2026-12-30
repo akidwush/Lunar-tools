@@ -161,6 +161,10 @@ export default function Editor() {
   function end(e: PointerEvent<HTMLCanvasElement>) {
     if (e.pointerId !== pointer.current) return;
     pointer.current = undefined;
+    if (mode === 'wand') {
+      if (e.type === 'pointerup') draw(e);
+      return;
+    }
     if (e.type === 'pointerup') {
       flushStroke();
       post({ op: 'end' });
@@ -183,14 +187,13 @@ export default function Editor() {
           e.target.value = '';
         }}
       />
-      {fileName && <div className="image-workspace-header">
-        <p className="image-workspace-file" title={fileName}>{fileName}</p>
-        <button type="button" disabled={busy} onClick={() => picker.current?.click()}>
-          <ImagePlus size={18} aria-hidden="true" /> Ganti gambar
-        </button>
-      </div>}
       <div className="image-workspace-stage">
-        <div ref={viewport.viewport} {...viewport.handlers}
+        <div ref={viewport.viewport} {...viewport.handlers} onPointerDownCapture={(event) => {
+          if (moving || event.pointerType !== 'touch' || event.isPrimary || pointer.current === undefined) return;
+          pointer.current = undefined;
+          clearStroke();
+          if (mode !== 'wand') post({ op: 'rollback' });
+        }}
           className={'image-workspace-canvas editor-stage' + (moving && history ? ' is-pannable' : '')}>
           {!history && (busy
             ? <p role="status" className="image-workspace-feedback">Memuat gambar…</p>
@@ -202,15 +205,16 @@ export default function Editor() {
               ...viewport.style }}>
             <canvas ref={canvas} aria-label="Kanvas gambar" className={moving ? 'editor-pan' : ''}
               onPointerDown={(e) => {
-                if (moving || busy || pointer.current !== undefined || e.button !== 0) return;
+                if (moving || e.button !== 0 || (!e.isPrimary && e.pointerType === 'touch')) return;
+                if (busy || pointer.current !== undefined) return;
+                pointer.current = e.pointerId;
+                e.currentTarget.setPointerCapture(e.pointerId);
                 if (mode !== 'wand') {
-                  pointer.current = e.pointerId;
-                  e.currentTarget.setPointerCapture(e.pointerId);
                   post({ op: 'begin' });
+                  draw(e);
                 }
-                draw(e);
               }}
-              onPointerMove={(e) => { if (!moving && pointer.current === e.pointerId) draw(e); }}
+              onPointerMove={(e) => { if (!moving && mode !== 'wand' && pointer.current === e.pointerId) draw(e); }}
               onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}/>
           </div>
         </div>
@@ -218,6 +222,12 @@ export default function Editor() {
           <span>{dimensions.width} × {dimensions.height} px</span>
         </div>}
       </div>
+      {fileName && <div className="image-workspace-header">
+        <p className="image-workspace-file" title={fileName}>{fileName}</p>
+        <button type="button" disabled={busy} onClick={() => picker.current?.click()}>
+          <ImagePlus size={18} aria-hidden="true" /> Ganti gambar
+        </button>
+      </div>}
       {history && <div className="editor-toolbar">
         <ImageZoom preview={viewport}/>
         <button type="button" disabled={busy} aria-pressed={moving} onClick={() => setMoving(!moving)}>

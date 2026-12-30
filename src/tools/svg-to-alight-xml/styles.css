@@ -58,3 +58,7 @@
   cursor: pointer;
   align-items: center;
 }
+
+.alight-source-preview {
+  background: repeating-conic-gradient(var(--surface) 0 25%, var(--canvas) 0 50%) 0 / 18px 18px;
+}

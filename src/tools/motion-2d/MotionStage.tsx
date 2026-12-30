@@ -89,7 +89,7 @@ export default function MotionStage({ project, stage, canvas, view, setView, han
     y: 0.5 + view.y + (p.y / project.h - 0.5) * view.scale });
   const handleAt = handle && screen(handle);
   return (
-    <div ref={stage} className="motion-stage" style={{ aspectRatio: project.w + ' / ' + project.h }}
+    <div ref={stage} className="motion-stage" style={{ aspectRatio: project.w + ' / ' + project.h, width: 'min(100%, calc(72dvh * ' + project.w / project.h + '))' }}
       data-editing={!!handle} data-zoom={Math.round(view.scale * 100)}
       onPointerDown={(event) => {
         if (disabled || event.button !== 0 || pointers.current.size >= 2) return;

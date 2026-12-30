@@ -87,8 +87,7 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
       {isLauncher ? (
         <Dashboard key={path} catalog={catalog} error={error} retry={retry} settings={settings} videoUrl={videoUrl}
           heading={heading} view={view} changeView={(update) => setView((current) => ({ ...current, ...update }))}
-          allTools={path==='all-tools'} openMenu={() => navigate('menu')}
-          openAll={() => {setView(current=>({...current,categoryId:'all'}));navigate('all-tools')}}
+          allTools={path==='all-tools'}
           closeAll={() => {setView(current=>({...current,categoryId:'all',query:''}));navigate('')}}
           openTool={(id) => {toolOrigin.current=path;navigate('tools/' + id)}} />
       ) : (
@@ -106,10 +105,10 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
                 <div><h2>{role==='guest'?'Masuk ke Lunar':role==='vvip'?'Akun VIP':role==='suspended'?'Akun ditangguhkan':'Akun Member'}</h2>
                 {role==='guest'?<p>Belum masuk</p>:<Profile compact/>}</div>
               </section>
-              <section className="launcher-membership"><div><h2>Keanggotaan Lunar</h2><p>{role==='guest'?'Belum masuk':role==='vvip'?'VIP aktif':role==='suspended'?'Ditangguhkan':'Member'}</p></div>
-                <button type="button" onClick={()=>navigate(role==='guest'?'login':'profile')}>{role==='guest'?'Masuk':'Detail'}</button>
+              <section className="launcher-membership">
+                <h2>Keanggotaan Lunar</h2>
+                <p>{role==='guest'?'Belum masuk':role==='vvip'?'VIP aktif':role==='suspended'?'Ditangguhkan':'Member'}</p>
               </section>
-              <div className="launcher-me-shortcuts"><button type="button" onClick={()=>navigate('history')}><History size={21} strokeWidth={2} aria-hidden="true"/>Unduhan</button></div>
               <section className="launcher-profile-activity" aria-label="Aktivitas saya">
                 <div className="launcher-profile-tabs" role="group" aria-label="Aktivitas">
                   <button type="button" aria-pressed={profileTab==='recent'} onClick={()=>setProfileTab('recent')}>Terakhir digunakan</button>
@@ -118,7 +117,7 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
                 {profileTab==='recent' ? (
                   recent.some(id=>catalog?.tools.some(t=>t.id===id))? <ul className="launcher-activity-list">{recent.flatMap(id=>{const entry=catalog?.tools.find(t=>t.id===id);return entry?[entry]:[]}).slice(0,4).map(entry=><li key={entry.id}><button type="button" onClick={()=>{toolOrigin.current='menu';navigate('tools/'+entry.id)}}>{entry.name}</button></li>)}</ul>
                     : <div className="launcher-activity-empty"><History size={30} strokeWidth={1.65} aria-hidden="true"/><p>Belum ada tool yang digunakan.</p><button type="button" onClick={()=>navigate('all-tools')}>Buka Tools</button></div>
-                ) : downloads.length ? <ul className="launcher-activity-list">{downloads.slice(0,4).map(file=><li key={file.id}><button type="button" onClick={()=>navigate('history')}>{file.name}</button></li>)}</ul>
+                ) : downloads.length ? <ul className="launcher-activity-list launcher-download-list">{downloads.slice(0,4).map(file=><li key={file.id}>{file.name}</li>)}</ul>
                     : <div className="launcher-activity-empty"><History size={30} strokeWidth={1.65} aria-hidden="true"/><p>Belum ada unduhan.</p></div>}
               </section>
               <nav className="route-menu" aria-label="Menu utama">

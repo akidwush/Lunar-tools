@@ -264,7 +264,7 @@ test('member profile keeps recent tools and downloads after removing favorites',
   await fits(page);
   if(width===390||width===1440)await page.screenshot({path:`artifacts/platform/menu-without-collection-${width}.png`,fullPage:true});
  }
- await page.locator('.launcher-me-shortcuts').getByRole('button',{name:'Unduhan'}).click();
+ await page.getByRole('navigation',{name:'Menu utama'}).getByRole('button',{name:'Riwayat Unduhan'}).click();
  await expect(page.getByRole('heading',{name:'Riwayat Unduhan'})).toBeVisible();
  if(real)expect((await context.request.get(origin+'/api/admin/feedback')).status()).toBe(403);
  await context.close();

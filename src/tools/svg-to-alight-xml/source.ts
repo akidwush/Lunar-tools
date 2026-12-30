@@ -139,7 +139,7 @@ export function paintReference(value: string) {
   return LOCAL.exec(value)?.[1];
 }
 
-export function parseArtwork(bytes: string): Artwork {
+export function parseArtwork(bytes: string, onValidated?: () => void): Artwork {
   if (!bytes.trim() || bytes.length > MAX_SVG_BYTES || /<!\s*(DOCTYPE|ENTITY)|<\?xml-stylesheet/i.test(bytes)) {
     throw Error('Pilih SVG yang valid hingga 2 MiB tanpa entitas atau stylesheet eksternal.');
   }
@@ -177,6 +177,7 @@ export function parseArtwork(bytes: string): Artwork {
     }
   }
   const rules = styleRules(elements);
+  onValidated?.();
   const gradients = new Map<string, GradientSource>();
   function styled(element: Element, parent: Style): Style {
     const style: Style = {};

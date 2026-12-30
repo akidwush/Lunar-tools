@@ -1,21 +1,35 @@
+import { ImagePlus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Studio, save, useUrl } from '../shared/Local';
+import { save, useUrl } from '../shared/Local';
 import { MODES, type Options } from './options';
 import type { Command, Reply, Result } from './worker';
+import { ImageZoom, useImagePreview } from '../shared/image-preview';
+import '../shared/image-workspace.css';
 import './styles.css';
 
 const MODE_OPTIONS = Object.keys(MODES).filter((key): key is keyof typeof MODES => Object.hasOwn(MODES, key));
 
 export default function SvgToAlightXml() {
+  const [source, setSource] = useState<string>();
   const [file, setFile] = useState<File>();
   const [options, setOptions] = useState<Options>();
   const [result, setResult] = useState<Result>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
   const worker = useRef<Worker | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const preview = useMemo(() => result && new Blob([result.svg], { type: 'image/svg+xml' }), [result]);
   const previewUrl = useUrl(preview);
+  const sourceUrl = useUrl(useMemo(() => {
+    if (!source) return undefined;
+    // SVG loaded as an image has no scripting or external-resource access.
+    // Serialize only the preview root, leaving the converter's input file untouched.
+    const root = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
+    if (!root.namespaceURI) root.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    return new Blob([new XMLSerializer().serializeToString(root)], { type: 'image/svg+xml' });
+  }, [source]));
+  const viewport = useImagePreview(Boolean(sourceUrl));
 
   function stop() {
     clearTimeout(timer.current);
@@ -44,8 +58,9 @@ export default function SvgToAlightXml() {
         timer.current = undefined;
         setBusy(false);
         if ('options' in data) setOptions(data.options);
+        if ('source' in data) setSource(data.source);
         if ('error' in data) setError(data.error);
-        else setResult(data.result);
+        else if ('result' in data) setResult(data.result);
       };
       job.onerror = () => fail('Worker konversi gagal dimuat.');
       timer.current = setTimeout(() => fail('Konversi melewati 30 detik. Kurangi kompleksitas SVG.'), 30_000);
@@ -68,18 +83,36 @@ export default function SvgToAlightXml() {
   }
 
   return (
-    <Studio title="SVG → Alight XML">
-      <label>
-        SVG · 2 MiB
-        <input type="file" accept=".svg,image/svg+xml" onChange={(event) => {
-          const selected = event.target.files?.[0];
-          event.target.value = '';
-          if (!selected) return;
-          setFile(selected);
-          setOptions(undefined);
-          run({ file: selected });
-        }} />
-      </label>
+    <section className="local-tool image-workspace">
+      <h2 className="sr-only">SVG → Alight XML</h2>
+      <input ref={picker} type="file" hidden accept=".svg,image/svg+xml" onChange={(event) => {
+        const selected = event.target.files?.[0];
+        event.target.value = '';
+        if (!selected) return;
+        setFile(selected);
+        setOptions(undefined);
+        setSource(undefined);
+        viewport.fit();
+        run({ file: selected, inspect: true });
+      }}/>
+      <div className="image-workspace-header">
+        <p className="image-workspace-file" title={file?.name}>{file?.name ?? 'SVG · Maks. 2 MiB'}</p>
+        <button type="button" onClick={() => picker.current?.click()}>
+          <ImagePlus size={18} aria-hidden="true"/> {file ? 'Ganti SVG' : 'Pilih SVG'}
+        </button>
+      </div>
+      {sourceUrl && <>
+        <div className="image-workspace-canvas image-workspace-stage alight-source-preview is-pannable"
+          ref={viewport.viewport} {...viewport.handlers}>
+          <div className="image-workspace-image-layer" style={viewport.style}>
+            <img src={sourceUrl} alt="Pratinjau SVG asli" draggable={false} onError={() => {
+              setSource(undefined);
+              setError('SVG tidak dapat ditampilkan.');
+            }}/>
+          </div>
+        </div>
+        <ImageZoom preview={viewport}/>
+      </>}
       {previewUrl && result && (
         <figure className="alight-preview">
           <img src={previewUrl} alt="Pratinjau layer Alight XML" />
@@ -145,12 +178,12 @@ export default function SvgToAlightXml() {
         </fieldset>
       )}
       {busy ? <button onClick={() => { stop(); setBusy(false); }}>Batalkan</button> :
-        file && <button className="primary" onClick={() => run({ file, options })}>Buat XML</button>}
+        file && source && options && <button className="primary" onClick={() => run({ file, options })}>Buat XML</button>}
       {result && options && (
         <button onClick={() => save(new Blob([result.xml], { type: 'application/xml;charset=utf-8' }), (options.title.trim().replace(/[\\/:*?"<>|]/g, '-') || 'lunar') + '.xml')}>
           Unduh XML
         </button>
       )}
-    </Studio>
+    </section>
   );
 }
