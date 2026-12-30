@@ -1,4 +1,4 @@
-.smart-cutout-viewport { max-height: 420px; overflow: auto; border-radius: 12px; background: var(--field); }
+.smart-cutout-viewport { max-height: min(68dvh, 760px); overflow: auto; border-radius: 12px; background: var(--field); }
 .local-tool .smart-cutout-stage { display: block; max-width: none; position: relative; padding: 0; border: 0; border-radius: 0; line-height: 0; }
 .local-tool .smart-cutout-stage img, .smart-cutout-stage canvas {
   position: absolute;

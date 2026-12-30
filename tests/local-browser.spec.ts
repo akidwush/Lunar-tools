@@ -1,4 +1,4 @@
-import { test, expect, type FileChooser, type Locator, type Page } from '@playwright/test';
+import { chromium, test, expect, type FileChooser, type Locator, type Page } from '@playwright/test';
 import { psdFixture, psd16Fixture } from '../src/tools/anime-layer-splitter/fixture';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
@@ -125,7 +125,7 @@ test('Web Enkripsi exports and reopens HTML locally as source text', async ({ pa
   await page.setViewportSize({width:1440,height:900});
   await page.screenshot({path:'artifacts/local/web-encryption-1440.png',fullPage:true});
 });
-for (const width of [360, 390, 412, 768, 1024, 1440]) {
+for (const [width,height] of [[320,640],[360,800],[390,844],[412,915],[430,932],[844,390],[1440,900]]) {
   const capture = width === 360 || width === 1440;
   const half = Math.ceil(implementedTools.length / 2);
   const groups = capture ? [implementedTools.slice(0, half), implementedTools.slice(half)] : [implementedTools];
@@ -134,7 +134,7 @@ for (const width of [360, 390, 412, 768, 1024, 1440]) {
     test('all implemented tool routes fit ' + width + label, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', error => errors.push(error.message));
-      await page.setViewportSize({ width, height: 850 });
+      await page.setViewportSize({ width, height });
       for (const t of group) {
         const section = await open(page, t.id);
         await page.keyboard.press('Tab');
@@ -610,7 +610,7 @@ test('catalog shows the same IDs before and after login', async ({ page }) => {
   for (const role of ['guest', 'member', 'vvip']) {
     await page.route('**/api/catalog', (route) => route.fulfill({ json: catalog(role) }));
     await page.goto('http://127.0.0.1:5173/');
-    await page.getByRole('button', { name: /Semua Tools \(\d+\)/ }).click();
+    await page.getByRole('button', { name: 'Tools', exact:true }).click();
     const icons = page.locator('[data-tool-icon]');
     await expect(icons).toHaveCount(implementedTools.length);
     expect((await icons.evaluateAll((items) => items.map((i) => i.getAttribute('data-tool-icon')))).sort()).toEqual(
@@ -829,6 +829,19 @@ test('Remove BG V4 uses configured Vector AI, respects quota and transfers trans
  await expect(page.getByLabel('Tingkat zoom')).not.toHaveText('100%');
  expect((await pixel())[3]).toBe(0);
  await expect(page.getByRole('button',{name:'Urungkan'})).toBeDisabled();
+ await page.getByRole('button',{name:'Sesuaikan canvas'}).click();
+ await page.getByRole('button',{name:'Kuas hapus'}).click();
+ await stage.scrollIntoViewIfNeeded();
+ const centerBounds=await canvas.boundingBox();
+ if(!centerBounds)throw Error('Missing brush canvas bounds');
+ const center={id:4,x:centerBounds.x+centerBounds.width/2,y:centerBounds.y+centerBounds.height/2};
+ await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[center]});
+ await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[center,{id:5,x:center.x+25,y:center.y}]});
+ await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await expect(moving).toBeEnabled();
+ const centerAlpha=await canvas.evaluate((el:HTMLCanvasElement)=>el.getContext('2d')?.getImageData(16,12,1,1).data[3]);
+ expect(centerAlpha).toBe(255);
+ await expect(page.getByRole('button',{name:'Urungkan'})).toBeDisabled();
  await touch.detach();
  await page.getByRole('button',{name:'Sesuaikan canvas'}).click();
  await page.getByRole('button',{name:'Perbesar zoom'}).click();
@@ -865,20 +878,28 @@ test('SVG → Alight XML previews and exports the selected modes and settings', 
   }
   await choose('<svg><script>throw Error(1)</script></svg>');
   await expect(page.getByRole('alert')).toContainText('konten aktif');
+  await expect(page.getByAltText('Pratinjau SVG asli')).toHaveCount(0);
+  await choose('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect width="17" height="17" filter="url(#f)"/></svg>');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByAltText('Pratinjau SVG asli')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Buat XML'})).toHaveCount(0);
   await choose(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100">
     <rect id="Left" x="15" y="15" width="42" height="70" rx="8" fill="#cc326f"/>
     <path id="Moon" d="M92 10 C31 13 31 87 92 90 C65 72 65 26 92 10 Z" fill="#6d52c4"/>
     <rect id="Right" x="116" y="17" width="30" height="66" rx="5" fill="#cc326f"/>
     <path id="Patch" d="M154 90h1v1h-1z" fill="#cc326f"/>
   </svg>`);
-  await expect(page.getByAltText('Pratinjau layer Alight XML')).toBeVisible();
-  await expect(page.getByText('4 bentuk')).toBeVisible();
+  await expect(page.getByAltText('Pratinjau SVG asli')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Unduh XML'})).toHaveCount(0);
+  await expect(page.getByAltText('Pratinjau layer Alight XML')).toHaveCount(0);
   const mode = page.getByLabel('Mode konversi');
   await expect(mode).toHaveCSS('background-image',/data:image\/svg/);
   if(await mode.evaluate(()=>CSS.supports('appearance','base-select'))){
     await expect(mode).toHaveCSS('appearance','base-select');
     expect(await mode.evaluate(el=>getComputedStyle(el,'::picker(select)').borderTopStyle)).toBe('solid');
   }
+  await page.getByRole('button',{name:'Buat XML'}).click();
+  await expect(page.getByText('4 bentuk')).toBeVisible();
   await mode.selectOption('small-patch-cleanup');
   await page.getByRole('button', { name: 'Buat XML' }).click();
   await expect(page.getByText('1 patch dihapus')).toBeVisible();
@@ -1823,7 +1844,10 @@ test('catalog filters survive opening a tool and controls stay usable on narrow 
   await page.goto('http://127.0.0.1:5173/');
   const catalog = page.getByRole('list', { name: 'Grid tools' });
   const search = page.getByRole('searchbox', { name: 'Cari tools' });
-  await expect(catalog.getByRole('button')).toHaveCount(12);
+  await expect(catalog.getByRole('button')).toHaveCount(11);
+  await expect(catalog.getByRole('button',{name:/Semua Tools/})).toHaveCount(0);
+  await expect(page.getByRole('navigation',{name:'Navigasi utama'})
+    .getByRole('button',{name:'Tools',exact:true})).toHaveCount(1);
 
   for (const width of [360, 390, 412, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -1838,7 +1862,7 @@ test('catalog filters survive opening a tool and controls stay usable on narrow 
   }
 
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.getByRole('button', { name: /Semua Tools \(\d+\)/ }).click();
+  await page.getByRole('button', { name: 'Tools', exact:true }).click();
   const category = page.getByRole('group', { name: 'Kategori' }).getByRole('button', { name: 'Tools', exact: true });
   await category.click();
   await search.fill('Motion 2D');
@@ -1914,11 +1938,16 @@ test('launcher opens grouped tools, respects recent activity, and keeps profile 
   const nav=page.getByRole('navigation',{name:'Navigasi utama'});
   await expect(nav.getByRole('button',{name:'Home'})).toHaveAttribute('aria-current','page');
   await expect(page.locator('.launcher-grid-three')).toHaveCSS('grid-template-columns',/^[0-9.]+px [0-9.]+px [0-9.]+px$/);
-  await page.getByRole('button',{name:/Semua Tools \(\d+\)/}).click();
+  await page.getByRole('button',{name:'Tools',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Semua Tools',exact:true})).toBeFocused();
   await expect(page.locator('.launcher-grid-four').first()).toHaveCSS('grid-template-columns',/^[0-9.]+px [0-9.]+px [0-9.]+px [0-9.]+px$/);
   await expect(nav).toHaveCount(0);
   await page.screenshot({path:'artifacts/local/launcher-all-390.png',fullPage:true});
+  await page.getByRole('button',{name:'QR Generator',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Buat QR'})).toBeVisible();
+  await page.getByRole('button',{name:'Kembali ke dashboard'}).click();
+  await expect(page.getByRole('list',{name:'Terakhir digunakan'}).getByRole('button',{name:'QR Generator'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'QR Generator',exact:true})).toHaveCount(1);
   await expect(page.getByRole('button',{name:'Tutup semua tools'})).toBeVisible();
   await page.getByRole('button',{name:'Tutup semua tools'}).click();
   await expect(nav.getByRole('button',{name:'Home'})).toHaveAttribute('aria-current','page');
@@ -2048,7 +2077,7 @@ test('touch swipe follows the launcher without opening tiles or hijacking vertic
   }finally{await context.close();}
 });
 
-test('banner displays a muted short video above the shortcuts and falls back after media failure', async ({page})=>{
+test('banner plays a short video above the shortcuts and falls back after media failure', async ({page})=>{
   const url='https://example.invalid/lunar-banner.webm';
   const fixture=Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAICEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggHs7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAf0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIQm5Pj5j5uKKcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QO5rKA4JCwgRC6gRCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIQm5Pj5j5uKJnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjUwMDAwMDAwMAAfQ7Z1xOeBAKOogQAAgBACAJ0BKhAAEAAARwiFhYiFhIgCAgAMDiEA/v78OB+rSaRIAKOVgQD6ALEBAAEQEAAYABhYL/QACAAAHFO7a5G7j7OBALeK94EB8YIBo/CBAw==','base64');
   await page.setViewportSize({width:390,height:844});
@@ -2059,8 +2088,8 @@ test('banner displays a muted short video above the shortcuts and falls back aft
   await page.goto('http://127.0.0.1:5173/');
   const hero=page.getByRole('region',{name:'Banner website'});
   const video=hero.locator('video');
-  await expect(video).toHaveJSProperty('muted',true);
   await expect(video).toHaveJSProperty('playsInline',true);
+  await expect(video).toHaveJSProperty('loop',true);
   await expect(video).toHaveJSProperty('controls',true);
   await expect.poll(()=>video.evaluate(el=>(el as HTMLVideoElement).videoWidth)).toBe(16);
   await expect.poll(()=>video.evaluate(el=>(el as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
@@ -2077,4 +2106,75 @@ test('banner displays a muted short video above the shortcuts and falls back aft
   await page.reload();
   await expect(hero.locator('img')).toHaveAttribute('src','/lunar-banner.svg');
   await expect(hero.locator('img')).toHaveJSProperty('naturalWidth',1280);
+});
+
+test('banner falls back to mute, unlocks on a real tap, and stops on navigation', async () => {
+  const browser=await chromium.launch({args:['--autoplay-policy=user-gesture-required']});
+  try {
+    const page=await browser.newPage({isMobile:true,hasTouch:true});
+    await page.route('**/api/catalog', route => route.fulfill({json:catalog('member')}));
+    await page.addInitScript(() => {
+      const play=HTMLMediaElement.prototype.play;
+      let blocked=false;
+      HTMLMediaElement.prototype.play=function() {
+        if (!this.muted && !blocked) {
+          blocked=true;
+          return Promise.reject(new DOMException('Audio requires user activation','NotAllowedError'));
+        }
+        return play.call(this);
+      };
+    });
+    await page.setViewportSize({ width:390, height:844 });
+    await page.emulateMedia({ reducedMotion:'no-preference' });
+    const errors:string[]=[];
+    page.on('pageerror', error => errors.push(error.message));
+    const url='https://example.invalid/banner-tone.mp4';
+    await page.route('**/api/website', route => route.fulfill({json:{settings:{video:url},announcements:[]}}));
+    await page.route(url, route => route.fulfill({path:'tests/fixtures/banner-tone.mp4',contentType:'video/mp4'}));
+    await page.goto('http://127.0.0.1:5173/');
+    const media=page.locator('.launcher-banner video');
+    await expect(media).toHaveJSProperty('muted',true);
+    await expect.poll(()=>media.evaluate((video:HTMLVideoElement)=>video.currentTime)).toBeGreaterThan(0.1);
+    const original=await media.elementHandle();
+    const before=await media.evaluate((video:HTMLVideoElement)=>video.currentTime);
+    await page.getByRole('searchbox',{name:'Cari tools'}).tap();
+    await expect(media).toHaveJSProperty('muted',false);
+    expect(await media.evaluate((video:HTMLVideoElement)=>video.currentTime)).toBeGreaterThanOrEqual(before);
+    await media.evaluate((video:HTMLVideoElement)=>video.pause());
+    await page.getByRole('searchbox',{name:'Cari tools'}).fill('QR');
+    await page.getByRole('button',{name:'Bersihkan pencarian'}).click();
+    await expect(media).toHaveJSProperty('paused',true);
+    await page.getByRole('button',{name:'Menu',exact:true}).click();
+    await expect(media).toHaveCount(0);
+    expect(await original?.evaluate((video:HTMLVideoElement)=>video.paused)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('access check exposes reduced motion, retry, and explicit denial', async ({ page }) => {
+  let passes = false;
+  let denied = false;
+  let release = () => {};
+  const barrier = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/tools/qr-generator', async route => {
+    await barrier;
+    return route.fulfill(passes && !denied ? {json:{allowed:true}}
+      : {status:denied ? 403 : 503,json:{error:denied ? 'TOOL_ACCESS_DENIED' : 'UPSTREAM_UNAVAILABLE'}});
+  });
+  await page.goto('http://127.0.0.1:5173/#/tools/qr-generator');
+  await expect(page.getByRole('status')).toHaveText('Memeriksa akses…');
+  expect(await page.locator('.access-orbit').evaluate(el=>getComputedStyle(el,'::before').animationName)).toBe('none');
+  await expect(page.getByRole('button',{name:'Buat QR'})).toHaveCount(0);
+  release();
+  await expect(page.getByRole('alert')).toHaveText('Tidak dapat memeriksa akses.');
+  passes = true;
+  await page.getByRole('button',{name:'Coba lagi'}).click();
+  await expect(page.getByRole('button',{name:'Buat QR'})).toBeVisible();
+  denied = true;
+  await page.reload();
+  await expect(page.getByText('Akses tidak diizinkan untuk akun ini.')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Buat QR'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Coba lagi'})).toHaveCount(0);
 });

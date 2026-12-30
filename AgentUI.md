@@ -1,5 +1,6 @@
 # AGEN UI & ANIMASI — LUNAR TOOLS
 
+Seluruh agent wajib membaca dan mematuhi [ANTI_GIMMICK.md](./ANTI_GIMMICK.md) sebelum mengubah Lunar Tools.
 Berlaku untuk setiap UI Lunar Tools: web, aplikasi, dashboard admin, landing page, halaman tool dan komponen. Wajib, kecuali pengguna secara eksplisit meminta sebaliknya. Instruksi tertulis pengguna menang jika konflik. Baca Agentools.md untuk arsitektur engine. Jangan mengubah algoritma, hak akses, API atau database hanya demi desain.
 
 ## 1. Larangan mutlak

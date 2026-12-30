@@ -18,7 +18,6 @@ body:has(.launcher-shell),body:has(.launcher-me){background:#19181a}
 .launcher-search>svg{left:10px;color:var(--launch-muted)}
 .launcher-search button{background:transparent;border:0;border-radius:50%;right:0}
 .launcher-search:focus-within{outline:2px solid var(--launch-accent)}
-.launcher-account{width:44px;height:44px;flex:none;display:grid;place-items:center;color:var(--launch-accent);cursor:pointer}
 .launcher-shortcuts{display:grid;grid-template-columns:1fr 1.25fr;gap:12px;margin-bottom:28px}
 .launcher-shortcut{min-height:72px;background:var(--launch-circle);color:var(--launch-text);border-radius:20px;display:flex;justify-content:center;align-items:center;text-align:center;gap:8px;padding:12px;font-size:16px;font-weight:700;cursor:pointer}
 .launcher-shortcut .catalog-icon{width:26px;height:26px;color:currentColor;flex:none}
@@ -33,13 +32,13 @@ body:has(.launcher-shell),body:has(.launcher-me){background:#19181a}
 .launcher-tile{display:flex;min-width:0;width:100%;align-items:center;flex-direction:column;justify-content:start;gap:10px;min-height:98px;padding:6px 2px;cursor:pointer;border:0;background:transparent;color:var(--launch-text);border-radius:12px}
 .launcher-icon{position:relative;display:grid;place-items:center;width:54px;height:54px;border-radius:50%;color:var(--launch-text)}
 .launcher-icon .catalog-icon{width:30px;height:30px;color:inherit}
-.launcher-all .launcher-icon,.launcher-open-all .launcher-icon{width:62px;height:62px;background:var(--launch-circle)}
+.launcher-all .launcher-icon{width:62px;height:62px;background:var(--launch-circle)}
 .launcher-label{font-size:13px;line-height:1.25;text-align:center;color:var(--launch-muted);font-weight:600;max-width:100%;overflow-wrap:break-word;word-break:normal}
 .launcher-all .launcher-label{font-size:12.5px;color:var(--launch-text);font-weight:650}
 .launcher-badge{position:absolute;right:-3px;top:1px;font-size:9px;line-height:1.15;background:#4e454f;color:#fff;padding:2px 4px;border-radius:5px;font-weight:750}
 .launcher-badge.is-vip{background:#c6a5f3;color:#211928}
-.launcher-tile:active .launcher-icon,.launcher-shortcut:active,.launcher-close:active,.launcher-account:active,.launcher-me-shortcuts button:active{transform:scale(.95)}
-.launcher-icon,.launcher-shortcut,.launcher-close,.launcher-account,.launcher-me-shortcuts button{transition:transform 160ms cubic-bezier(.2,.8,.2,1),background-color 150ms}
+.launcher-tile:active .launcher-icon,.launcher-shortcut:active,.launcher-close:active{transform:scale(.95)}
+.launcher-icon,.launcher-shortcut,.launcher-close{transition:transform 160ms cubic-bezier(.2,.8,.2,1),background-color 150ms}
 @media(hover:hover){.launcher-tile:hover .launcher-icon{background:var(--launch-circle)}}
 .launcher-banner{width:100%;max-width:none;border:0;border-radius:17px;margin:0 0 18px;background:var(--launch-circle);aspect-ratio:16/9}
 .launcher-all-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
@@ -59,12 +58,9 @@ body:has(.launcher-shell),body:has(.launcher-me){background:#19181a}
 .launcher-profile-identity h2{font-size:22px;font-weight:750;line-height:1.25}
 .launcher-profile-identity p{color:var(--launch-muted)}
 .launcher-profile-identity .route-card{padding:0;border:0;background:transparent;margin-top:5px}
-.launcher-membership{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 16px;background:#34313b;border-radius:18px;border:1px solid #4b4658}
+.launcher-membership{padding:22px 16px;background:#34313b;border-radius:18px;border:1px solid #4b4658}
 .launcher-membership h2{font-size:18px;font-weight:750;margin-bottom:5px}
 .launcher-membership p{font-size:14px;color:#d2cbd8}
-.launcher-membership button{padding:10px 19px;min-height:44px;border-radius:999px;background:#faf8fd;color:#211e25;font-weight:700}
-.launcher-me-shortcuts{display:grid;margin:14px 0 23px}
-.launcher-me-shortcuts button{display:flex;justify-content:center;align-items:center;gap:9px;min-height:56px;background:var(--launch-circle);border-radius:14px;font-weight:650;cursor:pointer}
 .launcher-me .route-menu{background:#222123;border-radius:18px;padding:8px 12px}
 .launcher-me .route-menu .route-item{border-color:var(--launch-divider);min-height:51px}
 .launcher-me .route-menu .route-item:last-child{border-bottom:0}
@@ -73,7 +69,7 @@ body:has(.launcher-shell),body:has(.launcher-me){background:#19181a}
 @keyframes launcher-sheet{from{opacity:.65;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
 @media(min-width:700px){.launcher-header .launcher-search{flex-basis:260px}.launcher-grid-three{grid-template-columns:repeat(6,minmax(0,1fr))}.launcher-grid-four{grid-template-columns:repeat(6,minmax(0,1fr))}.launcher-label{font-size:14px}.launcher-shortcut{min-height:88px}.launcher-banner{max-width:100%;margin-inline:auto}}
 @media(max-width:380px){.launcher-brand h1{font-size:15px}.launcher-brand svg{width:22px}.launcher-header{gap:5px}.launcher-shortcut{font-size:14px;padding:9px}.launcher-all .launcher-icon{width:57px;height:57px}.launcher-label{font-size:12px}}
-@media(prefers-reduced-motion:reduce){.launcher-shell,.launcher-bottom-nav button[aria-current=page]::after{animation:none}.launcher-icon,.launcher-shortcut,.launcher-close,.launcher-account,.launcher-me-shortcuts button,.launcher-bottom-nav button{transition:none}}
+@media(prefers-reduced-motion:reduce){.launcher-shell,.launcher-bottom-nav button[aria-current=page]::after{animation:none}.launcher-icon,.launcher-shortcut,.launcher-close,.launcher-bottom-nav button{transition:none}}
 /* The active search gets the available width on narrow screens. */
 @media(max-width:699px){
   .launcher-header:has(.launcher-search:focus-within) .launcher-search{flex:1 1 auto}
@@ -95,5 +91,7 @@ body:has(.launcher-shell),body:has(.launcher-me){background:#19181a}
 .launcher-profile-identity>div{min-width:0;overflow-wrap:anywhere}
 .launcher-profile-email{font-size:14px;margin-top:4px}
 
-.launcher-banner video{object-fit:contain;background:#242228}
+.launcher-banner video{object-fit:cover;background:#242228}
 .launcher-banner img{object-fit:cover}
+
+.launcher-download-list li{padding:8px 3px;overflow-wrap:anywhere}

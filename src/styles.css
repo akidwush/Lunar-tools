@@ -334,3 +334,45 @@ body {
     transition-duration: .01ms !important;
   }
 }
+
+.route-workspace {
+  max-width: 1100px;
+  padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+}
+.route-workspace :is(.image-workspace, .local-tool:has(canvas, .motion-stage, .text-2d-preview, .alight-source-preview), .lt-trace).route-card {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.access-check {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  min-block-size: clamp(160px, 32dvh, 300px);
+  color: var(--lunar-muted);
+}
+.access-orbit {
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  position: relative;
+  color: var(--lunar-accent);
+}
+.access-orbit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--lunar-line);
+  border-block-start-color: var(--lunar-accent);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .access-orbit::before { animation: access-orbit 1.5s linear infinite; }
+  .access-authorized { animation: access-reveal 180ms ease-out both; }
+}
+@keyframes access-orbit { to { transform: rotate(360deg); } }
+@keyframes access-reveal { from { opacity: .75; } to { opacity: 1; } }

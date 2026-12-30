@@ -8,3 +8,7 @@
 - Decode and verify real MIME/dimensions; fail closed if no meaningful dimension gain. UI renders measured dimensions/actual scale, not forced 4×, and preserves source preview, compare, download and zoom. Unsupported style/noise controls are not displayed for HD4 mode. Provider receives uploaded image; no content logs or third-party temporary storage added.
 - A live Cloud test passed a synthetic 192 × 128 PNG through the Lunar adapter using the workspace's HTTPS proxy. The official callable returned HTTP 200 and the adapter decoded a 768 × 512 PNG at 4×. An earlier adapter request returned HTTP 429 and stopped without retrying. The authenticated Vercel execution and production enablement remain separate checks.
 - Public references: https://vectorink.io/upscaler and https://vectorink.io/terms (accessed 2026-12-29).
+
+## Vercel Production
+
+Set `HD4_PROVIDER_AUTHORIZED=true` in the Production environment and redeploy. Leave `HD4_PROVIDER_URL` unset for the built-in endpoint. Leave `HD4_PROVIDER_PROTOCOL` unset or set it to `callable`. Supply `HD4_PROVIDER_TOKEN` only when the provider issues an official bearer token for the integration and keep it in server-only variables. With an authorized Lunar session, verify `GET /api/tools/image-upscale/config` reports `available: true` and `mode: hd4`, then upload a synthetic PNG and JPG and check the downloaded dimensions. A successful deployment or capability response alone does not confirm provider execution. After HTTP 429, check the authorized account's quota with the provider before retesting.
