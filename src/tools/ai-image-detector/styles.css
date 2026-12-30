@@ -9,35 +9,27 @@
 }
 .life-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .life-actions > button { flex: 1 1 auto; }
-.life-status, .life-result-summary > p:not(.life-verdict), .life-evidence-group p { color: var(--muted); }
-.life-status, .life-evidence-group p { font-size: .8125rem; }
+.life-status, .life-reasons, .life-details p { color: var(--muted); }
+.life-status { font-size: .8125rem; }
 .life-progress { height: 5px; background: var(--surface); border-radius: 4px; overflow: hidden; }
 .life-progress > span { display: block; height: 100%; background: var(--accent); }
-.life-result { min-width: 0; }
-.life-result-summary { padding: 12px 0 14px; }
+.life-result { min-width: 0; display: grid; align-content: start; gap: 10px; padding-block: 8px; }
 .life-result h3, .life-result h4 { font-weight: 650; }
-.life-result-summary .life-verdict { font-size: clamp(1.65rem, 3.6vw, 2.3rem); line-height: 1.1; margin: 7px 0 10px; }
-.life-reasons { display: grid; gap: 4px; color: var(--muted); margin: 0; list-style: none; padding: 0; }
-.life-pilot { margin-top: 6px; }
-.life-pilot summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  list-style: none;
-  cursor: pointer;
-  color: var(--accent);
-  font-weight: 600;
+.life-verdict { font-size: clamp(1.35rem, 3vw, 1.8rem); font-weight: 650; }
+.life-probabilities { display: grid; gap: 8px; font-variant-numeric: tabular-nums; }
+.life-probabilities div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.life-probabilities dd { font-size: clamp(1.55rem, 3vw, 2rem); font-weight: 700; margin: 0; }
+.life-reasons { display: grid; gap: 4px; margin: 0; list-style: none; padding: 0; }
+/* Keep the disclosure touch target full-sized during its press and release. */
+.life-details > summary:is([data-lunar-pressed], [data-lunar-clicked]) {
+  scale: 1;
+  animation: none;
 }
-.life-pilot summary::-webkit-details-marker { display: none; }
-.life-pilot p { max-width: 50ch; color: var(--muted); }
+.life-details > :not(summary) { margin-top: 8px; }
 .life-measurements { display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
 .life-measurements div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
 .life-measurements dd { margin: 0; }
-.life-evidence { margin-top: 14px; }
-.life-evidence-group { display: grid; gap: 6px; padding: 10px 0; }
-.life-evidence h3 { margin-bottom: 7px; }
+.life-evidence-group { display: grid; gap: 5px; padding-block: 4px; }
 @media (min-width: 800px) {
   section.life-workspace[data-has-result="true"] { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; }
-  .life-result-summary { padding-top: 0; }
 }

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { expectToolSurface } from './tool-ui-assertions';
 import { implementedTools } from '../server/tools/manifest';
 import { joinBytes, pngChunk } from '../src/tools/ai-image-detector/tests/container-fixtures';
 
@@ -74,20 +75,20 @@ test('LIFE catalog to worker result stays offline through cancel, replacement an
   await expect(workspace.getByRole('progressbar')).toBeVisible();
   await workspace.getByRole('button', { name: 'Batalkan', exact: true }).click();
   await expect(workspace.getByRole('status')).toHaveText('Pemeriksaan dibatalkan.');
-  await expect(workspace.getByText('Tidak pasti', { exact: true })).toHaveCount(0);
+  await expect(workspace.getByRole('heading', { name: 'Hasil pemeriksaan' })).toHaveCount(0);
 
   await choose(page, 'Ganti gambar', 'mosaic.png', await fixture(320, 240).png().toBuffer());
   await analyse.click();
   await expect(workspace.getByRole('status')).toHaveText('Pemeriksaan selesai.');
-  await expect(workspace.getByText('Tidak pasti', { exact: true })).toBeVisible();
-  await expect(workspace.getByText('Kalibrasi asal gambar belum tervalidasi.')).toBeVisible();
+  await expect(workspace.getByRole('heading', { name: 'Hasil pemeriksaan' })).toBeVisible();
+  await expect(workspace.getByText('Keandalan hasil', { exact: false })).toBeVisible();
   await expect(workspace.getByRole('img', { name: 'Gambar yang diperiksa' })).toBeVisible();
   await expect(workspace.getByText('320 × 240 · PNG')).toBeVisible();
-  await expect(workspace.getByRole('heading', { name: 'Bukti yang diukur' })).toBeVisible();
-  await workspace.getByText('Hasil uji awal', { exact: true }).click();
-  await expect(workspace.getByText(/Semua 28 pemeriksaan/)).toBeVisible();
-  await workspace.getByText('Hasil uji awal', { exact: true }).click();
+  const technical = workspace.getByText('Detail analisis teknis', { exact: true });
+  await expect(workspace.getByText('Waktu proses lokal')).toBeHidden();
+  await technical.click();
   const latency = await workspace.getByText('Waktu proses lokal').locator('..').innerText();
+  await technical.click();
   await testInfo.attach('worker timing', { body: latency, contentType: 'text/plain' });
   console.log('LIFE UI ' + latency.replace(/\s+/g, ' '));
   for (const width of [360, 390, 412, 1440]) {
@@ -140,7 +141,7 @@ test('LIFE refuses corrupt, oversized, spoofed and animated images and recovers 
     await choose(page, 'Ganti gambar', name, bytes);
     await analyse.click();
     await expect(workspace.getByText('96 × 96 · ' + label)).toBeVisible();
-    await expect(workspace.getByText('Tidak pasti', { exact: true })).toBeVisible();
+    await expect(workspace.getByRole('heading', { name: 'Hasil pemeriksaan' })).toBeVisible();
   }
 });
 
@@ -154,4 +155,42 @@ test('LIFE URL follows the existing Member access gate before creating a worker'
   expect(workers).toEqual([]);
   expect(registration.defaultAccess).toBe('member');
   expect(registration.defaultActive).toBe(false);
+});
+
+test('LIFE reports complementary fitted probabilities and withholds unreliable results', async ({ page, context }) => {
+  const workspace = await open(page);
+  const analyse = workspace.getByRole('button', { name: 'Periksa gambar' });
+  await expect(analyse).toBeVisible();
+  const {readFile} = await import('node:fs/promises');
+  // Openclipart 132883 by 10binary, CC0-1.0, from the independent test partition.
+  const raster = await readFile(new URL('./fixtures/life-human-clipart.png', import.meta.url));
+  await choose(page, 'Pilih gambar', 'clipart.png', raster);
+  await expect(analyse).toBeEnabled();
+  await context.setOffline(true);
+  await analyse.click();
+  const ai = workspace.getByText('Probabilitas keterlibatan AI', { exact: true }).locator('..').locator('dd');
+  const nonAi = workspace.getByText('Probabilitas non-AI', { exact: true }).locator('..').locator('dd');
+  await expect(ai).toHaveText(/^\d+%$/, { timeout: 20000 });
+  const p = Number.parseInt(await ai.innerText(), 10);
+  const q = Number.parseInt(await nonAi.innerText(), 10);
+  expect(p).toBeLessThan(30);
+  expect(p + q).toBe(100);
+  await expect(workspace.getByText('Keandalan hasil Rendah')).toBeVisible();
+  await expect(workspace.getByText('Dihasilkan AI', { exact: true })).toBeHidden();
+  await expectToolSurface(page.locator('.route-workspace'), 'LIFE probability result');
+  const viewport = page.viewportSize();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({width,height:900});
+    await page.screenshot({path:'artifacts/local/life-probability-'+width+'.png',fullPage:true});
+  }
+  if (viewport) await page.setViewportSize(viewport);
+  await workspace.getByText('Detail analisis teknis', { exact: true }).click();
+  await expect(workspace.getByText('Dihasilkan AI', { exact: true })).toBeVisible();
+  await expect(workspace.getByText('Disunting AI', { exact: true })).toBeVisible();
+  await expectToolSurface(page.locator('.route-workspace'), 'LIFE expanded evidence');
+  await choose(page, 'Ganti gambar', 'too-small.png', await fixture(18,18).png().toBuffer());
+  await analyse.click();
+  await expect(workspace.getByText('Estimasi tidak tersedia', { exact: true })).toBeVisible();
+  await expect(workspace.getByText('Ukuran gambar terlalu kecil', { exact: false })).toBeVisible();
+  await expect(ai).toHaveCount(0);
 });

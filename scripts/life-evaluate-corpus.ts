@@ -4,10 +4,12 @@ import { dirname, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { ORIGINS, type Origin } from '../src/tools/ai-image-detector/origin/classifier.ts';
 import { evaluateOrigins, fitOriginModel, validateSplits, type LabeledObservation, type Split } from '../src/tools/ai-image-detector/origin/evaluation.ts';
-import type { measureCorpusFile } from '../src/tools/ai-image-detector/tests/origin-experiment.ts';
+import { runProbabilityExperiment, type ProbabilityObservation } from '../src/tools/ai-image-detector/origin/probability-evaluation.ts';
+import { PROBABILITY_CODEC, PROBABILITY_SCHEMA } from '../src/tools/ai-image-detector/origin/probability.ts';
+import type { measureCorpusFile, measureProbabilityFile } from '../src/tools/ai-image-detector/tests/origin-experiment.ts';
 
 const splits = ['train', 'calibration', 'test'] as const;
-const licenses = ['CC0-1.0', 'CC-BY-2.0', 'CC-BY-4.0', 'CC-BY-SA-3.0-GR', 'CC-BY-SA-4.0', 'Public Domain', 'Apache-2.0'] as const;
+const licenses = ['CC0-1.0', 'CC-BY-2.0', 'CC-BY-3.0', 'CC-BY-4.0', 'CC-BY-SA-3.0', 'CC-BY-SA-3.0-GR', 'CC-BY-SA-4.0', 'Public Domain', 'Apache-2.0'] as const;
 const processes: Record<Origin, string> = {
   photography: 'camera', 'human-illustration': 'human-authored',
   'ai-generated': 'full-generation', 'ai-edited': 'localized-ai-edit',
@@ -68,12 +70,12 @@ function parseManifest(input: unknown) {
     const generatorFamily = label.startsWith('ai-') ? required(row.generatorFamily) : undefined;
     const cropRightHalf = row.transform === 'right-half';
     if (row.transform !== undefined && !cropRightHalf) throw Error('Unknown source crop: ' + id);
-    return { id, sha256, sourceId, split, label, generatorFamily, cropRightHalf };
+    return { id, sha256, sourceId, split, label, generatorFamily, cropRightHalf, domain: typeof row.domain === 'string' ? row.domain : undefined };
   });
 }
 
-const [, , manifestPath, port = '5173'] = process.argv;
-if (!manifestPath || !/^\d{1,5}$/.test(port)) throw Error('Usage: life-evaluate-corpus.ts <manifest.json> [loopback port]');
+const [, , manifestPath, port = '5173', mode] = process.argv;
+if (!manifestPath || !/^\d{1,5}$/.test(port)) throw Error('Usage: life-evaluate-corpus.ts <manifest.json> [loopback port] [--probability]');
 const manifest = parseManifest(JSON.parse(await readFile(manifestPath, 'utf8')));
 validateSplits(manifest);
 const origin = 'http://127.0.0.1:' + port;
@@ -86,12 +88,23 @@ try {
   }));
   await page.goto(origin + '/life-corpus');
   const rows: LabeledObservation[] = [];
+  const probabilityRows: (ProbabilityObservation & { sha256: string })[] = [];
   const rejected: { id: string; message: string }[] = [];
-  for (const { id, sha256, sourceId, split, label, generatorFamily, cropRightHalf } of manifest) {
+  for (const { id, sha256, sourceId, split, label, generatorFamily, cropRightHalf, domain } of manifest) {
     const buffer = await readFile(resolve(dirname(manifestPath), id + '.image'));
     if (createHash('sha256').update(buffer).digest('hex') !== sha256) throw Error('Unexpected bytes for ' + id);
     await page.locator('#image').setInputFiles({ name: id, mimeType: 'application/octet-stream', buffer });
     try {
+      if (mode === '--probability') {
+        const signals = await page.evaluate(async ({ path, crop }) => {
+          const module: { measureProbabilityFile: typeof measureProbabilityFile } = await import(path);
+          const file = document.querySelector<HTMLInputElement>('#image')?.files?.[0];
+          if (!file) throw Error('No local input.');
+          return module.measureProbabilityFile(file, crop);
+        }, { path: '/src/tools/ai-image-detector/tests/origin-experiment.ts', crop: cropRightHalf });
+        probabilityRows.push({id, sourceId, split, label, generatorFamily, domain, sha256, signals});
+        continue;
+      }
       const result = await page.evaluate(async ({ path, stress, crop }) => {
         const module: { measureCorpusFile: typeof measureCorpusFile } = await import(path);
         const file = document.querySelector<HTMLInputElement>('#image')?.files?.[0];
@@ -105,19 +118,24 @@ try {
       rejected.push({ id, message: error instanceof Error ? error.message.split('\n')[0] : 'decode failed' });
     }
   }
-  const fit = fitOriginModel(rows);
-  const model = fit.status === 'experimental' ? fit.model : undefined;
-  const canonical = rows.filter(row => row.variant === 'original');
-  const selection = splits.map(split => ({
-    split, sources: new Set(manifest.filter(row => row.split === split).map(row => row.sourceId)).size,
-    classes: ORIGINS.map(label => ({
-      label, submitted: manifest.filter(row => row.split === split && row.label === label).length,
-      complete: canonical.filter(row => row.split === split && row.label === label && row.evidence.vector !== null).length,
-    })),
-  }));
-  console.log(JSON.stringify({ browser: browser.version(), selection, rejected,
-    fit: fit.status === 'experimental' ? { status: fit.status, counts: fit.counts } : fit,
-    canonical: evaluateOrigins(canonical, model), stress: evaluateOrigins(rows, model) }, null, 2));
+  if (mode === '--probability') {
+    console.log(JSON.stringify({ schema: PROBABILITY_SCHEMA, codec: PROBABILITY_CODEC, browser: browser.version(), rejected,
+      rows: probabilityRows, evaluation: runProbabilityExperiment(probabilityRows) }, null, 2));
+  } else {
+    const fit = fitOriginModel(rows);
+    const model = fit.status === 'experimental' ? fit.model : undefined;
+    const canonical = rows.filter(row => row.variant === 'original');
+    const selection = splits.map(split => ({
+      split, sources: new Set(manifest.filter(row => row.split === split).map(row => row.sourceId)).size,
+      classes: ORIGINS.map(label => ({
+        label, submitted: manifest.filter(row => row.split === split && row.label === label).length,
+        complete: canonical.filter(row => row.split === split && row.label === label && row.evidence.vector !== null).length,
+      })),
+    }));
+    console.log(JSON.stringify({ browser: browser.version(), selection, rejected,
+      fit: fit.status === 'experimental' ? { status: fit.status, counts: fit.counts } : fit,
+      canonical: evaluateOrigins(canonical, model), stress: evaluateOrigins(rows, model) }, null, 2));
+  }
 } finally {
   await browser.close();
 }
