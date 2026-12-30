@@ -11,13 +11,12 @@
   gap: 8px;
   align-content: start;
   padding-block: 10px;
-  border-top: 1px solid #ffffff29;
   overflow-wrap: anywhere;
 }
 .local-tool .space-photos img {
   width: 100%;
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
+  height: auto;
+  object-fit: contain;
 }
 .space-photos summary {
   min-height: 44px;

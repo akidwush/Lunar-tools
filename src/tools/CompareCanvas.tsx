@@ -28,7 +28,7 @@ export default function CompareCanvas({raster,vector,view}:{raster:string;vector
    <button type="button" data-preview-zoom-in aria-label="Perbesar canvas"><Plus size={16}/></button>
    <button type="button" data-preview-max aria-label="Zoom maksimum 1000 kali">1000×</button>
   </div>
-  <label className="lt-zoom-range-label"><span>ZOOM</span><input data-preview-zoom-range type="range" min="0" max="1000" defaultValue="0" aria-label="Zoom canvas dari 1 sampai 1000 kali" /></label>
+  <label className="lt-zoom-range-label"><span>Zoom</span><input data-preview-zoom-range type="range" min="0" max="1000" defaultValue="0" aria-label="Zoom canvas dari 1 sampai 1000 kali" /></label>
   <div className="lt-canvas lt-vecto-stage" data-preview-viewport role="group" aria-label="Canvas interaktif, geser untuk menggerakkan gambar dan cubit untuk zoom" tabIndex={0}>
    {!before&&<p className="lt-canvas-empty">Pilih gambar untuk memulai.</p>}
    <div className="lt-vecto-layer lt-vecto-before" data-preview-before>
@@ -46,7 +46,5 @@ export default function CompareCanvas({raster,vector,view}:{raster:string;vector
    </>}
    <p className="lt-preview-loading" data-preview-loading role="status" hidden>Memuat canvas…</p>
   </div>
-  {compare&&<label className="lt-split-control">Perbandingan <span data-preview-split-label>50%</span><input type="range" data-preview-split-range min="0" max="100" defaultValue="50" aria-label="Geser perbandingan original dan SVG"/></label>}
-  <p className="lt-gesture-tip">Cubit untuk zoom · Geser canvas untuk berpindah · Ketuk Pas untuk reset</p>
  </div>
 }

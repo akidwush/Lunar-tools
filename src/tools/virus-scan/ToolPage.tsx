@@ -1,3 +1,4 @@
+import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useRef, useState } from 'react';
 import { save, Studio } from '../shared/Local';
 import { inspectText, MAX_BYTES, type Mode, type Report } from './engine.ts';
@@ -84,7 +85,7 @@ export default function VirusScan() {
           </select>
         </label>
         {mode === 'file'
-          ? <label>File · Maksimal 32 MiB<input key="file" type="file" disabled={pending}
+          ? <label>File · Maksimal 32 MiB<ToolFileInput key="file" disabled={pending}
             onChange={(event) => { setFile(event.target.files?.[0]); reset(); }} /></label>
           : <label>{names[mode]}<input value={input} maxLength={2048} onChange={(event) => { setInput(event.target.value); reset(); }} /></label>}
         {pending

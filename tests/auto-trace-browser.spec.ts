@@ -63,6 +63,14 @@ test('Auto Trace records one local history entry for each actual SVG download', 
  await page.locator('input[type=file]').setInputFiles({name:'sample.png',mimeType:'image/png',buffer:bitmap});
  await page.getByRole('button',{name:'Auto Trace',exact:true}).click();
  const download=page.getByRole('button',{name:'Download SVG'});
+ await expect(download).toBeVisible();
+ const split=page.getByRole('slider',{name:'Batas original dan SVG'});
+ await expect(split).toHaveCount(1);
+ await expect(page.locator('[data-preview-split-range]')).toHaveCount(0);
+ await split.press('End');
+ await expect(split).toHaveAttribute('aria-valuenow','100');
+ await split.press('ArrowLeft');
+ await expect(split).toHaveAttribute('aria-valuenow','99');
  for(let i=0;i<2;i++){
   const [file]=await Promise.all([page.waitForEvent('download'),download.click()]);
   expect(file.suggestedFilename()).toBe('sample-lunar.svg');

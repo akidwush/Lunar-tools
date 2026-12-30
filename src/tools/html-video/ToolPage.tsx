@@ -1,3 +1,4 @@
+import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useRef, useState } from 'react';
 import { exportFixed } from '../motion-2d/video';
 import { Studio, save, useUrl } from '../shared/Local';
@@ -145,7 +146,7 @@ export default function HtmlVideo() {
     <canvas className="html-video-preview" ref={preview} width={width} height={height}
       hidden={!hasFrame || Boolean(url)} aria-label="Pratinjau animasi" />
     {url && <video className="html-video-preview" src={url} controls playsInline aria-label="Hasil MP4" />}
-    <label>File HTML<input type="file" accept=".html,.htm,text/html" disabled={busy}
+    <label>File HTML<ToolFileInput accept=".html,.htm,text/html" disabled={busy}
       onChange={(event) => { void readFile(event.target.files?.[0]); event.target.value = ''; }} /></label>
     <label>Kode HTML<textarea rows={8} spellCheck={false} maxLength={MAX_HTML_BYTES}
       className="html-video-source" value={source} disabled={busy}

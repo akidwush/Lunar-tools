@@ -1,3 +1,4 @@
+import { ToolFileInput } from '../shared/tool-file-input';
 import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {Copy,Studio,useUrl} from '../shared/Local';
 import {MAX_ARCHIVE, MAX_SOURCE} from './engine';
@@ -86,7 +87,7 @@ export default function WebEncryption(){
           </select>
         </label>
         <label>File HTML atau teks
-          <input type="file" accept=".html,.htm,.json,.txt" onChange={event=>{
+          <ToolFileInput accept=".html,.htm,.json,.txt" onChange={event=>{
             const file=event.currentTarget.files?.[0];
             event.currentTarget.value='';
             if(file)void loadFile(file);

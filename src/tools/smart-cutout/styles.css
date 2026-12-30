@@ -1,5 +1,5 @@
-.smart-cutout-viewport { max-height: min(68dvh, 760px); overflow: auto; border-radius: 12px; background: var(--field); }
-.local-tool .smart-cutout-stage { display: block; max-width: none; position: relative; padding: 0; border: 0; border-radius: 0; line-height: 0; }
+.smart-cutout-viewport { --cutout-height: min(68dvh, 760px); max-height: var(--cutout-height); overflow: auto; border-radius: var(--launch-control-radius); background: var(--canvas); }
+.local-tool .smart-cutout-stage { display: block; max-width: none; position: relative; margin-inline: auto; padding: 0; border-radius: 0; line-height: 0; }
 .local-tool .smart-cutout-stage img, .smart-cutout-stage canvas {
   position: absolute;
   inset: 0;
@@ -15,13 +15,13 @@
   transform: translate(-50%, -50%);
   padding: 5px;
   line-height: 1;
-  border: 1px solid #faf7ff;
+  border: 1px solid var(--ink);
   border-radius: 50%;
-  color: #faf7ff;
-  background: #44305f;
+  color: var(--ink);
+  background: var(--canvas);
   pointer-events: none;
 }
 .smart-cutout-stage .remove { background: #ad435a; }
 .smart-cutout-stage .smart-cutout-cursor { display: none; }
 .smart-cutout-stage:focus-visible .smart-cutout-cursor { display: inline; }
-.smart-cutout-output { background: repeating-conic-gradient(#463951 0 25%, #2b2435 0 50%) 0 / 20px 20px; }
+.smart-cutout-output { background: repeating-conic-gradient(var(--surface) 0 25%, var(--canvas) 0 50%) 0 / 20px 20px; }

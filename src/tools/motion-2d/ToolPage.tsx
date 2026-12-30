@@ -1,3 +1,4 @@
+import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { checkTool } from '../../public/catalog';
 import { save, Studio } from '../shared/Local';
@@ -512,7 +513,7 @@ export default function Motion2D() {
   return (
     <Studio title="Motion 2D">
       <label>ZIP layer atau PNG transparan
-        <input name="assets" type="file" multiple accept=".zip,.png,application/zip,image/png" disabled={busy}
+        <ToolFileInput name="assets" multiple accept=".zip,.png,application/zip,image/png" disabled={busy}
           onChange={(event) => { void importFiles(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
       </label>
       {project && rig && (
@@ -545,7 +546,7 @@ export default function Motion2D() {
               <summary>File rig</summary>
               <div className="motion-rig-file">
                 <label>Muat rig JSON
-                  <input name="rig" type="file" accept=".json,application/json" onChange={(event) => {
+                  <ToolFileInput name="rig" accept=".json,application/json" onChange={(event) => {
                     const file = event.target.files?.[0];
                     event.target.value = '';
                     if (file) void importRig(file);

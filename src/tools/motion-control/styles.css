@@ -1,9 +1,8 @@
 .local-tool .motion-directory-filters{display:flex;flex-wrap:wrap;gap:8px}
 .local-tool .motion-directory-filters button{min-height:44px;width:auto}
-.local-tool .motion-directory-filters button[aria-pressed=true]{border-color:var(--accent);background:var(--surface);font-weight:600}
 .local-tool .motion-directory-count{color:var(--muted);font-variant-numeric:tabular-nums}
-.local-tool .motion-directory-list{display:grid;gap:0;margin:0;padding:0;list-style:none}
-.local-tool .motion-directory-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--surface)}
+.local-tool .motion-directory-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.local-tool .motion-directory-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0}
 .local-tool .motion-directory-service{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
 .local-tool .motion-directory-service span{color:var(--muted);font-size:12px}
 .local-tool .motion-directory-list a{display:grid;place-items:center;min-height:44px;color:var(--ink);white-space:nowrap}

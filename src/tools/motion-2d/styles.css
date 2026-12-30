@@ -2,11 +2,10 @@
   position: relative;
   overflow: hidden;
   container-type: inline-size;
-  border: 1px solid #ffffff29;
-  border-radius: 10px;
+  border-radius: var(--launch-control-radius);
   margin-inline: auto;
   touch-action: none;
-  background: repeating-conic-gradient(#40334d 0 25%, #2b2233 0 50%) 0 / 18px 18px;
+  background: repeating-conic-gradient(var(--surface) 0 25%, var(--canvas) 0 50%) 0 / 18px 18px;
 }
 .motion-stage { cursor: grab; }
 .motion-stage[data-editing='true'] {
@@ -21,10 +20,10 @@
   position: absolute;
   width: 15px;
   height: 15px;
-  border: 2px solid #20162c;
-  outline: 2px solid #faf7ff;
+  border: 2px solid var(--canvas);
+  outline: 2px solid var(--accent);
   border-radius: 50%;
-  background: #cfadff;
+  background: var(--ink);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -33,7 +32,7 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  color: #20162c;
+  color: var(--canvas);
   font-weight: 650;
 }
 .local-tool:has(.motion-stage) details > summary {
@@ -60,11 +59,10 @@
   gap: 8px;
   padding-block: 8px;
 }
-.local-tool .motion-layer-picker>section{padding:10px;margin-top:8px;border:1px solid var(--surface);border-radius:12px}
+.local-tool .motion-layer-picker>section{margin-top:8px}
 .local-tool .motion-layer-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .local-tool .motion-layer-choices{list-style:none;padding:0;margin:8px 0 0;max-height:min(272px,38dvh);overflow:auto;overscroll-behavior:contain}
 .local-tool .motion-layer-choices li+li{margin-top:5px}
-.local-tool .motion-layer-choices button{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;gap:10px;text-align:left;background:var(--field)}
-.local-tool .motion-layer-choices [aria-current=true]{border-color:var(--accent)}
+.local-tool .motion-layer-choices button{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;gap:10px;text-align:left}
 .local-tool .motion-layer-choices canvas{width:40px;height:40px}
 .local-tool .motion-layer-choices small{display:block;color:var(--muted);font-weight:400}
