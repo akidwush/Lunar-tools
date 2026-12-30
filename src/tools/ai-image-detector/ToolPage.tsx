@@ -55,7 +55,7 @@ function Results({ result }: { result: BrowserResult }) {
       </dl> : <p className="life-verdict">Estimasi tidak tersedia</p>}
       <p>{conclusion}</p>
       <p>Keandalan hasil <strong>{ai === null ? 'Tidak memadai' : 'Rendah'}</strong></p>
-      {ai !== null && <p>Foto asli bisa keliru terindikasi AI. Periksa juga sumber gambar.</p>}
+      {ai !== null && <p>Model sering keliru pada foto asli dalam pengujian. Periksa sumber gambar.</p>}
       {ai === null && <ul className="life-reasons">
         {unavailable.map(reason => <li key={reason}>{reasons[reason]}</li>)}
       </ul>}

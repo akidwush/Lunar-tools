@@ -4,7 +4,7 @@
 .life-canvas img {
   display: block;
   width: 100%;
-  max-height: min(56vh, 520px);
+  max-height: min(65dvh, 680px);
   object-fit: contain;
 }
 .life-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -20,6 +20,11 @@
 .life-probabilities div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .life-probabilities dd { font-size: clamp(1.55rem, 3vw, 2rem); font-weight: 700; margin: 0; }
 .life-reasons { display: grid; gap: 4px; margin: 0; list-style: none; padding: 0; }
+/* Keep the disclosure touch target full-sized during its press and release. */
+.life-details > summary:is([data-lunar-pressed], [data-lunar-clicked]) {
+  scale: 1;
+  animation: none;
+}
 .life-details > :not(summary) { margin-top: 8px; }
 .life-measurements { display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
 .life-measurements div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
