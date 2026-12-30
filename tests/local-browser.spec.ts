@@ -2143,7 +2143,11 @@ test('banner plays a short video above the shortcuts and falls back after media 
   const video=hero.locator('video');
   await expect(video).toHaveJSProperty('playsInline',true);
   await expect(video).toHaveJSProperty('loop',true);
-  await expect(video).toHaveJSProperty('controls',true);
+  await expect(video).toHaveJSProperty('controls',false);
+  await expect(video).toHaveAttribute('controlsList',/nodownload/);
+  await expect(video).toHaveJSProperty('disablePictureInPicture',true);
+  await expect(video).toHaveJSProperty('disableRemotePlayback',true);
+  await expect(video).toHaveCSS('pointer-events','none');
   await expect.poll(()=>video.evaluate(el=>(el as HTMLVideoElement).videoWidth)).toBe(16);
   await expect.poll(()=>video.evaluate(el=>(el as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
   const frame=await hero.boundingBox(), shortcuts=await page.locator('.launcher-shortcuts').boundingBox();
@@ -2153,6 +2157,13 @@ test('banner plays a short video above the shortcuts and falls back after media 
   expect(shortcuts.y).toBeGreaterThan(frame.y+frame.height-1);
   await page.screenshot({path:'artifacts/local/banner-video-390.png'});
   await page.setViewportSize({width:1440,height:900});
+  await hero.evaluate(element=>{
+    document.addEventListener('contextmenu',event=>{
+      element.setAttribute('data-context-menu-cancelled',String(event.defaultPrevented));
+    },{once:true});
+  });
+  await hero.click({button:'right'});
+  await expect(hero).toHaveAttribute('data-context-menu-cancelled','true');
   await expect(video).toHaveJSProperty('paused',false);
   await page.screenshot({path:'artifacts/local/banner-video-1440.png'});
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -2191,6 +2202,19 @@ test('banner unlocks audio on tap, keeps playing through touch scroll, and stops
     const media=page.locator('.launcher-banner video');
     await expect(media).toHaveJSProperty('muted',true);
     await expect.poll(()=>media.evaluate((video:HTMLVideoElement)=>video.currentTime)).toBeGreaterThan(0.1);
+    const hero=page.getByRole('region',{name:'Banner website'});
+    await hero.tap();
+    await expect(media).toHaveJSProperty('muted',true);
+    await expect(media).toHaveJSProperty('paused',false);
+    const frame=await hero.boundingBox();
+    if(!frame)throw Error('Banner tidak tampil.');
+    const cdp=await page.context().newCDPSession(page);
+    const point={x:Math.round(frame.x+frame.width/2),y:Math.round(frame.y+frame.height/2)};
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+    await page.waitForTimeout(650);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await expect(media).toHaveJSProperty('muted',true);
+    await expect(media).toHaveJSProperty('paused',false);
     const original=await media.elementHandle();
     const before=await media.evaluate((video:HTMLVideoElement)=>video.currentTime);
     await page.getByRole('searchbox',{name:'Cari tools'}).tap();
@@ -2200,7 +2224,6 @@ test('banner unlocks audio on tap, keeps playing through touch scroll, and stops
     await media.evaluate((video:HTMLVideoElement)=>{
       video.addEventListener('pause',()=>{video.dataset.pausedDuringScroll='true';},{once:true});
     });
-    const cdp=await page.context().newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:195,y:425}]});
     for(const y of [385,320,245,170,90,30]) {
       await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:195,y}]});

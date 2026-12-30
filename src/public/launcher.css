@@ -103,7 +103,8 @@ body:has(.launcher-shell),body:has(.launcher-me){background:var(--launch-bg)}
 .launcher-profile-identity>div{min-width:0;overflow-wrap:anywhere}
 .launcher-profile-email{font-size:14px;margin-top:4px}
 
-.launcher-banner video{object-fit:cover;background:#242228}
+.launcher-banner:has(video){-webkit-touch-callout:none;user-select:none}
+.launcher-banner video{object-fit:cover;background:#242228;pointer-events:none}
 .launcher-banner img{object-fit:cover}
 
 .launcher-download-list li{padding:8px 3px;overflow-wrap:anywhere}

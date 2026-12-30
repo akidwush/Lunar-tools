@@ -22,10 +22,12 @@ function Hero({ video, banner, hidden }: { video?: string; banner?: string; hidd
   const player=useRef<HTMLVideoElement>(null);
   const syncHidden=useRef<((hidden: boolean) => void) | null>(null);
   const poster=(!bannerFailed&&banner)||DEFAULT_BANNER;
+  const bannerVideo=videoFailed?undefined:video;
   useEffect(()=>{
     const currentPlayer = player.current;
     if (!currentPlayer) return;
     const element = currentPlayer;
+    const frame = element.parentElement;
     const motion=matchMedia('(prefers-reduced-motion: reduce)');
     let hiddenBySearch = true;
     let active = true;
@@ -70,7 +72,8 @@ function Hero({ video, banner, hidden }: { video?: string; banner?: string; hidd
       if (element.muted !== automaticMute || element.volume !== 1) userChoseVolume = true;
     }
     function unlock(event: Event) {
-      if (!event.isTrusted || event.target === element || !canPlay() || !autoMuted ||
+      const fromBanner = event.target instanceof Node && frame?.contains(event.target);
+      if (!event.isTrusted || fromBanner || !canPlay() || !autoMuted ||
         userChoseVolume || element.paused || !element.muted) return;
       if (event instanceof KeyboardEvent && event.key !== 'Enter' && event.key !== ' ') return;
       autoMuted = false;
@@ -114,8 +117,11 @@ function Hero({ video, banner, hidden }: { video?: string; banner?: string; hidd
     });
     return () => { cancelled = true; };
   }, [hidden, video, videoFailed]);
-  return <section className="hero launcher-banner" aria-label="Banner website" data-no-swipe hidden={hidden}>
-    {video&&!videoFailed ? <video ref={player} src={video} poster={poster} controls loop playsInline preload="metadata" onError={()=>setVideoFailed(true)}/>
+  return <section className="hero launcher-banner" aria-label="Banner website" data-no-swipe hidden={hidden}
+    onContextMenu={bannerVideo?event=>event.preventDefault():undefined}>
+    {bannerVideo ? <video ref={player} src={bannerVideo} poster={poster} loop playsInline preload="metadata"
+      controlsList="nodownload nofullscreen noremoteplayback noplaybackrate" disablePictureInPicture disableRemotePlayback
+      draggable={false} tabIndex={-1} onError={()=>setVideoFailed(true)}/>
       : <img src={poster} alt="" referrerPolicy="no-referrer" onError={()=>{if(poster!==DEFAULT_BANNER)setBannerFailed(true)}}/>}
   </section>;
 }
