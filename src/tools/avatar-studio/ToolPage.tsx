@@ -1,3 +1,4 @@
+import { ToolFileInput } from '../shared/tool-file-input';
 import { useMemo, useState } from 'react';
 import { Studio, save, useUrl } from '../shared/Local';
 import { avatar, CONFIG_LIMIT, DEFAULT, isStyle, parseConfig, STYLE_NAMES, type Config } from './engine';
@@ -90,7 +91,7 @@ export default function AvatarStudio() {
           <button type="button" className="primary" disabled={!url} onClick={() => void raster()}>Unduh PNG</button>
           <button type="button" disabled={!svg} onClick={() => save(new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' }), 'avatar-lunar.json')}>Unduh konfigurasi</button>
           <label>Impor konfigurasi
-            <input type="file" accept=".json,application/json" onChange={(event) => {
+            <ToolFileInput accept=".json,application/json" onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = '';
               if (file) void importConfig(file);

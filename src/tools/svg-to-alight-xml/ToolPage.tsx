@@ -83,7 +83,7 @@ export default function SvgToAlightXml() {
   }
 
   return (
-    <section className="local-tool image-workspace">
+    <section className="local-tool image-workspace alight-workspace">
       <h2 className="sr-only">SVG → Alight XML</h2>
       <input ref={picker} type="file" hidden accept=".svg,image/svg+xml" onChange={(event) => {
         const selected = event.target.files?.[0];
@@ -95,95 +95,99 @@ export default function SvgToAlightXml() {
         viewport.fit();
         run({ file: selected, inspect: true });
       }}/>
-      <div className="image-workspace-header">
-        <p className="image-workspace-file" title={file?.name}>{file?.name ?? 'SVG · Maks. 2 MiB'}</p>
-        <button type="button" onClick={() => picker.current?.click()}>
-          <ImagePlus size={18} aria-hidden="true"/> {file ? 'Ganti SVG' : 'Pilih SVG'}
-        </button>
-      </div>
-      {sourceUrl && <>
-        <div className="image-workspace-canvas image-workspace-stage alight-source-preview is-pannable"
-          ref={viewport.viewport} {...viewport.handlers}>
-          <div className="image-workspace-image-layer" style={viewport.style}>
-            <img src={sourceUrl} alt="Pratinjau SVG asli" draggable={false} onError={() => {
-              setSource(undefined);
-              setError('SVG tidak dapat ditampilkan.');
-            }}/>
-          </div>
+      <div className="alight-workbench">
+        <div className="image-workspace-header">
+          <p className="image-workspace-file" title={file?.name}>{file?.name ?? 'SVG · Maks. 2 MiB'}</p>
+          <button type="button" onClick={() => picker.current?.click()}>
+            <ImagePlus size={18} aria-hidden="true"/> {file ? 'Ganti SVG' : 'Pilih SVG'}
+          </button>
         </div>
-        <ImageZoom preview={viewport}/>
-      </>}
-      {previewUrl && result && (
-        <figure className="alight-preview">
-          <img src={previewUrl} alt="Pratinjau layer Alight XML" />
-          <figcaption>
-            <span>{result.shapes} bentuk</span>
-            {options?.mode === 'color-groups' && <span>{result.colorLayers} grup warna</span>}
-            {options?.mode === 'small-patch-cleanup' && <span>{result.removed} patch dihapus</span>}
-          </figcaption>
-        </figure>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {busy && <p role="status">Memproses SVG…</p>}
-      {options && (
-        <fieldset disabled={busy}>
-          <label>Nama proyek
-            <input maxLength={80} value={options.title} onChange={(event) => edit({ title: event.target.value })} />
-          </label>
-          <label>
-            Mode konversi
-            <select value={options.mode} onChange={(event) => {
-              const mode = MODE_OPTIONS.find((key) => key === event.target.value);
-              if (mode) edit({ mode });
-            }}>
-              {MODE_OPTIONS.map((id) => <option key={id} value={id}>{MODES[id]}</option>)}
-            </select>
-          </label>
-          {options.mode === 'small-patch-cleanup' && <label>
-            Ambang patch (% luas kanvas)
-            <input type="number" min="0" max="0.25" step="0.001" value={options.patchPercent} onChange={(event) => edit({ patchPercent: Number(event.target.value) })} />
-          </label>}
-          <div className="pair">
-            <label>Lebar kanvas (px)
-              <input type="number" min="1" max="4096" value={options.width || ''} onChange={(event) => edit({ width: Number(event.target.value) })} />
-            </label>
-            <label>Tinggi kanvas (px)
-              <input type="number" min="1" max="4096" value={options.height || ''} onChange={(event) => edit({ height: Number(event.target.value) })} />
-            </label>
-            <label>FPS
-              <input type="number" min="1" max="240" value={options.fps || ''} onChange={(event) => edit({ fps: Number(event.target.value) })} />
-            </label>
-            <label>Durasi (ms)
-              <input type="number" min="100" max="600000" step="10" value={options.duration || ''} onChange={(event) => edit({ duration: Number(event.target.value) })} />
-            </label>
-          </div>
-          <details className="alight-layers">
-            <summary>Layer · {options.layers.filter((entry) => entry.enabled).length}/{options.layers.length}</summary>
-            <label className="check"><input type="checkbox" checked={options.nested} onChange={(event) => edit({ nested: event.target.checked })} />Pertahankan grup SVG</label>
-            <div className="pair">
-              <button type="button" onClick={() => edit({ layers: options.layers.map((entry) => ({ ...entry, enabled: true })) })}>Pilih semua</button>
-              <button type="button" onClick={() => edit({ layers: options.layers.map((entry) => ({ ...entry, enabled: false })) })}>Kosongkan</button>
+        {sourceUrl && <>
+          <div className="image-workspace-canvas image-workspace-stage alight-source-preview is-pannable"
+            ref={viewport.viewport} {...viewport.handlers}>
+            <div className="image-workspace-image-layer" style={viewport.style}>
+              <img src={sourceUrl} alt="Pratinjau SVG asli" draggable={false} onError={() => {
+                setSource(undefined);
+                setError('SVG tidak dapat ditampilkan.');
+              }}/>
             </div>
-            <ul>
-              {options.layers.map((entry, index) => (
-                <li key={entry.key}>
-                  <label className="alight-layer-toggle">
-                    <input type="checkbox" checked={entry.enabled} aria-label={`Sertakan layer ${index + 1}`} onChange={(event) => changeLayer(entry.key, { enabled: event.target.checked })} />
-                  </label>
-                  <input aria-label={`Nama layer ${index + 1}`} value={entry.label} maxLength={80} onChange={(event) => changeLayer(entry.key, { label: event.target.value })} />
-                </li>
-              ))}
-            </ul>
-          </details>
-        </fieldset>
-      )}
-      {busy ? <button onClick={() => { stop(); setBusy(false); }}>Batalkan</button> :
-        file && source && options && <button className="primary" onClick={() => run({ file, options })}>Buat XML</button>}
-      {result && options && (
-        <button onClick={() => save(new Blob([result.xml], { type: 'application/xml;charset=utf-8' }), (options.title.trim().replace(/[\\/:*?"<>|]/g, '-') || 'lunar') + '.xml')}>
-          Unduh XML
-        </button>
-      )}
+          </div>
+          <ImageZoom preview={viewport}/>
+        </>}
+        {previewUrl && result && (
+          <figure className="alight-preview">
+            <img src={previewUrl} alt="Pratinjau layer Alight XML" />
+            <figcaption>
+              <span>{result.shapes} bentuk</span>
+              {options?.mode === 'color-groups' && <span>{result.colorLayers} grup warna</span>}
+              {options?.mode === 'small-patch-cleanup' && <span>{result.removed} patch dihapus</span>}
+            </figcaption>
+          </figure>
+        )}
+      </div>
+      <div className="alight-settings">
+        {error && <p role="alert">{error}</p>}
+        {busy && <p role="status">Memproses SVG…</p>}
+        {options && (
+          <fieldset disabled={busy}>
+            <label>Nama proyek
+              <input maxLength={80} value={options.title} onChange={(event) => edit({ title: event.target.value })} />
+            </label>
+            <label>
+              Mode konversi
+              <select value={options.mode} onChange={(event) => {
+                const mode = MODE_OPTIONS.find((key) => key === event.target.value);
+                if (mode) edit({ mode });
+              }}>
+                {MODE_OPTIONS.map((id) => <option key={id} value={id}>{MODES[id]}</option>)}
+              </select>
+            </label>
+            {options.mode === 'small-patch-cleanup' && <label>
+              Ambang patch (% luas kanvas)
+              <input type="number" inputMode="decimal" min="0" max="0.25" step="0.001" value={options.patchPercent} onChange={(event) => edit({ patchPercent: Number(event.target.value) })} />
+            </label>}
+            <div className="pair">
+              <label>Lebar kanvas (px)
+                <input type="number" inputMode="numeric" min="1" max="4096" value={options.width || ''} onChange={(event) => edit({ width: Number(event.target.value) })} />
+              </label>
+              <label>Tinggi kanvas (px)
+                <input type="number" inputMode="numeric" min="1" max="4096" value={options.height || ''} onChange={(event) => edit({ height: Number(event.target.value) })} />
+              </label>
+              <label>FPS
+                <input type="number" inputMode="numeric" min="1" max="240" value={options.fps || ''} onChange={(event) => edit({ fps: Number(event.target.value) })} />
+              </label>
+              <label>Durasi (ms)
+                <input type="number" inputMode="numeric" min="100" max="600000" step="10" value={options.duration || ''} onChange={(event) => edit({ duration: Number(event.target.value) })} />
+              </label>
+            </div>
+            <details className="alight-layers">
+              <summary>Layer · {options.layers.filter((entry) => entry.enabled).length}/{options.layers.length}</summary>
+              <label className="check"><input type="checkbox" checked={options.nested} onChange={(event) => edit({ nested: event.target.checked })} />Pertahankan grup SVG</label>
+              <div className="pair">
+                <button type="button" onClick={() => edit({ layers: options.layers.map((entry) => ({ ...entry, enabled: true })) })}>Pilih semua</button>
+                <button type="button" onClick={() => edit({ layers: options.layers.map((entry) => ({ ...entry, enabled: false })) })}>Kosongkan</button>
+              </div>
+              <ul>
+                {options.layers.map((entry, index) => (
+                  <li key={entry.key}>
+                    <label className="alight-layer-toggle">
+                      <input type="checkbox" checked={entry.enabled} aria-label={`Sertakan layer ${index + 1}`} onChange={(event) => changeLayer(entry.key, { enabled: event.target.checked })} />
+                    </label>
+                    <input aria-label={`Nama layer ${index + 1}`} value={entry.label} maxLength={80} onChange={(event) => changeLayer(entry.key, { label: event.target.value })} />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </fieldset>
+        )}
+        {busy ? <button onClick={() => { stop(); setBusy(false); }}>Batalkan</button> :
+          file && source && options && <button className="primary" onClick={() => run({ file, options })}>Buat XML</button>}
+        {result && options && (
+          <button onClick={() => save(new Blob([result.xml], { type: 'application/xml;charset=utf-8' }), (options.title.trim().replace(/[\\/:*?"<>|]/g, '-') || 'lunar') + '.xml')}>
+            Unduh XML
+          </button>
+        )}
+      </div>
     </section>
   );
 }

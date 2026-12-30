@@ -8,6 +8,6 @@
   width: auto;
   height: auto;
   margin-inline: auto;
-  background: #000;
-  border-radius: 8px;
+  background: var(--canvas);
+  border-radius: var(--launch-control-radius);
 }

@@ -4,7 +4,8 @@
   "outputDirectory": "dist",
   "git": {
     "deploymentEnabled": {
-      "feat/life-phase-01-forensics-core": false
+      "feat/life-phase-01-forensics-core": false,
+      "refactor/universal-tool-ui-ux": false
     }
   },
   "functions": {

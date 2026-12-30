@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { expectToolSurface } from './tool-ui-assertions';
 import { implementedTools } from '../server/tools/manifest';
 import { joinBytes, pngChunk } from '../src/tools/ai-image-detector/tests/container-fixtures';
 
@@ -176,6 +177,7 @@ test('LIFE reports complementary fitted probabilities and withholds unreliable r
   expect(p + q).toBe(100);
   await expect(workspace.getByText('Keandalan hasil Rendah')).toBeVisible();
   await expect(workspace.getByText('Dihasilkan AI', { exact: true })).toBeHidden();
+  await expectToolSurface(page.locator('.route-workspace'), 'LIFE probability result');
   const viewport = page.viewportSize();
   for (const width of [390, 1440]) {
     await page.setViewportSize({width,height:900});
@@ -185,6 +187,7 @@ test('LIFE reports complementary fitted probabilities and withholds unreliable r
   await workspace.getByText('Detail analisis teknis', { exact: true }).click();
   await expect(workspace.getByText('Dihasilkan AI', { exact: true })).toBeVisible();
   await expect(workspace.getByText('Disunting AI', { exact: true })).toBeVisible();
+  await expectToolSurface(page.locator('.route-workspace'), 'LIFE expanded evidence');
   await choose(page, 'Ganti gambar', 'too-small.png', await fixture(18,18).png().toBuffer());
   await analyse.click();
   await expect(workspace.getByText('Estimasi tidak tersedia', { exact: true })).toBeVisible();

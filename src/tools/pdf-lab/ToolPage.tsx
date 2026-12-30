@@ -1,3 +1,4 @@
+import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useRef, useState } from 'react';
 import { Studio, save } from '../shared/Local';
 import type { Options, Output, Input } from './engine';
@@ -157,8 +158,7 @@ export default function Lab() {
       </label>
       <label>
         {mode === 'images' ? 'PNG, JPG, WebP' : 'PDF'} · 250 MB
-        <input
-          type="file"
+        <ToolFileInput
           multiple={multi}
           disabled={!!status}
           accept={mode === 'images' ? 'image/png,image/jpeg,image/webp' : 'application/pdf'}

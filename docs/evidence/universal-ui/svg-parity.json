@@ -1,0 +1,48 @@
+[
+  {
+    "version": "before",
+    "measurements": [
+      {
+        "mode": "maximum-fidelity",
+        "name": "Irama.xml",
+        "bytes": 1643,
+        "sha256IgnoringExportTime": "bb945f40b002553b7d9896db402916a46eb4ca0981208f721d648015f456a528"
+      },
+      {
+        "mode": "color-groups",
+        "name": "Irama.xml",
+        "bytes": 3284,
+        "sha256IgnoringExportTime": "4d3af43ebd8b7d14ae14b8c97fbe2c44fed2317656ab91849b7bfe492673762d"
+      },
+      {
+        "mode": "small-patch-cleanup",
+        "name": "Irama.xml",
+        "bytes": 1409,
+        "sha256IgnoringExportTime": "3401921f5606b1ad8c612d616c94018971a2281d5de50816b35ba1f551194c75"
+      }
+    ]
+  },
+  {
+    "version": "after",
+    "measurements": [
+      {
+        "mode": "maximum-fidelity",
+        "name": "Irama.xml",
+        "bytes": 1643,
+        "sha256IgnoringExportTime": "bb945f40b002553b7d9896db402916a46eb4ca0981208f721d648015f456a528"
+      },
+      {
+        "mode": "color-groups",
+        "name": "Irama.xml",
+        "bytes": 3284,
+        "sha256IgnoringExportTime": "4d3af43ebd8b7d14ae14b8c97fbe2c44fed2317656ab91849b7bfe492673762d"
+      },
+      {
+        "mode": "small-patch-cleanup",
+        "name": "Irama.xml",
+        "bytes": 1409,
+        "sha256IgnoringExportTime": "3401921f5606b1ad8c612d616c94018971a2281d5de50816b35ba1f551194c75"
+      }
+    ]
+  }
+]

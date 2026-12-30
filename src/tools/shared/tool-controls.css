@@ -1,160 +1,227 @@
-/* Keep native input semantics and use the Lunar skin for visible tool controls. */
-:is(.local-tool, .lt-trace, .image-workspace) {
-  color-scheme: dark;
-  --control-line: var(--line, var(--lunar-line));
-  --control-accent: var(--accent, var(--lunar-accent));
-  --control-depth: var(--canvas, var(--lunar-bg));
-  --control-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c6a5f3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+/* The launcher owns the palette. Adapt the public roles once at the tool route. */
+body:has(.route-workspace) { background: var(--launch-bg); }
+
+.route-workspace {
+  --lunar-bg: var(--launch-bg);
+  --lunar-surface: var(--launch-panel);
+  --lunar-line: var(--launch-divider);
+  --lunar-ink: var(--launch-text);
+  --lunar-muted: var(--launch-muted);
+  --lunar-accent: var(--launch-text);
+  --ink: var(--launch-text);
+  --muted: var(--launch-muted);
+  --accent: var(--launch-text);
+  --canvas: var(--launch-sheet);
+  --surface: var(--launch-panel);
+  --field: var(--launch-circle);
+  --tool-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --tool-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E");
+  max-width: 1100px;
+  padding-inline: max(clamp(16px, 4.2vw, 36px), env(safe-area-inset-left))
+    max(clamp(16px, 4.2vw, 36px), env(safe-area-inset-right));
+  color: var(--ink);
+  accent-color: var(--accent);
 }
-:is(.local-tool, .lt-trace) button { appearance: none; }
-:is(.local-tool, .lt-trace, .image-workspace) select:not([multiple]) {
+.route-workspace .route-header { border: 0; gap: 12px; margin-block-end: 18px; padding-block-end: 0; }
+.route-workspace .route-header h1 { font-size: clamp(1.125rem, 3vw, 1.375rem); font-weight: 760; }
+/* The title receives programmatic focus to announce navigation. */
+.route-workspace .route-header h1:focus { outline: none; }
+.route-workspace :is(.route-card, .vision-glass, .vision-squircle) { border: 0; box-shadow: none; }
+.route-workspace :is(.local-tool, .image-workspace, .lt-trace).route-card { padding: 0; background: transparent; }
+.route-workspace .access-check { color: var(--muted); }
+
+.route-workspace :is(button, a[href], input:not([type=hidden], [type=range]), select, textarea, summary) {
+  min-height: 44px;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--launch-control-radius);
+  padding: 8px 12px;
+  background-color: var(--field);
+  color: var(--ink);
+  font-family: inherit;
+}
+.route-workspace :is(input:not([type=hidden], [type=checkbox], [type=radio], [type=range]), select, textarea) {
+  width: 100%;
+  font-size: 1rem;
+  scroll-margin-block: 20px;
+}
+.route-workspace :is(input, textarea)::placeholder { color: var(--muted); }
+.route-workspace textarea { resize: vertical; }
+.route-workspace :is(button, a[href], summary) {
   appearance: none;
-  padding-inline-end: 34px;
-  background-image: var(--control-chevron);
-  background-repeat: no-repeat;
-  background-position: right 10px center;
-  background-size: 18px;
+  min-width: 44px;
+  font-weight: 650;
+  touch-action: manipulation;
+  text-decoration: none;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
-:is(.local-tool, .lt-trace, .image-workspace) select:disabled { cursor: default; }
-@supports (appearance: base-select) {
-  :is(.local-tool, .lt-trace, .image-workspace) select:not([multiple]),
-  :is(.local-tool, .lt-trace, .image-workspace) select:not([multiple])::picker(select) {
-    appearance: base-select;
+.route-workspace :is(button, a[href]) svg { flex-shrink: 0; }
+.route-workspace .route-back { width: 44px; padding: 0; border-radius: 50%; }
+.route-workspace :is(button, a[href]).tool-quiet { background: var(--surface); }
+.route-workspace :is(button, a[href]):is(.primary, .image-workspace-primary, .lt-primary),
+.route-workspace :is(button, a[href]):is([aria-pressed=true], [aria-selected=true], [aria-current=true]) {
+  background-color: var(--accent);
+  color: var(--launch-on-primary);
+}
+@media (hover: hover) {
+  .route-workspace :is(button, a[href], summary):hover:not(:disabled, [aria-disabled=true], [data-no-interaction-motion]) {
+    background-image: none;
+    filter: brightness(1.16);
   }
-  :is(.local-tool, .lt-trace, .image-workspace) select::picker-icon { display: none; }
-  :is(.local-tool, .lt-trace, .image-workspace) select::picker(select) {
-    background: var(--lunar-surface);
-    color: var(--lunar-ink);
-    border: 1px solid var(--control-line);
-    border-radius: 10px;
+}
+.route-workspace :is(button, a[href], summary):active:not(:disabled, [aria-disabled=true], [data-no-interaction-motion]) { filter: brightness(.86); }
+.route-workspace :is(button, input, textarea, select):disabled,
+.route-workspace [aria-disabled=true] { opacity: .55; cursor: not-allowed; }
+.route-workspace :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.route-workspace [data-lunar-editing]:not([type=range]) { background-color: var(--launch-divider); }
+.route-workspace [role=alert] { font-weight: 650; }
+.route-workspace fieldset { min-width: 0; padding: 0; border: 0; }
+
+.route-workspace input[type=number] { appearance: textfield; }
+.route-workspace input[type=number]::-webkit-inner-spin-button,
+.route-workspace input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+@supports (appearance: base-select) {
+  .route-workspace select:not([multiple]),
+  .route-workspace select:not([multiple])::picker(select) { appearance: base-select; }
+  .route-workspace select:not([multiple])::picker(select) {
+    background: var(--field);
+    color: var(--ink);
+    border: 0;
+    border-radius: var(--launch-control-radius);
     padding: 4px;
   }
-  :is(.local-tool, .lt-trace, .image-workspace) option {
-    min-height: 44px;
-    padding: 8px 10px;
-    border-radius: 6px;
+  .route-workspace select::picker-icon {
+    content: "";
+    width: 16px;
+    height: 16px;
+    align-self: center;
+    background: var(--muted);
+    mask: var(--tool-chevron) center / contain no-repeat;
   }
-  :is(.local-tool, .lt-trace, .image-workspace) option:is(:checked, :hover, :focus-visible) {
-    background: var(--lunar-bg);
-    color: var(--control-accent);
+  .route-workspace option { min-height: 44px; padding: 8px 10px; border-radius: 8px; }
+  .route-workspace option:is(:checked, :hover, :focus-visible) {
+    background: var(--accent);
+    color: var(--launch-on-primary);
   }
 }
-:is(.local-tool, .lt-trace, .image-workspace) input[type=number] { appearance: textfield; }
-:is(.local-tool, .lt-trace, .image-workspace) input[type=number]::-webkit-inner-spin-button,
-:is(.local-tool, .lt-trace, .image-workspace) input[type=number]::-webkit-outer-spin-button {
-  appearance: none;
+.tool-file {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--launch-control-radius);
+  background: var(--field);
+  color: var(--ink);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.tool-file input[type=file] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
-}
-:is(.local-tool, .lt-trace, .image-workspace) input[type=file]::file-selector-button {
-  appearance: none;
-  border: 1px solid var(--control-line);
-  border-radius: 6px;
-  background: var(--lunar-surface);
-  color: var(--lunar-ink);
-  padding: 5px 8px;
-  font: inherit;
-  transition: background-color 150ms ease;
-}
-:is(.local-tool, .lt-trace, .image-workspace) input[type=file]:not(:disabled):active::file-selector-button {
-  background: var(--control-depth);
-}
-:is(.local-tool, .lt-trace, .image-workspace) input[type=color] {
-  appearance: none;
-  padding: 6px;
+  padding: 0;
+  opacity: 0;
   cursor: pointer;
 }
-:is(.local-tool, .lt-trace, .image-workspace) input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
-:is(.local-tool, .lt-trace, .image-workspace) input[type=color]::-webkit-color-swatch { border: 0; border-radius: 5px; }
-:is(.local-tool, .lt-trace, .image-workspace) input[type=color]::-moz-color-swatch { border: 0; border-radius: 5px; }
-:is(.local-tool, .lt-trace, .image-workspace) input:is([type=checkbox], [type=radio]) {
+.tool-file-selection { min-width: 0; color: var(--muted); font-weight: 400; }
+.tool-file:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.tool-file:has(:disabled) { opacity: .55; }
+@media (hover: hover) {
+  .tool-file:hover:has(:enabled) { filter: brightness(1.16); }
+}
+.tool-file:active:has(:enabled) { filter: brightness(.86); }
+.route-workspace input[type=color] { appearance: none; padding: 6px; cursor: pointer; }
+.route-workspace input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.route-workspace input[type=color]::-webkit-color-swatch { border: 0; border-radius: 6px; }
+.route-workspace input[type=color]::-moz-color-swatch { border: 0; border-radius: 6px; }
+
+.route-workspace input:is([type=checkbox], [type=radio]) {
   appearance: none;
   display: inline-grid;
   place-items: center;
   vertical-align: middle;
   flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  min-height: 0;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border: 1px solid var(--control-line);
-  border-radius: 5px;
-  background: var(--control-depth);
   cursor: pointer;
 }
-:is(.local-tool, .lt-trace, .image-workspace) input[type=radio] { border-radius: 50%; }
-:is(.local-tool, .lt-trace, .image-workspace) input[type=radio]:checked { box-shadow: inset 0 0 0 5px var(--control-depth); }
-:is(.local-tool, .lt-trace, .image-workspace) input:is([type=radio], [type=checkbox]):checked {
-  background: var(--control-accent);
-  border-color: var(--control-accent);
+.route-workspace input[type=radio] { border-radius: 50%; }
+.route-workspace input:is([type=checkbox], [type=radio]):is(:checked, :indeterminate) {
+  background: var(--accent);
+  color: var(--launch-on-primary);
 }
-:is(.local-tool, .lt-trace, .image-workspace) input[type=checkbox]:checked::before,
-:is(.local-tool, .lt-trace, .image-workspace) input[type=checkbox]:indeterminate::before {
+.route-workspace input[type=checkbox]:checked::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: var(--tool-check) center / contain no-repeat;
+}
+.route-workspace input[type=checkbox]:indeterminate::before {
   content: "";
   width: 14px;
-  height: 14px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314121a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m20 6-11 11-5-5'/%3E%3C/svg%3E");
-}
-:is(.local-tool, .lt-trace, .image-workspace) input[type=checkbox]:indeterminate { background: var(--control-accent); }
-:is(.local-tool, .lt-trace, .image-workspace) input[type=checkbox]:indeterminate::before {
-  width: 12px;
   height: 2px;
-  background: var(--control-depth);
+  border-radius: 2px;
+  background: currentColor;
 }
-:is(.local-tool, .lt-trace, .image-workspace) input[type=range] {
+.route-workspace input[type=radio]:checked::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.route-workspace input[type=range] {
   appearance: none;
+  width: 100%;
+  min-width: 0;
   height: 44px;
-  border: 0;
   padding: 0;
+  border: 0;
   background: transparent;
   cursor: pointer;
 }
-:is(.local-tool, .lt-trace) input[type=range]::-webkit-slider-runnable-track {
-  height: 4px; border-radius: 3px; background: var(--control-line);
+.route-workspace input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 4px; background: var(--field); }
+.route-workspace input[type=range]::-moz-range-track { height: 6px; border-radius: 4px; background: var(--field); }
+.route-workspace input[type=range]::-webkit-slider-thumb {
+  appearance: none; width: 22px; height: 22px; margin-top: -8px; border: 0;
+  border-radius: 50%; background: var(--accent);
 }
-:is(.local-tool, .lt-trace) input[type=range]::-moz-range-track {
-  height: 4px; border-radius: 3px; background: var(--control-line);
+.route-workspace input[type=range]::-moz-range-thumb {
+  width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--accent);
 }
-:is(.local-tool, .lt-trace) input[type=range]::-webkit-slider-thumb {
-  appearance: none; width: 20px; height: 20px; margin-top: -8px;
-  border: 2px solid var(--control-depth); border-radius: 50%; background: var(--control-accent);
-}
-:is(.local-tool, .lt-trace) input[type=range]::-moz-range-thumb {
-  width: 20px; height: 20px; box-sizing: border-box;
-  border: 2px solid var(--control-depth); border-radius: 50%; background: var(--control-accent);
-}
-:is(.local-tool, .lt-trace, .image-workspace) summary {
-  min-height: 44px;
-  cursor: pointer;
+
+.route-workspace summary {
   list-style: none;
-  touch-action: manipulation;
+  align-content: center;
 }
-:is(.local-tool, .lt-trace, .image-workspace) summary::-webkit-details-marker { display: none; }
-:is(.local-tool, .lt-trace, .image-workspace) summary::before {
+.route-workspace summary::-webkit-details-marker { display: none; }
+.route-workspace summary::before {
   content: "";
   display: inline-block;
   width: 16px;
   height: 16px;
   margin-inline-end: 8px;
-  background: var(--control-chevron) center / contain no-repeat;
+  background: var(--muted);
+  mask: var(--tool-chevron) center / contain no-repeat;
   transform: rotate(-90deg);
-  transition: transform 150ms ease;
   vertical-align: text-bottom;
 }
-:is(.local-tool, .lt-trace, .image-workspace) [open] > summary::before { transform: rotate(0); }
-@media (prefers-reduced-motion: no-preference) {
-  :is(.local-tool, .lt-trace, .image-workspace) :is(input:not([type=range]), textarea, select):focus-visible {
-    box-shadow: 0 0 0 2px #c6a5f34d;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  :is(.local-tool, .lt-trace, .image-workspace) summary::before { transition: none; }
-}
+.route-workspace details[open] > summary::before { transform: rotate(0); }
+.route-workspace details[open] > summary { margin-block-end: 8px; }
 @media (forced-colors: active) {
-  :is(.local-tool, .lt-trace, .image-workspace) :is(input[type=checkbox], input[type=radio], input[type=range], select:not([multiple])) {
-    appearance: auto;
-    forced-color-adjust: auto;
-  }
-  :is(.local-tool, .lt-trace, .image-workspace) select:not([multiple]) { background-image: none; }
-  :is(.local-tool, .lt-trace, .image-workspace) input[type=checkbox]::before { display: none; }
+  .route-workspace input:is([type=checkbox], [type=radio], [type=range]), .route-workspace select { appearance: auto; }
+  .route-workspace input:is([type=checkbox], [type=radio])::before { display: none; }
+  .route-workspace :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible,
+  .tool-file:has(:focus-visible) { outline-color: Highlight; }
 }

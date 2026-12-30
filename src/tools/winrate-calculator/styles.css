@@ -2,9 +2,8 @@
   display: grid;
   gap: 12px;
   padding: 16px;
-  border: 1px solid #ffffff29;
-  border-radius: 12px;
-  background: var(--field);
+  border-radius: var(--launch-panel-radius);
+  background: var(--surface);
 }
 .winrate-result strong {
   color: var(--accent);

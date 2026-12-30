@@ -1,3 +1,4 @@
+import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useRef, useState } from 'react';
 import { Studio, save, useUrl } from '../shared/Local';
 import { checkImage, IMAGE_ERROR } from './image';
@@ -167,7 +168,7 @@ export default function SmartCutout() {
   return (
     <Studio title="Smart Cutout">
       <label>JPG, PNG, WebP · 20 MiB
-        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
+        <ToolFileInput accept="image/jpeg,image/png,image/webp" onChange={(event) => {
           const input = event.target.files?.[0];
           event.target.value = '';
           if (input) void open(input);
@@ -175,8 +176,8 @@ export default function SmartCutout() {
       </label>
       {size && sourceUrl && <>
         <div className="smart-cutout-viewport">
-          <button type="button" className="smart-cutout-stage" aria-label="Pilih objek pada gambar" disabled={Boolean(busy)}
-            style={{ width: zoom * 100 + '%', aspectRatio: size.width + '/' + size.height }}
+          <button type="button" className="smart-cutout-stage" data-no-interaction-motion aria-label="Pilih objek pada gambar" disabled={Boolean(busy)}
+            style={{ width: 'min(' + zoom * 100 + '%, calc(var(--cutout-height) * ' + zoom * size.width / size.height + '))', aspectRatio: size.width + '/' + size.height }}
             onClick={(event) => {
               if (!event.detail) return choose(cursor);
               const rect = event.currentTarget.getBoundingClientRect();

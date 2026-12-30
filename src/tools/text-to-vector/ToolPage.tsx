@@ -1,3 +1,4 @@
+import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Studio, save, useUrl } from '../shared/Local';
 import { DEFAULTS, FONTS, MAX_TEXT_LENGTH, type Settings } from './options';
@@ -85,7 +86,7 @@ export default function TextToVector() {
           </select>
         </label>
         <label>Font TTF atau OTF · 8 MiB
-          <input type="file" accept=".ttf,.otf,font/ttf,font/otf" onChange={(event) => {
+          <ToolFileInput accept=".ttf,.otf,font/ttf,font/otf" onChange={(event) => {
             const selected = event.target.files?.[0];
             event.target.value = '';
             if (!selected) return;

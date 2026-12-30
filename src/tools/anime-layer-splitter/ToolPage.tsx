@@ -1,3 +1,4 @@
+import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useRef, useState } from 'react';
 import { Studio, useUrl } from '../shared/Local';
 import type { Update, Metadata, Options } from './engine';
@@ -129,8 +130,7 @@ export default function Layers() {
     <Studio title="Anime Layer Splitter">
       <label>
         PSD RGB 8/16-bit · 64 MiB
-        <input
-          type="file"
+        <ToolFileInput
           accept=".psd"
           disabled={busy}
           onChange={(e) => {

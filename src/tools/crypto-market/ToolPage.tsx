@@ -1,3 +1,4 @@
+import { ToolFileInput } from '../shared/tool-file-input';
 import { useRef, useState } from 'react';
 import { save, Studio } from '../shared/Local';
 import { MAX_DATA_BYTES, scanMarket } from './engine';
@@ -38,7 +39,7 @@ export default function CryptoMarket() {
   }
 
   return <Studio title="Crypto Market Scanner">
-    <label>File OHLCV<input type="file" accept=".json,application/json" onChange={(event) => {
+    <label>File OHLCV<ToolFileInput accept=".json,application/json" onChange={(event) => {
       const file = event.target.files?.[0];
       if (file) void read(file);
       event.target.value = '';

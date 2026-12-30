@@ -63,4 +63,4 @@ Playwright Chromium menguji akses katalog, Worker offline, estimasi komplementer
 
 ## H. Git dan rilis
 
-Status commit, build, dan browser mengikuti pemeriksaan PR. Android dan iOS fisik belum diuji. Tidak ada merge atau aktivasi produksi dalam revisi ini.
+Integrasi [PR #53](https://github.com/akidwush/Lunar-tools/pull/53) dengan [PR #52](https://github.com/akidwush/Lunar-tools/pull/52) menyelesaikan konflik pada token launcher dan stylesheet LIFE. Hasil estimasi, rincian yang dapat dibuka, dan progres menggunakan kontrol dan warna netral bersama. Tes Chromium memeriksa hasil dan rincian yang terbuka, selain alur Worker offline. Model, evaluasi, dan status pendaftaran default nonaktif tetap mengikuti revisi kalibrasi. Status build dan browser tersedia pada tab Checks PR. Android dan iOS fisik belum diuji.

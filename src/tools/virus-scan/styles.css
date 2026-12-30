@@ -13,7 +13,6 @@
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   gap: 12px;
   padding-block: 6px;
-  border-bottom: 1px solid #ffffff29;
 }
 .virus-report dt {
   color: var(--muted);

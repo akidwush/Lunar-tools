@@ -1,13 +1,5 @@
-section.life-workspace {
-  --canvas: var(--launch-bg);
-  --surface: var(--launch-circle);
-  --line: var(--launch-divider);
-  --ink: var(--launch-text);
-  --muted: var(--launch-muted);
-  --accent: var(--launch-accent);
-}
 .life-source { min-width: 0; display: grid; gap: 12px; align-content: start; }
-.life-canvas { height: auto; min-height: clamp(220px, 43vh, 430px); padding: 14px; }
+.life-canvas { height: auto; min-height: clamp(220px, 51dvh, 520px); }
 .life-workspace[data-has-result="true"] .life-canvas { min-height: 0; }
 .life-canvas img {
   display: block;
@@ -28,7 +20,6 @@ section.life-workspace {
 .life-probabilities div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .life-probabilities dd { font-size: clamp(1.55rem, 3vw, 2rem); font-weight: 700; margin: 0; }
 .life-reasons { display: grid; gap: 4px; margin: 0; list-style: none; padding: 0; }
-.life-details summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; }
 .life-details > :not(summary) { margin-top: 8px; }
 .life-measurements { display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
 .life-measurements div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }

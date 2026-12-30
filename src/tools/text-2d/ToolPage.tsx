@@ -1,3 +1,4 @@
+import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import fontUrl from '../text-to-vector/NotoSans-Regular.ttf?url';
 import { Studio, save } from '../shared/Local';
@@ -99,7 +100,7 @@ export default function Text2d() {
     </div>
     <details className="text-2d-settings">
       <summary>Font</summary>
-      <label>Font lokal (TTF atau OTF)<input type="file" accept=".ttf,.otf,font/ttf,font/otf" onChange={(event) => {
+      <label>Font lokal (TTF atau OTF)<ToolFileInput accept=".ttf,.otf,font/ttf,font/otf" onChange={(event) => {
         const file = event.target.files?.[0];
         if (file) void loadFont(file);
         event.target.value = '';

@@ -1,76 +1,19 @@
 .local-tool {
-  --ink: var(--lunar-ink);
-  --muted: var(--lunar-muted);
-  --accent: var(--lunar-accent);
-  --field: var(--lunar-bg);
-  --surface: var(--lunar-surface);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
-  color: var(--ink);
   font-size: 14px;
 }
-.local-tool h2 {
-  font-size: 21px;
-  font-weight: 600;
-}
-.local-tool label,
-.local-tool form,
-.local-tool fieldset {
+.local-tool h2 { font-size: 21px; font-weight: 700; }
+.local-tool :is(label, form, fieldset) {
   display: grid;
   gap: 8px;
   min-width: 0;
   color: var(--muted);
 }
-.local-tool form,
-.local-tool fieldset {
-  gap: 14px;
-}
-.local-tool :is(input, select, textarea, button, a, output) {
-  background: var(--field);
-  border: 1px solid var(--lunar-line);
-  border-radius: 8px;
-  padding: 8px 10px;
-  min-height: 44px;
-  width: 100%;
-  min-width: 0;
-  color: var(--ink);
-  accent-color: var(--accent);
-  overflow-wrap: anywhere;
-}
-.local-tool input[type='range'] {
-  padding: 0;
-}
-.local-tool :is(input:not([type='checkbox'], [type='range']), select, textarea) {
-  font-size: 1rem;
-}
-.local-tool input[type='file']::file-selector-button {
-  margin-inline-end: 8px;
-  color: var(--accent);
-  cursor: pointer;
-}
-.local-tool :is(button, a) {
-  cursor: pointer;
-  text-align: center;
-  background: var(--surface);
-  font-weight: 600;
-}
-.local-tool :is(button, a):hover:not(:disabled) {
-  border-color: var(--lunar-muted);
-}
-.local-tool :is(button, a).primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--field);
-}
-.local-tool :disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.local-tool :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+.local-tool :is(form, fieldset) { gap: 14px; }
+.local-tool :is(button, a, output) { width: 100%; }
+.local-tool :is(button, a) { text-align: center; }
 .local-tool .pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -78,22 +21,24 @@
   align-items: end;
 }
 .local-tool img {
-  max-height: 320px;
+  max-height: min(65dvh, 720px);
   object-fit: contain;
   max-width: 100%;
   margin: auto;
-  border-radius: 8px;
-}
-.local-tool [role='alert'] {
-  color: #ffbbca;
+  border-radius: var(--launch-control-radius);
 }
 .local-tool output {
-  white-space: pre-wrap;
-  max-height: 210px;
-  overflow: auto;
   display: block;
-  font-family: monospace;
-  font-size: 16px;
+  max-height: 210px;
+  min-height: 44px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  padding: 8px 12px;
+  border-radius: var(--launch-control-radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: 1rem ui-monospace, monospace;
 }
 .local-tool .check {
   display: flex;
@@ -101,12 +46,4 @@
   gap: 10px;
   min-height: 44px;
 }
-.local-tool .check input {
-  width: 22px;
-  height: 22px;
-  min-height: 0;
-}
-.local-tool progress {
-  width: 100%;
-  accent-color: var(--accent);
-}
+.local-tool progress { width: 100%; }

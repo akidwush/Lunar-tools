@@ -2,6 +2,7 @@ import { chromium, test, expect, type FileChooser, type Locator, type Page } fro
 import { psdFixture, psd16Fixture } from '../src/tools/anime-layer-splitter/fixture';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
+import { expectToolSurface } from './tool-ui-assertions';
 import { implementedTools } from '../server/tools/manifest';
 test.use({ reducedMotion: 'reduce' });
 async function open(page: Page, id: string) {
@@ -125,7 +126,7 @@ test('Web Enkripsi exports and reopens HTML locally as source text', async ({ pa
   await page.setViewportSize({width:1440,height:900});
   await page.screenshot({path:'artifacts/local/web-encryption-1440.png',fullPage:true});
 });
-for (const [width,height] of [[320,640],[360,800],[390,844],[412,915],[430,932],[844,390],[1440,900]]) {
+for (const [width,height] of [[320,640],[360,800],[390,844],[412,915],[430,932],[768,1024],[844,390],[1440,900]]) {
   const capture = width === 360 || width === 1440;
   const half = Math.ceil(implementedTools.length / 2);
   const groups = capture ? [implementedTools.slice(0, half), implementedTools.slice(half)] : [implementedTools];
@@ -152,6 +153,7 @@ for (const [width,height] of [[320,640],[360,800],[390,844],[412,915],[430,932],
           ),
           t.id,
         ).toBe(true);
+        await expectToolSurface(page.locator('.route-workspace'), t.id);
         if (capture)
           await page.screenshot({ path: 'artifacts/local/' + t.id + '-' + width + '.png', fullPage: true });
       }
@@ -893,10 +895,17 @@ test('SVG → Alight XML previews and exports the selected modes and settings', 
   await expect(page.getByRole('button',{name:'Unduh XML'})).toHaveCount(0);
   await expect(page.getByAltText('Pratinjau layer Alight XML')).toHaveCount(0);
   const mode = page.getByLabel('Mode konversi');
-  await expect(mode).toHaveCSS('background-image',/data:image\/svg/);
+  await expect(mode).toHaveCSS('border-top-width', '0px');
+  const preview = page.getByAltText('Pratinjau SVG asli');
+  await expect(preview).toHaveCSS('object-fit', 'contain');
+  await page.getByRole('button', { name: 'Perbesar zoom' }).click();
+  await expect(page.getByLabel('Tingkat zoom')).toHaveText('125%');
+  await page.getByRole('button', { name: 'Sesuaikan canvas' }).click();
+  await expect(page.getByLabel('Tingkat zoom')).toHaveText('100%');
   if(await mode.evaluate(()=>CSS.supports('appearance','base-select'))){
     await expect(mode).toHaveCSS('appearance','base-select');
-    expect(await mode.evaluate(el=>getComputedStyle(el,'::picker(select)').borderTopStyle)).toBe('solid');
+    expect(await mode.evaluate(el => getComputedStyle(el, '::picker(select)').borderTopWidth)).toBe('0px');
+    expect(await mode.evaluate(el => getComputedStyle(el, '::picker-icon').maskImage)).toMatch(/data:image/);
   }
   await page.getByRole('button',{name:'Buat XML'}).click();
   await expect(page.getByText('4 bentuk')).toBeVisible();
@@ -910,6 +919,7 @@ test('SVG → Alight XML previews and exports the selected modes and settings', 
   await page.getByLabel('FPS').fill('60');
   await page.getByLabel('Durasi (ms)').fill('3000');
   await page.locator('summary').click();
+  await expectToolSurface(page.locator('.route-workspace'), 'SVG XML open layers');
   await page.getByLabel('Nama layer 2').fill('Bulan');
   await page.getByLabel('Sertakan layer 4').uncheck();
   await expect(page.getByRole('button', { name: 'Unduh XML' })).toHaveCount(0);
@@ -931,6 +941,12 @@ test('SVG → Alight XML previews and exports the selected modes and settings', 
   await page.screenshot({ path: 'artifacts/local/svg-to-alight-xml-result-1440.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'artifacts/local/svg-to-alight-xml-result-390.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 460 });
+  const fps = page.getByLabel('FPS');
+  await fps.focus();
+  await expect(fps).toBeInViewport();
+  await expect(fps).toHaveCSS('outline-width', '2px');
+  await expectToolSurface(page.locator('.route-workspace'), 'SVG XML short viewport');
 });
 
 test('Quote Generator highlights selected text and exports the visible quote as JPG', async ({ page }) => {
@@ -1550,6 +1566,8 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   await page.setViewportSize({ width: 390, height: 844 });
   const session = await context.newCDPSession(page);
   await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number; id: number }[]) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: points });
   await page.addInitScript(() => {
     const getter = HTMLCanvasElement.prototype.getContext;
     const getContext = function (this: HTMLCanvasElement, kind: string, attrs?: WebGLContextAttributes) {
@@ -1559,7 +1577,23 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
     Object.defineProperty(globalThis, 'VideoEncoder', { value: undefined, configurable: true });
   });
   await open(page, 'motion-2d');
-  await page.locator('input[name=assets]').setInputFiles({
+  const assets = page.getByLabel('ZIP layer atau PNG transparan');
+  const fileControl = assets.locator('..');
+  await expect(fileControl.getByText('Pilih file', { exact: true })).toBeVisible();
+  await expect(assets).toHaveCSS('opacity', '0');
+  await assets.focus();
+  await expect(fileControl).toHaveCSS('outline-width', '2px');
+  const uploadBox = await fileControl.boundingBox();
+  if (!uploadBox) throw Error('Kontrol unggah tidak terlihat.');
+  const choosing = page.waitForEvent('filechooser', { timeout: 10000 });
+  await touch('touchStart', [{
+    id: 10,
+    x: Math.round(uploadBox.x + uploadBox.width / 2),
+    y: Math.round(uploadBox.y + uploadBox.height / 2),
+  }]);
+  await touch('touchEnd', []);
+  const picker = await choosing;
+  await picker.setFiles({
     name: 'character.zip', mimeType: 'application/zip', buffer: await motionFixture(),
   });
   await expect(page.getByText('160 × 180 px · 7 layer')).toBeVisible();
@@ -1609,8 +1643,6 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   if (!coords) throw Error('Pratinjau tidak terlihat.');
   const { x, y, width, height } = coords;
   const center = { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number; id: number }[]) =>
-    session.send('Input.dispatchTouchEvent', { type, touchPoints: points });
   const pair = (radius: number) => [{ x: center.x - radius, y: center.y - 40, id: 1 },
     { x: center.x + radius, y: center.y - 40, id: 2 }];
   await touch('touchStart', pair(28));
@@ -1649,17 +1681,33 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
 
   await page.getByRole('button', { name: 'Pasang ulang lengan' }).click();
   await stage.scrollIntoViewIfNeeded();
-  const placementBox = await stage.evaluate((node) => node.getBoundingClientRect().toJSON());
+  await expect(stage).toHaveAttribute('data-zoom', '100');
+  const placementBox = await stage.boundingBox();
+  if (!placementBox) throw Error('Area penempatan sendi tidak terlihat.');
+  const projectedJoints = [];
   for (const [i, joint] of ['bahu', 'siku', 'pergelangan'].entries()) {
     await expect(page.getByRole('status')).toContainText('Ketuk ' + joint);
-    await touch('touchStart', [{ id: 5, x: Math.round(placementBox.x + placementBox.width * (0.55 + 0.12 * i)),
-      y: Math.round(placementBox.y + placementBox.height * (0.61 + 0.02 * i)) }]);
+    const tap = {
+      id: 5,
+      x: Math.round(placementBox.x + placementBox.width * (0.55 + 0.12 * i)),
+      y: Math.round(placementBox.y + placementBox.height * (0.61 + 0.02 * i)),
+    };
+    await touch('touchStart', [tap]);
     await touch('touchEnd', []);
+    // The fixture is 160 × 180. Integer screen taps are projected onto that document.
+    projectedJoints.push({
+      x: (tap.x - placementBox.x) * 160 / placementBox.width,
+      y: (tap.y - placementBox.y) * 180 / placementBox.height,
+    });
   }
   await expect(page.getByRole('status')).toHaveCount(0);
   const configured = JSON.parse((await saveRig()).toString());
   const arm = configured.layers.find((item: { role: string }) => item.role === 'arm');
-  expect(arm.chains[0].map((p: { x: number }) => Math.round(p.x))).toEqual([88, 107, 126]);
+  expect(arm.chains[0]).toHaveLength(projectedJoints.length);
+  for (const [index, joint] of projectedJoints.entries()) {
+    expect(arm.chains[0][index].x).toBeCloseTo(joint.x, 2);
+    expect(arm.chains[0][index].y).toBeCloseTo(joint.y, 2);
+  }
   expect(arm.targets[0]).toBeNull();
   await undo.click();
   expect(JSON.parse((await saveRig()).toString())).toEqual(JSON.parse(edited.toString()));
@@ -2099,6 +2147,9 @@ test('banner plays a short video above the shortcuts and falls back after media 
   expect(frame.width/frame.height).toBeCloseTo(16/9,2);
   expect(shortcuts.y).toBeGreaterThan(frame.y+frame.height-1);
   await page.screenshot({path:'artifacts/local/banner-video-390.png'});
+  await page.setViewportSize({width:1440,height:900});
+  await expect(video).toHaveJSProperty('paused',false);
+  await page.screenshot({path:'artifacts/local/banner-video-1440.png'});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.reload();
   await expect(video).toHaveJSProperty('paused',true);
@@ -2108,7 +2159,7 @@ test('banner plays a short video above the shortcuts and falls back after media 
   await expect(hero.locator('img')).toHaveJSProperty('naturalWidth',1280);
 });
 
-test('banner falls back to mute, unlocks on a real tap, and stops on navigation', async () => {
+test('banner unlocks audio on tap, keeps playing through touch scroll, and stops on navigation', async () => {
   const browser=await chromium.launch({args:['--autoplay-policy=user-gesture-required']});
   try {
     const page=await browser.newPage({isMobile:true,hasTouch:true});
@@ -2124,7 +2175,7 @@ test('banner falls back to mute, unlocks on a real tap, and stops on navigation'
         return play.call(this);
       };
     });
-    await page.setViewportSize({ width:390, height:844 });
+    await page.setViewportSize({ width:390, height:520 });
     await page.emulateMedia({ reducedMotion:'no-preference' });
     const errors:string[]=[];
     page.on('pageerror', error => errors.push(error.message));
@@ -2140,6 +2191,29 @@ test('banner falls back to mute, unlocks on a real tap, and stops on navigation'
     await page.getByRole('searchbox',{name:'Cari tools'}).tap();
     await expect(media).toHaveJSProperty('muted',false);
     expect(await media.evaluate((video:HTMLVideoElement)=>video.currentTime)).toBeGreaterThanOrEqual(before);
+
+    await media.evaluate((video:HTMLVideoElement)=>{
+      video.addEventListener('pause',()=>{video.dataset.pausedDuringScroll='true';},{once:true});
+    });
+    const cdp=await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:195,y:425}]});
+    for(const y of [385,320,245,170,90,30]) {
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:195,y}]});
+    }
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await expect.poll(()=>media.evaluate(video=>video.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
+    await expect(media).toHaveJSProperty('paused',false);
+    const scrolledTime=await media.evaluate((video:HTMLVideoElement)=>video.currentTime);
+    await expect.poll(()=>media.evaluate((video:HTMLVideoElement)=>video.currentTime)).not.toBe(scrolledTime);
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await expect(media).toBeInViewport({ratio:.5});
+    await expect(media).not.toHaveAttribute('data-paused-during-scroll');
+    await expect(media).toHaveJSProperty('muted',false);
+
+    await page.getByRole('searchbox',{name:'Cari tools'}).fill('QR');
+    await expect(media).toHaveJSProperty('paused',true);
+    await page.getByRole('button',{name:'Bersihkan pencarian'}).click();
+    await expect(media).toHaveJSProperty('paused',false);
     await media.evaluate((video:HTMLVideoElement)=>video.pause());
     await page.getByRole('searchbox',{name:'Cari tools'}).fill('QR');
     await page.getByRole('button',{name:'Bersihkan pencarian'}).click();

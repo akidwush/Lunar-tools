@@ -1,64 +1,56 @@
+.alight-workbench, .alight-settings {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  align-content: start;
+}
+.alight-settings:empty { display: none; }
+.alight-source-preview, .alight-preview img {
+  background: repeating-conic-gradient(var(--surface) 0 25%, var(--canvas) 0 50%) 0 / 18px 18px;
+}
+.alight-source-preview {
+  --workspace-height: clamp(250px, 58dvh, 660px);
+}
 .alight-preview {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   justify-items: center;
-  min-height: 160px;
-  padding: 12px;
-  border-radius: 14px;
-  background: #211a30;
+  margin: 0;
 }
-
 .alight-preview img {
   width: 100%;
-  min-height: 120px;
-  background: repeating-conic-gradient(#463951 0 25%, #2b2435 0 50%) 0 / 20px 20px;
+  min-height: 180px;
+  max-height: min(64dvh, 660px);
+  object-fit: contain;
 }
-
 .alight-preview figcaption {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 16px;
   color: var(--muted);
 }
-
-.alight-layers summary {
-  display: list-item;
-  min-height: 44px;
-  padding-block: 10px;
-  cursor: pointer;
-}
-
 .alight-layers ul {
   display: grid;
-  gap: 6px;
-  max-height: 260px;
+  gap: 8px;
+  max-height: min(320px, 40dvh);
   overflow: auto;
-  padding: 8px 4px;
+  padding: 4px;
+  overscroll-behavior: contain;
 }
-
 .alight-layers li {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
 }
+.alight-layers .pair { margin-block: 10px; }
+.alight-layer-toggle { cursor: pointer; }
+.alight-settings > button { width: 100%; }
 
-.alight-layers input[type='checkbox'] {
-  justify-self: start;
-  width: 20px;
-  margin-inline: 8px;
-}
-
-.alight-layers .pair {
-  margin-block: 8px;
-}
-
-.alight-layer-toggle {
-  min-height: 44px;
-  cursor: pointer;
-  align-items: center;
-}
-
-.alight-source-preview {
-  background: repeating-conic-gradient(var(--surface) 0 25%, var(--canvas) 0 50%) 0 / 18px 18px;
+@media (min-width: 800px) {
+  section.alight-workspace:has(.alight-source-preview) {
+    grid-template-columns: minmax(0, 1.55fr) minmax(270px, 1fr);
+    align-items: start;
+    gap: 24px;
+  }
 }
