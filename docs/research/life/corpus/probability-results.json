@@ -1,0 +1,400 @@
+{
+  "status": "evaluated",
+  "families": {
+    "trainFamilies": [
+      "black-forest-flux",
+      "google-gemini"
+    ],
+    "calibrationFamilies": [
+      "openai-dall-e"
+    ],
+    "developmentFamilies": [
+      "black-forest-flux",
+      "google-gemini",
+      "openai-dall-e"
+    ],
+    "testFamilies": [
+      "shuttle-3",
+      "stable-diffusion"
+    ]
+  },
+  "counts": [
+    {
+      "label": "photography",
+      "train": 8,
+      "calibration": 23,
+      "test": 21
+    },
+    {
+      "label": "human-illustration",
+      "train": 10,
+      "calibration": 25,
+      "test": 14
+    },
+    {
+      "label": "ai-generated",
+      "train": 6,
+      "calibration": 19,
+      "test": 9
+    },
+    {
+      "label": "ai-edited",
+      "train": 2,
+      "calibration": 23,
+      "test": 12
+    }
+  ],
+  "overall": {
+    "samples": 56,
+    "measured": 55,
+    "abstained": 1,
+    "coverage": 0.9821428571428571,
+    "tp": 16,
+    "tn": 15,
+    "falsePositive": 19,
+    "falseNegative": 5,
+    "falsePositiveRate": 0.5588235294117647,
+    "falseNegativeRate": 0.23809523809523808,
+    "precision": 0.45714285714285713,
+    "recall": 0.7619047619047619,
+    "recallIncludingAbstention": 0.7619047619047619,
+    "balancedAccuracy": 0.6015406162464986,
+    "brier": 0.22513814767240034,
+    "baselineBrier": 0.24323232323232338,
+    "calibrationError": 0.1543762769067708,
+    "bins": [
+      {
+        "count": 6,
+        "observed": 0,
+        "predicted": 0.10249826716863743
+      },
+      {
+        "count": 8,
+        "observed": 0.125,
+        "predicted": 0.32388011183988064
+      },
+      {
+        "count": 18,
+        "observed": 0.3333333333333333,
+        "predicted": 0.5260419698618055
+      },
+      {
+        "count": 18,
+        "observed": 0.6111111111111112,
+        "predicted": 0.6988878674719428
+      },
+      {
+        "count": 5,
+        "observed": 0.6,
+        "predicted": 0.8471855320268109
+      }
+    ]
+  },
+  "details": {
+    "samples": 21,
+    "measured": 21,
+    "abstained": 0,
+    "coverage": 1,
+    "tp": 9,
+    "tn": 6,
+    "falsePositive": 3,
+    "falseNegative": 3,
+    "falsePositiveRate": 0.3333333333333333,
+    "falseNegativeRate": 0.25,
+    "precision": 0.75,
+    "recall": 0.75,
+    "recallIncludingAbstention": 0.75,
+    "balancedAccuracy": 0.7083333333333333,
+    "brier": 0.21769900795081742,
+    "baselineBrier": 0.2454648526077098,
+    "calibrationError": 0.14743983699168312,
+    "bins": [
+      {
+        "count": 1,
+        "observed": 0,
+        "predicted": 0.1933209942739379
+      },
+      {
+        "count": 5,
+        "observed": 0.4,
+        "predicted": 0.298017631004773
+      },
+      {
+        "count": 7,
+        "observed": 0.7142857142857143,
+        "predicted": 0.4958292148949664
+      },
+      {
+        "count": 8,
+        "observed": 0.625,
+        "predicted": 0.7329760302300047
+      },
+      {
+        "count": 0,
+        "observed": null,
+        "predicted": null
+      }
+    ]
+  },
+  "byDomain": [
+    {
+      "domain": "ai-edited",
+      "samples": 12,
+      "measured": 12,
+      "abstained": 0,
+      "coverage": 1,
+      "tp": 9,
+      "tn": 0,
+      "falsePositive": 0,
+      "falseNegative": 3,
+      "falsePositiveRate": null,
+      "falseNegativeRate": 0.25,
+      "precision": 1,
+      "recall": 0.75,
+      "recallIncludingAbstention": 0.75,
+      "balancedAccuracy": null,
+      "brier": 0.1680177751545313,
+      "baselineBrier": 0.28444444444444444,
+      "calibrationError": 0.3880745712530949,
+      "bins": [
+        {
+          "count": 0,
+          "observed": null,
+          "predicted": null
+        },
+        {
+          "count": 1,
+          "observed": 1,
+          "predicted": 0.3550433799108576
+        },
+        {
+          "count": 4,
+          "observed": 1,
+          "predicted": 0.5157874187305068
+        },
+        {
+          "count": 6,
+          "observed": 1,
+          "predicted": 0.6828522741806978
+        },
+        {
+          "count": 1,
+          "observed": 1,
+          "predicted": 0.8277984450457884
+        }
+      ]
+    },
+    {
+      "domain": "ai-generated",
+      "samples": 9,
+      "measured": 9,
+      "abstained": 0,
+      "coverage": 1,
+      "tp": 7,
+      "tn": 0,
+      "falsePositive": 0,
+      "falseNegative": 2,
+      "falsePositiveRate": null,
+      "falseNegativeRate": 0.2222222222222222,
+      "precision": 1,
+      "recall": 0.7777777777777778,
+      "recallIncludingAbstention": 0.7777777777777778,
+      "balancedAccuracy": null,
+      "brier": 0.1147276676907562,
+      "baselineBrier": 0.28444444444444444,
+      "calibrationError": 0.3143236380718479,
+      "bins": [
+        {
+          "count": 0,
+          "observed": null,
+          "predicted": null
+        },
+        {
+          "count": 0,
+          "observed": null,
+          "predicted": null
+        },
+        {
+          "count": 2,
+          "observed": 1,
+          "predicted": 0.4703068768610728
+        },
+        {
+          "count": 5,
+          "observed": 1,
+          "predicted": 0.7134764557832882
+        },
+        {
+          "count": 2,
+          "observed": 1,
+          "predicted": 0.8315456123573914
+        }
+      ]
+    },
+    {
+      "domain": "anime",
+      "samples": 2,
+      "measured": 2,
+      "abstained": 0,
+      "coverage": 1,
+      "tp": 0,
+      "tn": 1,
+      "falsePositive": 1,
+      "falseNegative": 0,
+      "falsePositiveRate": 0.5,
+      "falseNegativeRate": null,
+      "precision": 0,
+      "recall": null,
+      "recallIncludingAbstention": null,
+      "balancedAccuracy": null,
+      "brier": 0.2578085470421804,
+      "baselineBrier": 0.2177777777777778,
+      "calibrationError": 0.5056983254085193,
+      "bins": [
+        {
+          "count": 0,
+          "observed": null,
+          "predicted": null
+        },
+        {
+          "count": 0,
+          "observed": null,
+          "predicted": null
+        },
+        {
+          "count": 2,
+          "observed": 0,
+          "predicted": 0.5056983254085193
+        },
+        {
+          "count": 0,
+          "observed": null,
+          "predicted": null
+        },
+        {
+          "count": 0,
+          "observed": null,
+          "predicted": null
+        }
+      ]
+    },
+    {
+      "domain": "human-illustration",
+      "samples": 12,
+      "measured": 12,
+      "abstained": 0,
+      "coverage": 1,
+      "tp": 0,
+      "tn": 9,
+      "falsePositive": 3,
+      "falseNegative": 0,
+      "falsePositiveRate": 0.25,
+      "falseNegativeRate": null,
+      "precision": 0,
+      "recall": null,
+      "recallIncludingAbstention": null,
+      "balancedAccuracy": null,
+      "brier": 0.0936098166569867,
+      "baselineBrier": 0.21777777777777776,
+      "calibrationError": 0.24683896462484167,
+      "bins": [
+        {
+          "count": 6,
+          "observed": 0,
+          "predicted": 0.10249826716863743
+        },
+        {
+          "count": 3,
+          "observed": 0,
+          "predicted": 0.24662027733716682
+        },
+        {
+          "count": 3,
+          "observed": 0,
+          "predicted": 0.5357390468249249
+        },
+        {
+          "count": 0,
+          "observed": null,
+          "predicted": null
+        },
+        {
+          "count": 0,
+          "observed": null,
+          "predicted": null
+        }
+      ]
+    },
+    {
+      "domain": "photography",
+      "samples": 21,
+      "measured": 20,
+      "abstained": 1,
+      "coverage": 0.9523809523809523,
+      "tp": 0,
+      "tn": 5,
+      "falsePositive": 15,
+      "falseNegative": 0,
+      "falsePositiveRate": 0.75,
+      "falseNegativeRate": null,
+      "precision": 0,
+      "recall": null,
+      "recallIncludingAbstention": null,
+      "balancedAccuracy": null,
+      "brier": 0.3847450458471319,
+      "baselineBrier": 0.21777777777777776,
+      "calibrationError": 0.6001519300620511,
+      "bins": [
+        {
+          "count": 0,
+          "observed": null,
+          "predicted": null
+        },
+        {
+          "count": 4,
+          "observed": 0,
+          "predicted": 0.37403417069917166
+        },
+        {
+          "count": 7,
+          "observed": 0,
+          "predicted": 0.549482605368073
+        },
+        {
+          "count": 7,
+          "observed": 0,
+          "predicted": 0.7022122414991918
+        },
+        {
+          "count": 2,
+          "observed": 0,
+          "predicted": 0.8725189951867415
+        }
+      ]
+    }
+  ],
+  "testSources": 35,
+  "trainFeatures": [
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    25,
+    25,
+    26,
+    26,
+    26
+  ],
+  "modelApproved": true,
+  "subtypeApproved": true
+}

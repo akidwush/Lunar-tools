@@ -1,6 +1,8 @@
 /* Lunar launcher: app-like hierarchy, one restrained accent, no feature cards. */
-.launcher-shell,.launcher-me{
+:root {
   --launch-bg:#19181a;--launch-circle:#2d2c2f;--launch-text:#f7f6f8;--launch-muted:#b3b0b5;--launch-accent:#c6a5f3;--launch-divider:#3b393d;
+}
+.launcher-shell,.launcher-me{
   color:var(--launch-text);background:var(--launch-bg);max-width:900px;min-height:100dvh;
   padding: max(20px,env(safe-area-inset-top)) clamp(16px,4.2vw,36px) calc(90px + env(safe-area-inset-bottom));
 }

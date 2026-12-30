@@ -71,3 +71,13 @@ async function measureVariants(baseline: ImageInput) {
   return [await measure('original', baseline), await measure('jpeg-recompressed', await jpeg(baseline, 0.55)),
     await measure('resized', transform(baseline, false, 0.55)), await measure('metadata-stripped', withoutMetadata)];
 }
+
+/** Corpus measurement follows the product's image normalization before probabilistic scoring. */
+export async function measureProbabilityFile(file: File, cropRightHalf = false) {
+  const { normalizeProbabilityInput } = await import('../origin/normalization.ts');
+  const { rasterSignals } = await import('../origin/probability.ts');
+  const decoded = (await decodeLocalImage(file)).input;
+  const native = cropRightHalf ? transform(decoded, true, 1) : decoded;
+  if (Math.min(native.width, native.height) < 32) return null;
+  return rasterSignals(await analyzeImage(await normalizeProbabilityInput(native)));
+}

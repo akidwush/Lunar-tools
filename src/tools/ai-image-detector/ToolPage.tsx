@@ -26,14 +26,6 @@ const reasons = {
   'dimension-conflict': 'Dimensi piksel berbeda dari header file.',
   'missing-features': 'Sebagian pengukuran tidak tersedia.',
   'outside-calibration': 'Bukti berada di luar rentang kalibrasi.',
-  'multiple-compatible-origins': 'Bukti mendukung lebih dari satu kemungkinan.',
-  'conflicting-evidence': 'Temuan antarkelompok saling bertentangan.',
-};
-const labels = {
-  photography: 'Fotografi',
-  'human-illustration': 'Ilustrasi digital manusia',
-  'ai-generated': 'Gambar generatif AI',
-  'ai-edited': 'Gambar dengan penyuntingan AI',
 };
 const extensions = { jpeg: 'JPG', png: 'PNG', webp: 'WebP', unknown: 'Format tidak diketahui' };
 
@@ -47,49 +39,52 @@ function progressValue(progress: Extract<LifeReply, { type: 'progress' }>['progr
 }
 
 function Results({ result }: { result: BrowserResult }) {
-  const { decision, evidence } = result.assessment;
+  const { estimate, reasons: unavailable, evidence } = result.assessment;
+  const ai = estimate ? Math.round(estimate.ai * 100) : null;
+  let conclusion = 'Asal gambar belum bisa diperkirakan secara andal.';
+  if (ai !== null) {
+    conclusion = ai === 50 ? 'Bukti mendukung kedua kemungkinan.'
+      : ai > 50 ? 'Model melihat indikasi keterlibatan AI.' : 'Model melihat lebih banyak bukti asal non-AI.';
+  }
   return (
     <section className="life-result" aria-labelledby="life-result-heading">
-      <div className="life-result-summary">
-        <h3 id="life-result-heading">Asal gambar</h3>
-        <p className="life-verdict">{decision.status === 'classified' ? labels[decision.label] : 'Tidak pasti'}</p>
-        {decision.status === 'uncertain' && (
-          <ul className="life-reasons">
-            {decision.reasons.map(reason => <li key={reason}>{reasons[reason]}</li>)}
-          </ul>
-        )}
+      <h3 id="life-result-heading">Hasil pemeriksaan</h3>
+      {ai !== null ? <dl className="life-probabilities">
+        <div><dt>Probabilitas keterlibatan AI</dt><dd>{ai}%</dd></div>
+        <div><dt>Probabilitas non-AI</dt><dd>{100 - ai}%</dd></div>
+      </dl> : <p className="life-verdict">Estimasi tidak tersedia</p>}
+      <p>{conclusion}</p>
+      <p>Keandalan hasil <strong>{ai === null ? 'Tidak memadai' : 'Rendah'}</strong></p>
+      {ai !== null && <p>Foto asli bisa keliru terindikasi AI. Periksa juga sumber gambar.</p>}
+      {ai === null && <ul className="life-reasons">
+        {unavailable.map(reason => <li key={reason}>{reasons[reason]}</li>)}
+      </ul>}
+      <details className="life-details">
+        <summary>Detail analisis teknis</summary>
+        {estimate && <p>Persentase memperkirakan asal gambar secara keseluruhan.</p>}
+        {estimate?.aiGenerated != null && estimate.aiEdited !== null && <dl className="life-measurements">
+          <div><dt>Dihasilkan AI</dt><dd>{number.format(estimate.aiGenerated * 100)}%</dd></div>
+          <div><dt>Disunting AI</dt><dd>{number.format(estimate.aiEdited * 100)}%</dd></div>
+        </dl>}
+        {estimate && estimate.aiGenerated === null && <p>Bukti validasi belum cukup untuk membedakan gambar generatif dan suntingan AI.</p>}
         {result.provenance === 'unverified' && <p>Deklarasi asal dalam file belum diverifikasi.</p>}
-      <details className="life-pilot">
-        <summary>Hasil uji awal</summary>
-        <p>Ketujuh sumber berlabel diuji dengan beberapa kondisi. Semua 28 pemeriksaan berstatus tidak pasti. Akurasi klasifikasi belum dapat diukur.</p>
-      </details>
-      </div>
-      <dl className="life-measurements">
-        <div><dt>Area tidak transparan</dt><dd>{number.format(evidence.opaqueCoverage * 100)}%</dd></div>
-        <div><dt>Waktu proses lokal</dt><dd>{number.format(result.processingMs / 1000)} dtk</dd></div>
-      </dl>
-      <div className="life-evidence">
-        <h3>Bukti yang diukur</h3>
+        <dl className="life-measurements">
+          <div><dt>Area tidak transparan</dt><dd>{number.format(evidence.opaqueCoverage * 100)}%</dd></div>
+          <div><dt>Waktu proses lokal</dt><dd>{number.format(result.processingMs / 1000)} dtk</dd></div>
+        </dl>
         {evidence.groups.map(group => (
           <section key={group.id} className="life-evidence-group">
             <h4>{group.label}</h4>
             <dl className="life-measurements">
-              {group.signals.map(signal => (
-                <div key={signal.label}>
-                  <dt>{signal.label}</dt>
-                  <dd>
-                    {signal.value === null ? 'Tidak tersedia' : <>
-                      {(signal.value !== 0 && Math.abs(signal.value) < 0.001 ? scientific : number).format(signal.value)}
-                      <span className="sr-only"> {signal.unit}</span>
-                    </>}
-                  </dd>
-                </div>
-              ))}
+              {group.signals.map(signal => <div key={signal.label}>
+                <dt>{signal.label}</dt>
+                <dd>{signal.value === null ? 'Tidak tersedia' :
+                  (signal.value !== 0 && Math.abs(signal.value) < 0.001 ? scientific : number).format(signal.value)}</dd>
+              </div>)}
             </dl>
-            <p>{group.note}</p>
           </section>
         ))}
-      </div>
+      </details>
     </section>
   );
 }
