@@ -2167,6 +2167,7 @@ test('banner plays a short video above the shortcuts and falls back after media 
   await expect(video).toHaveJSProperty('paused',false);
   await page.screenshot({path:'artifacts/local/banner-video-1440.png'});
   await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(video).toHaveJSProperty('paused',true);
   await page.reload();
   await expect(video).toHaveJSProperty('paused',true);
   unavailable=true;
@@ -2175,7 +2176,7 @@ test('banner plays a short video above the shortcuts and falls back after media 
   await expect(hero.locator('img')).toHaveJSProperty('naturalWidth',1280);
 });
 
-test('banner unlocks audio on tap, keeps playing through touch scroll, and stops on navigation', async () => {
+test('banner keeps blocked audio muted through search, scroll and tab restore', async () => {
   const browser=await chromium.launch({args:['--autoplay-policy=user-gesture-required']});
   try {
     const page=await browser.newPage({isMobile:true,hasTouch:true});
@@ -2187,6 +2188,10 @@ test('banner unlocks audio on tap, keeps playing through touch scroll, and stops
         if (!this.muted && !blocked) {
           blocked=true;
           return Promise.reject(new DOMException('Audio requires user activation','NotAllowedError'));
+        }
+        if ('measureResume' in this.dataset) {
+          this.dataset.resumeTime=String(this.currentTime);
+          delete this.dataset.measureResume;
         }
         return play.call(this);
       };
@@ -2216,10 +2221,11 @@ test('banner unlocks audio on tap, keeps playing through touch scroll, and stops
     await expect(media).toHaveJSProperty('muted',true);
     await expect(media).toHaveJSProperty('paused',false);
     const original=await media.elementHandle();
-    const before=await media.evaluate((video:HTMLVideoElement)=>video.currentTime);
-    await page.getByRole('searchbox',{name:'Cari tools'}).tap();
-    await expect(media).toHaveJSProperty('muted',false);
-    expect(await media.evaluate((video:HTMLVideoElement)=>video.currentTime)).toBeGreaterThanOrEqual(before);
+    const search=page.getByRole('searchbox',{name:'Cari tools'});
+    await search.tap();
+    await expect(media).toHaveJSProperty('muted',true);
+    await search.press('Enter');
+    await expect(media).toHaveJSProperty('muted',true);
 
     await media.evaluate((video:HTMLVideoElement)=>{
       video.addEventListener('pause',()=>{video.dataset.pausedDuringScroll='true';},{once:true});
@@ -2236,20 +2242,87 @@ test('banner unlocks audio on tap, keeps playing through touch scroll, and stops
     await page.evaluate(()=>window.scrollTo(0,0));
     await expect(media).toBeInViewport({ratio:.5});
     await expect(media).not.toHaveAttribute('data-paused-during-scroll');
-    await expect(media).toHaveJSProperty('muted',false);
+    await expect(media).toHaveJSProperty('muted',true);
 
-    await page.getByRole('searchbox',{name:'Cari tools'}).fill('QR');
+    const waitForPlaybackPosition = () => expect.poll(()=>media.evaluate((video:HTMLVideoElement)=>
+      video.currentTime>0.25 && video.currentTime<video.duration-0.35),{intervals:[50,75,100]}).toBe(true);
+    const measureResume = () => media.evaluate((video:HTMLVideoElement)=>{
+      delete video.dataset.resumeTime;
+      video.dataset.measureResume='true';
+      return video.currentTime;
+    });
+    const expectResume = async (pausedTime:number) => {
+      expect(pausedTime).toBeGreaterThan(0.2);
+      await expect(media).toHaveJSProperty('paused',false);
+      await expect(media).toHaveJSProperty('muted',true);
+      await expect.poll(()=>media.evaluate(video=>Number(video.dataset.resumeTime))).toBeCloseTo(pausedTime,1);
+    };
+    await waitForPlaybackPosition();
+    await search.pressSequentially('QR');
     await expect(media).toHaveJSProperty('paused',true);
+    const beforeSearchClear=await measureResume();
     await page.getByRole('button',{name:'Bersihkan pencarian'}).click();
-    await expect(media).toHaveJSProperty('paused',false);
+    await expectResume(beforeSearchClear);
+
+    const changeTabVisibility = (hidden:boolean) => page.evaluate(value=>{
+      Object.defineProperty(document,'hidden',{configurable:true,value});
+      document.dispatchEvent(new Event('visibilitychange'));
+    },hidden);
+    await waitForPlaybackPosition();
+    await changeTabVisibility(true);
+    await expect(media).toHaveJSProperty('paused',true);
+    const beforeTabRestore=await measureResume();
+    await changeTabVisibility(false);
+    await expectResume(beforeTabRestore);
+
     await media.evaluate((video:HTMLVideoElement)=>video.pause());
-    await page.getByRole('searchbox',{name:'Cari tools'}).fill('QR');
+    await search.fill('QR');
     await page.getByRole('button',{name:'Bersihkan pencarian'}).click();
     await expect(media).toHaveJSProperty('paused',true);
     await page.getByRole('button',{name:'Menu',exact:true}).click();
     await expect(media).toHaveCount(0);
     expect(await original?.evaluate((video:HTMLVideoElement)=>video.paused)).toBe(true);
     expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('banner keeps permitted autoplay audio but does not borrow a search gesture', async ()=>{
+  const browser=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
+  try {
+    const page=await browser.newPage({reducedMotion:'no-preference'});
+    const url='https://example.invalid/banner-tone.mp4';
+    let ready=Promise.resolve();
+    await page.route('**/api/website',async route=>{
+      await ready;
+      await route.fulfill({json:{settings:{video:url},announcements:[]}});
+    });
+    await page.route(url,route=>route.fulfill({path:'tests/fixtures/banner-tone.mp4',contentType:'video/mp4'}));
+    const cdp=await page.context().newCDPSession(page);
+    await page.goto('http://127.0.0.1:5173/');
+    // Observe autoplay without issuing a synthetic user gesture from the test.
+    await expect.poll(async()=>{
+      const {result}=await cdp.send('Runtime.evaluate',{
+        expression:'(() => { const video = document.querySelector(".launcher-banner video"); return !!video && !video.muted && video.currentTime > 0; })()',
+        returnByValue:true,
+      });
+      return result.value === true;
+    }).toBe(true);
+
+    let release = () => {};
+    ready=new Promise<void>(resolve=>{release=resolve;});
+    await page.reload();
+    const search=page.getByRole('searchbox',{name:'Cari tools'});
+    await search.click();
+    await search.pressSequentially('QR');
+    release();
+    const video=page.locator('.launcher-banner video');
+    await expect(video).toHaveCount(1);
+    await expect(video).toHaveJSProperty('paused',true);
+    await page.getByRole('button',{name:'Bersihkan pencarian'}).click();
+    await expect(video).toHaveJSProperty('paused',false);
+    await expect(video).toHaveJSProperty('muted',true);
   } finally {
     await browser.close();
   }

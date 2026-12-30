@@ -27,32 +27,28 @@ function Hero({ video, banner, hidden }: { video?: string; banner?: string; hidd
     const currentPlayer = player.current;
     if (!currentPlayer) return;
     const element = currentPlayer;
-    const frame = element.parentElement;
     const motion=matchMedia('(prefers-reduced-motion: reduce)');
     let hiddenBySearch = true;
     let active = true;
     let resume = true;
-    let autoMuted = false;
-    let automaticMute = element.muted;
-    let userChoseVolume = false;
+    let started = false;
     let lifecyclePause = false;
     let attempt = 0;
 
     const canPlay = () => !hiddenBySearch && !document.hidden && !motion.matches;
-    function setMuted(muted: boolean) {
-      automaticMute = muted;
-      element.muted = muted;
-    }
     async function play() {
       const current = ++attempt;
+      // A late banner must not use activation from search or other app controls.
+      if (!started && navigator.userActivation?.hasBeenActive) element.muted = true;
       try {
         await element.play();
+        started = true;
       } catch (error) {
-        if (!active || current !== attempt || !canPlay() ||
+        if (!active ||
           !(error instanceof DOMException) || error.name !== 'NotAllowedError' || element.muted) return;
-        autoMuted = true;
-        setMuted(true);
-        await element.play().catch(() => {});
+        // Keep this banner muted even if it was hidden while autoplay was denied.
+        element.muted = true;
+        if (current === attempt && canPlay()) await element.play().catch(() => {});
       }
     }
     function sync() {
@@ -68,22 +64,6 @@ function Hero({ video, banner, hidden }: { video?: string; banner?: string; hidd
       if (lifecyclePause) lifecyclePause = false;
       else if (canPlay()) resume = false;
     }
-    function onVolume() {
-      if (element.muted !== automaticMute || element.volume !== 1) userChoseVolume = true;
-    }
-    function unlock(event: Event) {
-      const fromBanner = event.target instanceof Node && frame?.contains(event.target);
-      if (!event.isTrusted || fromBanner || !canPlay() || !autoMuted ||
-        userChoseVolume || element.paused || !element.muted) return;
-      if (event instanceof KeyboardEvent && event.key !== 'Enter' && event.key !== ' ') return;
-      autoMuted = false;
-      setMuted(false);
-      void element.play().catch(() => {
-        if (!active) return;
-        setMuted(true);
-        if (canPlay() && resume) void element.play().catch(() => {});
-      });
-    }
     syncHidden.current = (hidden) => {
       hiddenBySearch = hidden;
       sync();
@@ -91,9 +71,6 @@ function Hero({ video, banner, hidden }: { video?: string; banner?: string; hidd
     const onPlay = () => { resume = true; };
     element.addEventListener('play', onPlay);
     element.addEventListener('pause', onPause);
-    element.addEventListener('volumechange', onVolume);
-    document.addEventListener('click', unlock, true);
-    document.addEventListener('keydown', unlock, true);
     motion.addEventListener('change', sync);
     document.addEventListener('visibilitychange', sync);
     return () => {
@@ -101,9 +78,6 @@ function Hero({ video, banner, hidden }: { video?: string; banner?: string; hidd
       syncHidden.current = null;
       element.removeEventListener('play', onPlay);
       element.removeEventListener('pause', onPause);
-      element.removeEventListener('volumechange', onVolume);
-      document.removeEventListener('click', unlock, true);
-      document.removeEventListener('keydown', unlock, true);
       motion.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);
       element.pause();
