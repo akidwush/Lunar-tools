@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import {createRemoveBgEngine,RemoveBgError,inspectRemoveBgConfig,removeBgConfig,MAX_REMOVE_BG_INPUT} from './engine.ts';
 import {runRemoveBg} from './route.ts';
+import {requestAsuRemoveBgToken} from './asu-provider.ts';
+import {VECTOR_INK_REMOVE_BG,VECTOR_INK_REMOVE_BG_TOKEN} from '../vector-ink-image-transport.ts';
 const config={endpoint:'https://authorized.example.invalid/removeBackground',token:'fixture-token',uid:'fixture-uid'};
 const sig=new AbortController().signal;
 const data=(png:Buffer)=>'data:image/png;base64,'+png.toString('base64');
@@ -14,13 +16,16 @@ async function mask(width=8,height=6){
 }
 const response=(bytes:Buffer)=>Response.json({result:{image:{b64_json:bytes.toString('base64')}}});
 test('Remove BG config requires authorization and stable credentials',()=>{
- assert.equal(removeBgConfig({REMOVE_BG_PROVIDER_AUTHORIZED:'true'}),null);
+ const enabled={REMOVE_BG_PROVIDER_AUTHORIZED:'true'};
+ assert.deepEqual(removeBgConfig(enabled),{endpoint:VECTOR_INK_REMOVE_BG,asu:true});
+ assert.equal(removeBgConfig({...enabled,VECTOR_INK_REMOVE_BG_ENABLED:'false'}),null);
+ assert.equal(removeBgConfig({...enabled,REMOVE_BG_PROVIDER_URL:'https://authorized.example.invalid/removeBackground'}),null);
  const env={REMOVE_BG_PROVIDER_AUTHORIZED:'true',REMOVE_BG_PROVIDER_TOKEN:config.token,REMOVE_BG_PROVIDER_UID:config.uid,REMOVE_BG_PROVIDER_URL:config.endpoint};
  assert.deepEqual(removeBgConfig(env),config);
  assert.equal(removeBgConfig({...env,REMOVE_BG_PROVIDER_URL:'https://127.0.0.1/bg'}),null);
  assert.equal(removeBgConfig({...env,REMOVE_BG_PROVIDER_TOKEN:'a\nb'}),null);
  assert.deepEqual(inspectRemoveBgConfig({}),{reason:'authorization'});
- assert.deepEqual(inspectRemoveBgConfig({REMOVE_BG_PROVIDER_AUTHORIZED:'true\n'}),{reason:'token'});
+ assert.deepEqual(inspectRemoveBgConfig({...enabled,VECTOR_INK_REMOVE_BG_ENABLED:'false'}),{reason:'token'});
  assert.deepEqual(inspectRemoveBgConfig({...env,REMOVE_BG_PROVIDER_UID:' '}),{reason:'uid'});
  assert.deepEqual(inspectRemoveBgConfig({...env,REMOVE_BG_PROVIDER_TOKEN:'a\nb'}),{reason:'credentials'});
  assert.deepEqual(inspectRemoveBgConfig({...env,REMOVE_BG_PROVIDER_URL:'http://invalid.example'}),{reason:'endpoint'});
@@ -50,6 +55,57 @@ test('official Remove BG accepts wrapped JSON and a MIME-prefixed mask',async()=
  assert.equal(result.mime,'image/png');
  assert.equal((await sharp(result.bytes).metadata()).format,'png');
 });
+test('Asu TypeScript flow requests a token with the same client UID before uploading',async()=>{
+ const config=removeBgConfig({REMOVE_BG_PROVIDER_AUTHORIZED:'true'});
+ assert.ok(config);
+ const source=data(await image()),output=await mask();
+ const client={address:'192.0.2.41',userAgent:'Lunar fixture browser'};
+ let tokenCalls=0,imageCalls=0;
+ let issuedUid:string|undefined;
+ const issue:typeof fetch=async(url,init)=>{
+  tokenCalls++;
+  assert.equal(url,VECTOR_INK_REMOVE_BG_TOKEN);
+  assert.deepEqual(Object.keys(JSON.parse(String(init?.body)).data).sort(),['key','uid']);
+  const {uid}=JSON.parse(String(init?.body)).data;
+  assert.match(uid,/^nx-[a-f0-9]{32}$/);
+  if(issuedUid)assert.equal(uid,issuedUid);
+  issuedUid=uid;
+  return Response.json({result:{token:'mock-provider-token-'+tokenCalls}});
+ };
+ const enhance=createRemoveBgEngine(config,async(url,init)=>{
+  imageCalls++;
+  assert.equal(url,VECTOR_INK_REMOVE_BG);
+  assert.equal(tokenCalls,imageCalls);
+  assert.deepEqual(JSON.parse(String(init?.body)),{
+   data:{token:'mock-provider-token-'+tokenCalls,dataUrl:source,ssuid:issuedUid}
+  });
+  return response(output);
+ },(identity,signal)=>requestAsuRemoveBgToken(identity,signal,issue));
+ const first=await enhance(source,sig,true,client);
+ const second=await enhance(source,sig,true,client);
+ assert.equal(first.mime,'image/png');
+ assert.deepEqual(first.bytes,second.bytes);
+ assert.equal(tokenCalls,2);
+ assert.equal(imageCalls,2);
+});
+
+test('Asu token rate limit stops the job before image upload',async()=>{
+ const config=removeBgConfig({REMOVE_BG_PROVIDER_AUTHORIZED:'true'});
+ assert.ok(config);
+ let tokenCalls=0,imageCalls=0;
+ const enhance=createRemoveBgEngine(config,async()=>{
+  imageCalls++;
+  return Response.json({});
+ },(identity,signal)=>requestAsuRemoveBgToken(identity,signal,async()=>{
+  tokenCalls++;
+  return Response.json({error:{status:'RESOURCE_EXHAUSTED'}},{status:429});
+ }));
+ await assert.rejects(enhance(data(await image()),sig,true,{address:'192.0.2.41'}),error=>
+  error instanceof RemoveBgError&&error.code==='REMOVE_BG_RATE_LIMITED'&&error.status===429);
+ assert.equal(tokenCalls,1);
+ assert.equal(imageCalls,0);
+});
+
 test('reject malformed, oversized and aborted input without upload',async()=>{
  let calls=0;const f=createRemoveBgEngine(config,async()=>{calls++;return response(await mask())});
  await assert.rejects(f(data(Buffer.from('bad')),sig),e=>e instanceof RemoveBgError&&e.status===415);

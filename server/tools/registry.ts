@@ -4,10 +4,11 @@ import {runSpaceExplorer} from './space-explorer/route.ts';
 import {runImageUpscale,MAX_UPSCALE_JSON_BYTES,upscaleAvailable,upscaleMode} from './image-upscale/route.ts';
 import {runAutoTrace,MAX_UPLOAD_JSON_BYTES} from './auto-trace/route.ts';
 import {isColorProviderEnabled} from './auto-trace/engine.ts';
+import type {AsuRemoveBgClient} from './remove-bg/asu-provider.ts';
 import type {ToolResult} from './image-result.ts';
 import type {ServerToolId,ToolId} from './manifest.ts';
 export interface ServerImplementation {
- execute(body:Record<string,unknown>,context:{signal:AbortSignal;ownerId?:string;streamImage?:boolean}):Promise<ToolResult>;
+ execute(body:Record<string,unknown>,context:{signal:AbortSignal;ownerId?:string;streamImage?:boolean;removeBgClient?:AsuRemoveBgClient}):Promise<ToolResult>;
  maxBodyBytes:number;rateScope:string;config:()=>unknown;
 }
 export const toolRegistry:Partial<Record<ToolId,ServerImplementation>> & Record<ServerToolId,ServerImplementation> = {

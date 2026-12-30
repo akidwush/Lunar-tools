@@ -2,10 +2,11 @@ import {createSecureTransport} from './image-upscale/transport.ts';
 
 export const VECTOR_INK_UPSCALE='https://us-central1-vector-ink.cloudfunctions.net/upscaleImage';
 export const VECTOR_INK_REMOVE_BG='https://us-central1-vector-ink.cloudfunctions.net/removeBackground';
-type OfficialEndpoint=typeof VECTOR_INK_UPSCALE|typeof VECTOR_INK_REMOVE_BG;
+export const VECTOR_INK_REMOVE_BG_TOKEN='https://us-central1-vector-ink.cloudfunctions.net/getToken';
+type OfficialEndpoint=typeof VECTOR_INK_UPSCALE|typeof VECTOR_INK_REMOVE_BG|typeof VECTOR_INK_REMOVE_BG_TOKEN;
 
 /**
- * The two fixed first-party callables can use the hosting runtime's HTTPS
+ * The fixed first-party callables can use the hosting runtime's HTTPS
  * egress. Operator-supplied destinations retain public-IP DNS pinning.
  * The calling engine bounds the streamed response and owns the deadline.
  */
