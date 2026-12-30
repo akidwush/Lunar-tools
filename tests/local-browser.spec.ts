@@ -1665,17 +1665,33 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
 
   await page.getByRole('button', { name: 'Pasang ulang lengan' }).click();
   await stage.scrollIntoViewIfNeeded();
-  const placementBox = await stage.evaluate((node) => node.getBoundingClientRect().toJSON());
+  await expect(stage).toHaveAttribute('data-zoom', '100');
+  const placementBox = await stage.boundingBox();
+  if (!placementBox) throw Error('Area penempatan sendi tidak terlihat.');
+  const projectedJoints = [];
   for (const [i, joint] of ['bahu', 'siku', 'pergelangan'].entries()) {
     await expect(page.getByRole('status')).toContainText('Ketuk ' + joint);
-    await touch('touchStart', [{ id: 5, x: Math.round(placementBox.x + placementBox.width * (0.55 + 0.12 * i)),
-      y: Math.round(placementBox.y + placementBox.height * (0.61 + 0.02 * i)) }]);
+    const tap = {
+      id: 5,
+      x: Math.round(placementBox.x + placementBox.width * (0.55 + 0.12 * i)),
+      y: Math.round(placementBox.y + placementBox.height * (0.61 + 0.02 * i)),
+    };
+    await touch('touchStart', [tap]);
     await touch('touchEnd', []);
+    // The fixture is 160 × 180. Integer screen taps are projected onto that document.
+    projectedJoints.push({
+      x: (tap.x - placementBox.x) * 160 / placementBox.width,
+      y: (tap.y - placementBox.y) * 180 / placementBox.height,
+    });
   }
   await expect(page.getByRole('status')).toHaveCount(0);
   const configured = JSON.parse((await saveRig()).toString());
   const arm = configured.layers.find((item: { role: string }) => item.role === 'arm');
-  expect(arm.chains[0].map((p: { x: number }) => Math.round(p.x))).toEqual([88, 107, 126]);
+  expect(arm.chains[0]).toHaveLength(projectedJoints.length);
+  for (const [index, joint] of projectedJoints.entries()) {
+    expect(arm.chains[0][index].x).toBeCloseTo(joint.x, 2);
+    expect(arm.chains[0][index].y).toBeCloseTo(joint.y, 2);
+  }
   expect(arm.targets[0]).toBeNull();
   await undo.click();
   expect(JSON.parse((await saveRig()).toString())).toEqual(JSON.parse(edited.toString()));
