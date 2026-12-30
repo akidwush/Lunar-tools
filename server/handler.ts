@@ -20,6 +20,9 @@ import {validCategory,validTool} from './catalog.ts';
 import {publicCatalog} from './public-catalog.ts';
 import {validEmail,validPassword,readCookie,sessionCookies,clearCookies,validateChange} from './auth-core.ts';
 import type {IncomingMessage,ServerResponse} from 'node:http';
+import {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
+import type {RasterResult} from './tools/image-result.ts';
 import {effectiveRole,canUse} from './policy.ts';
 const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:pub,SUPABASE_SECRET_KEY:secret}=process.env;
 const origin=process.env.APP_ORIGIN?.replace(/\/$/,'')||
@@ -68,6 +71,22 @@ async function authUserPage(page:number,perPage:number):Promise<User[]>{
 const limiter=createRateLimiter({trustProxy:process.env.TRUST_PROXY==='true'});
 const rate=(req:IncomingMessage,scope='auth')=>limiter.check(req,scope);
 const cookie=(value:string,age:number)=>'__Host-lunar='+value+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+age;
+const MAX_RASTER_BYTES_IN_DELIVERY=64*1024*1024;
+let rasterBytesInDelivery=0;
+async function streamRaster(res:ServerResponse,{bytes,mime,width,height}:RasterResult,signal:AbortSignal){
+ function* chunks(){
+  for(let offset=0;offset<bytes.byteLength;offset+=65536)yield bytes.subarray(offset,offset+65536);
+ }
+ signal.throwIfAborted();
+ if(rasterBytesInDelivery+bytes.byteLength>MAX_RASTER_BYTES_IN_DELIVERY)throw err(503,'SERVICE_UNAVAILABLE');
+ rasterBytesInDelivery+=bytes.byteLength;
+ try{
+  res.writeHead(200,{'Content-Type':mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+   'X-Lunar-Image-Width':String(width),'X-Lunar-Image-Height':String(height),'Vary':'Accept'});
+  await pipeline(Readable.from(chunks()),res,{signal:AbortSignal.any([signal,AbortSignal.timeout(30_000)])});
+ }finally{rasterBytesInDelivery-=bytes.byteLength}
+}
+
 export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  const send=(status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
  try{
@@ -125,7 +144,15 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
   const closed=()=>{if(!res.writableEnded)disconnect()};
   req.once('aborted',disconnect);res.once('close',closed);
   if(req.aborted||res.destroyed)disconnect();
-  try{const result=await implementation.execute(body,{signal:controller.signal,ownerId:ctx.user?.id});return send(result.status,result.body);}
+  try{
+  const streamImage=req.headers.accept?.split(',').some(type=>type.trim()==='image/*')===true;
+  const result=await implementation.execute(body,{signal:controller.signal,ownerId:ctx.user?.id,streamImage});
+  if('image' in result){
+   await streamRaster(res,result.image,controller.signal);
+   return;
+  }
+  return send(result.status,result.body);
+ }
   finally{req.removeListener('aborted',disconnect);res.removeListener('close',closed);}
  }
  if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');const tool=await one<Tool>('tools?id=eq.'+eq(id));if(!tool&&previewOwnerEnabled(process.env,ctx)){const categories=await db<Category[]>('categories?active=eq.true');const entry=previewEntries(await db<Tool[]>('tools?select=id'),categories).find(t=>t.id===id);if(entry){if(await checkWebsiteMaintenance(db))throw err(503,'SITE_MAINTENANCE');return send(200,{allowed:true,tool:entry});}}if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one<Category>('categories?id=eq.'+eq(tool.category_id));if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');if(await checkWebsiteMaintenance(db))throw err(503,'SITE_MAINTENANCE');return send(200,{allowed:true,tool});}
@@ -202,5 +229,9 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  }
  }
  throw err(404,'NOT_FOUND');
- }catch(e){return send(statusOf(e)||503,{error:statusOf(e)?publicErrorMessage(e):'SERVICE_UNAVAILABLE'});}
+ }catch(e){
+ if(res.destroyed)return;
+ if(res.headersSent){res.destroy();return;}
+ return send(statusOf(e)||503,{error:statusOf(e)?publicErrorMessage(e):'SERVICE_UNAVAILABLE'});
+ }
 }

@@ -2,6 +2,7 @@ import sharp from 'sharp';
 import type {ImageInput} from './providers/primary.ts';
 export const INPUT_PIXELS=4_000_000;
 export const OUTPUT_PIXELS=16_000_000;
+export const HD4_OUTPUT_PIXELS=4096*4096;
 let active=0;
 export async function decodeImage(bytes:Uint8Array,mime:ImageInput['mime'],signal:AbortSignal,pixelLimit=OUTPUT_PIXELS):Promise<{width:number;height:number}>{
  signal.throwIfAborted();
@@ -10,7 +11,7 @@ export async function decodeImage(bytes:Uint8Array,mime:ImageInput['mime'],signa
  const jpeg=data[0]===255&&data[1]===216&&data[2]===255;
  const webp=data.toString('ascii',0,4)==='RIFF'&&data.toString('ascii',8,12)==='WEBP';
  if(!((mime==='image/png'&&png)||(mime==='image/jpeg'&&jpeg)||(mime==='image/webp'&&webp)))throw Error('UPSCALE_IMAGE_SIGNATURE');
- if(!Number.isSafeInteger(pixelLimit)||pixelLimit<1||pixelLimit>OUTPUT_PIXELS)throw Error('UPSCALE_PIXEL_LIMIT');
+ if(!Number.isSafeInteger(pixelLimit)||pixelLimit<1||pixelLimit>HD4_OUTPUT_PIXELS)throw Error('UPSCALE_PIXEL_LIMIT');
  if(active>=1)throw Error('UPSCALE_DECODE_CAPACITY');
  active++;
  try{

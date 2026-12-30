@@ -499,7 +499,8 @@ test('HD4 variant keeps native upload, actual dimensions, zoomed comparison and 
  await page.route('**/api/tools/image-upscale/execute',route=>{
   executions++;
   expect(route.request().postDataJSON()).toEqual({action:'enhance-v4',imageData:'data:image/png;base64,'+source.toString('base64')});
-  return route.fulfill({json:{state:'success',engine:'hd4',imageData:'data:image/webp;base64,'+result.toString('base64'),width:20,height:15,actualScale:2.5}});
+  expect(route.request().headers().accept).toContain('image/*');
+  return route.fulfill({contentType:'image/webp',headers:{'X-Lunar-Image-Width':'20','X-Lunar-Image-Height':'15'},body:result});
  });
  const section=await openImageToolFromCatalog(page,'image-upscale');
  await expect(section.getByText('Image HD Enhancer V4 · Skala otomatis')).toBeVisible();
@@ -510,6 +511,7 @@ test('HD4 variant keeps native upload, actual dimensions, zoomed comparison and 
  await expect(section.getByLabel('Perbandingan gambar')).toHaveCSS('appearance','none');
  const [download]=await Promise.all([page.waitForEvent('download'),section.getByRole('link',{name:'Unduh'}).click()]);
  expect(download.suggestedFilename()).toBe('upscale.webp');
+ expect(await (await import('node:fs/promises')).readFile(await download.path())).toEqual(result);
  expect(executions).toBe(1);
  const comparison=section.getByLabel('Perbandingan gambar');
  await comparison.press('End');
@@ -580,9 +582,9 @@ test('image workspaces report unconfigured Vector Ink and recover configuration 
  await expect(hd4.getByText('14 × 10')).toBeVisible();
 
  let vectorAvailable=false;
- await page.route('**/api/tools/remove-bg/config',route=>route.fulfill({json:{vectorAiAvailable:vectorAvailable}}));
+ await page.route('**/api/tools/remove-bg/config',route=>route.fulfill({json:vectorAvailable?{vectorAiAvailable:true}:{vectorAiAvailable:false,reason:'uid'}}));
  const bg=await openImageToolFromCatalog(page,'remove-bg');
- await expect(bg.getByRole('status')).toHaveText('Vector Ink belum aktif di server ini.');
+ await expect(bg.getByRole('status')).toHaveText('Server belum membaca UID Vector Ink (REMOVE_BG_PROVIDER_UID).');
  await expect(bg.getByRole('button',{name:'Vector AI · Online'})).toBeDisabled();
  await expect(bg.getByRole('button',{name:'AI lokal'})).toHaveAttribute('aria-pressed','true');
  vectorAvailable=true;
@@ -777,7 +779,10 @@ test('Remove BG V4 uses configured Vector AI, respects quota and transfers trans
  await page.route('**/api/tools/remove-bg/config',r=>r.fulfill({json:{vectorAiAvailable:true}}));
  await page.route('**/api/tools/remove-bg/execute',r=>{
   calls++;expect(r.request().postDataJSON()).toEqual({imageData:'data:image/png;base64,'+source.toString('base64')});
-  return quota?r.fulfill({status:429,json:{error:'REMOVE_BG_RATE_LIMITED'}}):r.fulfill({json:{engine:'vector-ink-v4',imageData:'data:image/png;base64,'+output.toString('base64'),width,height}});
+  expect(r.request().headers().accept).toContain('image/*');
+  return quota?r.fulfill({status:429,json:{error:'REMOVE_BG_RATE_LIMITED'}}):r.fulfill({
+   contentType:'image/png',headers:{'X-Lunar-Image-Width':String(width),'X-Lunar-Image-Height':String(height)},body:output
+  });
  });
  const workspace=await openImageToolFromCatalog(page,'remove-bg');
  await expect(page.getByRole('button',{name:'Vector AI · Online'})).toHaveAttribute('aria-pressed','true');

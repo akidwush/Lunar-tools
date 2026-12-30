@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
-import {createRemoveBgEngine,RemoveBgError,removeBgConfig,MAX_REMOVE_BG_INPUT} from './engine.ts';
+import {createRemoveBgEngine,RemoveBgError,inspectRemoveBgConfig,removeBgConfig,MAX_REMOVE_BG_INPUT} from './engine.ts';
 import {runRemoveBg} from './route.ts';
 const config={endpoint:'https://authorized.example.invalid/removeBackground',token:'fixture-token',uid:'fixture-uid'};
 const sig=new AbortController().signal;
@@ -19,6 +19,11 @@ test('Remove BG config requires authorization and stable credentials',()=>{
  assert.deepEqual(removeBgConfig(env),config);
  assert.equal(removeBgConfig({...env,REMOVE_BG_PROVIDER_URL:'https://127.0.0.1/bg'}),null);
  assert.equal(removeBgConfig({...env,REMOVE_BG_PROVIDER_TOKEN:'a\nb'}),null);
+ assert.deepEqual(inspectRemoveBgConfig({}),{reason:'authorization'});
+ assert.deepEqual(inspectRemoveBgConfig({REMOVE_BG_PROVIDER_AUTHORIZED:'true\n'}),{reason:'token'});
+ assert.deepEqual(inspectRemoveBgConfig({...env,REMOVE_BG_PROVIDER_UID:' '}),{reason:'uid'});
+ assert.deepEqual(inspectRemoveBgConfig({...env,REMOVE_BG_PROVIDER_TOKEN:'a\nb'}),{reason:'credentials'});
+ assert.deepEqual(inspectRemoveBgConfig({...env,REMOVE_BG_PROVIDER_URL:'http://invalid.example'}),{reason:'endpoint'});
 });
 test('exact donor callable request, one call, validated transparent PNG and dimensions',async()=>{
  const input=await image(),output=await mask();let calls=0;
@@ -27,9 +32,9 @@ test('exact donor callable request, one call, validated transparent PNG and dime
   assert.deepEqual(JSON.parse(String(init?.body)),{data:{token:config.token,ssuid:config.uid,dataUrl:data(input)}});
   return response(output);
  })(data(input),sig);
- assert.equal(calls,1);assert.equal(result.engine,'vector-ink-v4');
- const raster=Buffer.from(result.imageData.split(',')[1],'base64');
- const {data:bytes,info}=await sharp(raster).raw().toBuffer({resolveWithObject:true});
+ assert.equal(calls,1);assert.equal(result.mime,'image/png');
+ assert.equal(result.mime,'image/png');
+ const {data:bytes,info}=await sharp(result.bytes).raw().toBuffer({resolveWithObject:true});
  assert.deepEqual([info.width,info.height,info.channels],[8,6,4]);assert.equal(bytes[3],0);assert.equal(bytes[3*4+3],255);
 });
 test('official Remove BG accepts wrapped JSON and a MIME-prefixed mask',async()=>{
@@ -42,8 +47,8 @@ test('official Remove BG accepts wrapped JSON and a MIME-prefixed mask',async()=
   assert.equal(url,'https://us-central1-vector-ink.cloudfunctions.net/removeBackground');
   return Response.json({result:JSON.stringify({image:{base64:'data:image/webp;base64,\n'+output.toString('base64')}})});
  })(data(await image()),sig);
- assert.match(result.imageData,/^data:image\/png;base64,/);
- assert.equal(result.engine,'vector-ink-v4');
+ assert.equal(result.mime,'image/png');
+ assert.equal((await sharp(result.bytes).metadata()).format,'png');
 });
 test('reject malformed, oversized and aborted input without upload',async()=>{
  let calls=0;const f=createRemoveBgEngine(config,async()=>{calls++;return response(await mask())});

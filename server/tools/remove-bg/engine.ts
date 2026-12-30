@@ -6,7 +6,8 @@ import {VECTOR_INK_REMOVE_BG,vectorInkImageTransport} from '../vector-ink-image-
 export const MAX_REMOVE_BG_INPUT=2_950_000;
 export const MAX_REMOVE_BG_PIXELS=3_000_000;
 export const MAX_REMOVE_BG_OUTPUT=3_000_000;
-const MAX_RESPONSE=Math.ceil(MAX_REMOVE_BG_OUTPUT*4/3)+65_536;
+export const MAX_REMOVE_BG_STREAM_OUTPUT=14*1024*1024;
+const callableLimit=(bytes:number)=>Math.ceil(bytes*4/3)+65_536;
 type Mime='image/jpeg'|'image/png'|'image/webp';
 export type RemoveBgConfig={endpoint:string;token:string;uid:string};
 export class RemoveBgError extends Error {
@@ -14,17 +15,23 @@ export class RemoveBgError extends Error {
  constructor(code:string,status:number){super(code);this.code=code;this.status=status}
 }
 const fail=(code:string,status=400):never=>{throw new RemoveBgError(code,status)};
-export function removeBgConfig(env:NodeJS.ProcessEnv=process.env):RemoveBgConfig|null{
- if(env.REMOVE_BG_PROVIDER_AUTHORIZED!=='true')return null;
+type RemoveBgConfigResult={config:RemoveBgConfig}|{reason:'authorization'|'token'|'uid'|'credentials'|'endpoint'};
+export function inspectRemoveBgConfig(env:NodeJS.ProcessEnv=process.env):RemoveBgConfigResult{
+ if(env.REMOVE_BG_PROVIDER_AUTHORIZED?.trim()!=='true')return {reason:'authorization'};
  const token=env.REMOVE_BG_PROVIDER_TOKEN?.trim(),uid=env.REMOVE_BG_PROVIDER_UID?.trim();
  // Use a provider-issued account token and stable provider-assigned identifier.
- // Never mint rotating identities, hardcode generator credentials, or bypass limits.
- if(!token||!uid||token.length>8192||uid.length>256||/[\r\n]/.test(token+uid))return null;
+ if(!token)return {reason:'token'};
+ if(!uid)return {reason:'uid'};
+ if(token.length>8192||uid.length>256||/[\r\n]/.test(token+uid))return {reason:'credentials'};
  try{
-  const url=new URL(env.REMOVE_BG_PROVIDER_URL||VECTOR_INK_REMOVE_BG);
-  if(url.protocol!=='https:'||url.username||url.password||url.hash||url.search||url.port||isIP(url.hostname)||!url.hostname.includes('.'))return null;
-  return {endpoint:url.href,token,uid};
- }catch{return null}
+  const url=new URL(env.REMOVE_BG_PROVIDER_URL?.trim()||VECTOR_INK_REMOVE_BG);
+  if(url.protocol!=='https:'||url.username||url.password||url.hash||url.search||url.port||isIP(url.hostname)||!url.hostname.includes('.'))return {reason:'endpoint'};
+  return {config:{endpoint:url.href,token,uid}};
+ }catch{return {reason:'endpoint'}}
+}
+export function removeBgConfig(env:NodeJS.ProcessEnv=process.env):RemoveBgConfig|null{
+ const inspected=inspectRemoveBgConfig(env);
+ return 'config' in inspected?inspected.config:null;
 }
 const asRecord=(value:unknown):Record<string,unknown>|null=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value)):null;
 function imageBytes(value:unknown,max:number,source=false){
@@ -38,7 +45,7 @@ function imageBytes(value:unknown,max:number,source=false){
  if(!bytes.length||bytes.length>max||bytes.toString('base64').replace(/=+$/,'')!==raw.replace(/=+$/,''))return fail(source?'REMOVE_BG_INVALID_IMAGE':'REMOVE_BG_INVALID_OUTPUT',source?415:502);
  return {bytes,mime:match?.[1] as Mime|undefined};
 }
-function callableImage(payload:unknown){
+function callableImage(payload:unknown,outputLimit:number){
  const root=asRecord(payload);
  if(!root)return fail('REMOVE_BG_INVALID_OUTPUT',502);
  const error=asRecord(root.error);
@@ -53,11 +60,13 @@ function callableImage(payload:unknown){
  }
  const entry=asRecord(v),image=entry?.image, nested=asRecord(image);
  const encoded=typeof v==='string'?v:typeof image==='string'?image:nested?.b64_json??nested?.base64??entry?.b64_json??entry?.base64;
- return imageBytes(encoded,MAX_REMOVE_BG_OUTPUT).bytes;
+ return imageBytes(encoded,outputLimit).bytes;
 }
-export function createRemoveBgEngine(config:RemoveBgConfig,request=vectorInkImageTransport(config.endpoint,VECTOR_INK_REMOVE_BG,MAX_RESPONSE)){
+export function createRemoveBgEngine(config:RemoveBgConfig,request=vectorInkImageTransport(config.endpoint,VECTOR_INK_REMOVE_BG,callableLimit(MAX_REMOVE_BG_STREAM_OUTPUT))){
  let active=0;
- return async(source:unknown,signal:AbortSignal)=>{
+ return async(source:unknown,signal:AbortSignal,streamImage=false)=>{
+  const outputLimit=streamImage?MAX_REMOVE_BG_STREAM_OUTPUT:MAX_REMOVE_BG_OUTPUT;
+  const responseLimit=callableLimit(outputLimit);
   const input=imageBytes(source,MAX_REMOVE_BG_INPUT,true);
   if(!input.mime)return fail('REMOVE_BG_INVALID_IMAGE',415);
   signal.throwIfAborted();
@@ -79,7 +88,7 @@ export function createRemoveBgEngine(config:RemoveBgConfig,request=vectorInkImag
     const reader=response.body?.getReader();
     if(!reader)return fail('REMOVE_BG_INVALID_OUTPUT',502);
     const chunks:Uint8Array[]=[];let length=0;
-    try{while(true){bounded.throwIfAborted();const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>MAX_RESPONSE){await reader.cancel();return fail('REMOVE_BG_OUTPUT_LIMIT',502)}chunks.push(value);}}
+    try{while(true){bounded.throwIfAborted();const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>responseLimit){await reader.cancel();return fail('REMOVE_BG_OUTPUT_LIMIT',502)}chunks.push(value);}}
     finally{await reader.cancel().catch(()=>undefined);reader.releaseLock()}
     text=Buffer.concat(chunks).toString('utf8');
    }catch(error){
@@ -87,7 +96,7 @@ export function createRemoveBgEngine(config:RemoveBgConfig,request=vectorInkImag
     return fail(bounded.aborted?'REMOVE_BG_TIMEOUT':'REMOVE_BG_INVALID_OUTPUT',bounded.aborted?504:502);
    }
    let parsed:unknown;try{parsed=JSON.parse(text)}catch{return fail('REMOVE_BG_INVALID_OUTPUT',502)}
-   const raw=callableImage(parsed);
+   const raw=callableImage(parsed,outputLimit);
    try{
     const image=sharp(raw,{limitInputPixels:MAX_REMOVE_BG_PIXELS,failOn:'warning',sequentialRead:true});
     const metadata=await image.metadata();
@@ -96,8 +105,8 @@ export function createRemoveBgEngine(config:RemoveBgConfig,request=vectorInkImag
     if(!alpha||alpha.min===255||alpha.max===0)return fail('REMOVE_BG_INVALID_MASK',502);
     const png=await image.png().toBuffer();
     bounded.throwIfAborted();
-    if(png.length>MAX_REMOVE_BG_OUTPUT)return fail('REMOVE_BG_OUTPUT_LIMIT',502);
-    return {imageData:'data:image/png;base64,'+png.toString('base64'),...size,engine:'vector-ink-v4' as const};
+    if(png.length>outputLimit)return fail('REMOVE_BG_OUTPUT_LIMIT',502);
+    return {bytes:png,mime:'image/png' as const,...size};
    }catch(error){if(error instanceof RemoveBgError)throw error;return fail('REMOVE_BG_INVALID_OUTPUT',502)}
   }finally{active--}
  };

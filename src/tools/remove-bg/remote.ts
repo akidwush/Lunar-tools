@@ -1,12 +1,14 @@
+import { readRasterResponse } from '../shared/raster-response';
 import {checkRasterFile,processingSize} from './raster';
 const INPUT_LIMIT=2_950_000;
 const OUTPUT_LIMIT=3_000_000;
+const STREAM_OUTPUT_LIMIT=14*1024*1024;
 export class VectorBgError extends Error{
  readonly code:string;
  constructor(code:string,message:string){super(message);this.code=code}
 }
 const messages:Record<string,string>={
- REMOVE_BG_PROVIDER_ACCESS:'Akses Vector AI tidak tersedia. Gunakan AI lokal.',
+ REMOVE_BG_PROVIDER_ACCESS:'Vector Ink menolak kredensial server. Gunakan AI lokal.',
  REMOVE_BG_RATE_LIMITED:'Batas Vector AI tercapai. Gunakan AI lokal atau coba nanti.',
  REMOVE_BG_PROVIDER_UNCONFIGURED:'Vector AI belum dikonfigurasi.',
  REMOVE_BG_OUTPUT_LIMIT:'Hasil Vector AI terlalu besar. Gunakan AI lokal.',
@@ -65,16 +67,26 @@ export async function runVectorBg(file:File,signal:AbortSignal){
   imageData='data:'+prepared.file.type+';base64,'+btoa(binary);
  }
  signal.throwIfAborted();
- let response:Response;try{response=await fetch('/api/tools/remove-bg/execute',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({imageData}),signal})}
+ let response:Response;try{response=await fetch('/api/tools/remove-bg/execute',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'image/*, application/json'},body:JSON.stringify({imageData}),signal})}
  catch(error){signal.throwIfAborted();throw remoteError('REMOVE_BG_UNAVAILABLE')}
- const value:unknown=await response.json().catch(()=>null);
- if(!value||typeof value!=='object')throw remoteError('REMOVE_BG_INVALID_OUTPUT');
- if(!response.ok)throw remoteError('error' in value&&typeof value.error==='string'?value.error:'REMOVE_BG_UNAVAILABLE');
- if(!('engine' in value)||value.engine!=='vector-ink-v4'||!('width' in value)||!('height' in value)||value.width!==prepared.width||value.height!==prepared.height||!('imageData' in value)||typeof value.imageData!=='string'||value.imageData.length>Math.ceil(OUTPUT_LIMIT*4/3)+64)throw remoteError('REMOVE_BG_INVALID_OUTPUT');
- const match=/^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(value.imageData);
- if(!match)throw remoteError('REMOVE_BG_INVALID_OUTPUT');
- const raw=atob(match[1]);if(!raw.length||raw.length>OUTPUT_LIMIT)throw remoteError('REMOVE_BG_OUTPUT_LIMIT');
- const bytes=Uint8Array.from(raw,char=>char.charCodeAt(0));const png=new Blob([bytes],{type:'image/png'});
+ const raster=response.ok?await readRasterResponse(response,STREAM_OUTPUT_LIMIT).catch(error=>{
+  signal.throwIfAborted();
+  throw remoteError(error instanceof Error&&error.message==='RASTER_TOO_LARGE'?'REMOVE_BG_OUTPUT_LIMIT':'REMOVE_BG_INVALID_OUTPUT');
+ }):null;
+ let png:Blob;
+ if(raster){
+  if(raster.blob.type!=='image/png'||raster.width!==prepared.width||raster.height!==prepared.height)throw remoteError('REMOVE_BG_INVALID_OUTPUT');
+  png=raster.blob;
+ }else{
+  const value:unknown=await response.json().catch(()=>null);
+  if(!value||typeof value!=='object')throw remoteError('REMOVE_BG_INVALID_OUTPUT');
+  if(!response.ok)throw remoteError('error' in value&&typeof value.error==='string'?value.error:'REMOVE_BG_UNAVAILABLE');
+  if(!('engine' in value)||value.engine!=='vector-ink-v4'||!('width' in value)||!('height' in value)||value.width!==prepared.width||value.height!==prepared.height||!('imageData' in value)||typeof value.imageData!=='string'||value.imageData.length>Math.ceil(OUTPUT_LIMIT*4/3)+64)throw remoteError('REMOVE_BG_INVALID_OUTPUT');
+  const match=/^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(value.imageData);
+  if(!match)throw remoteError('REMOVE_BG_INVALID_OUTPUT');
+  const raw=atob(match[1]);if(!raw.length||raw.length>OUTPUT_LIMIT)throw remoteError('REMOVE_BG_OUTPUT_LIMIT');
+  png=new Blob([Uint8Array.from(raw,char=>char.charCodeAt(0))],{type:'image/png'});
+ }
  const bitmap=await createImageBitmap(png).catch(()=>{throw remoteError('REMOVE_BG_INVALID_OUTPUT')});
  try{if(bitmap.width!==prepared.width||bitmap.height!==prepared.height)throw remoteError('REMOVE_BG_INVALID_OUTPUT')}
  finally{bitmap.close()}

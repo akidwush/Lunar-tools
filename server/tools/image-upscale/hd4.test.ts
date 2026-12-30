@@ -51,7 +51,8 @@ test('HD4 sends one exact source and returns decoded real dimensions and MIME, n
  };
  const out=await createHd4Engine(config,request)(data(input),signal);
  assert.equal(calls,1);assert.equal(out.actualScale,2.5);assert.equal(out.width,20);assert.equal(out.height,15);
- assert.equal(out.imageData,'data:image/webp;base64,'+output.toString('base64'));
+ assert.equal(out.mime,'image/webp');
+ assert.deepEqual(out.bytes,output);
 });
 test('HD4 rejects corrupt source without a provider call, rejects same-size output',async()=>{
  const input=await image(12,12);let calls=0;
@@ -102,7 +103,8 @@ test('authorized donor callable protocol submits source bytes once and decodes n
  });
  const result=await enhance(data(original),signal);
  assert.equal(calls,1);assert.equal(result.actualScale,2.5);
- assert.equal(result.imageData,'data:image/webp;base64,'+output.toString('base64'));
+ assert.equal(result.mime,'image/webp');
+ assert.deepEqual(result.bytes,output);
 });
 test('callable errors honor provider authentication and quota responses',async()=>{
  const original=await image(8,8);
@@ -126,5 +128,6 @@ test('official callable preserves JPEG input bytes, decodes output, and reports 
  });
  const result=await engine('data:image/jpeg;base64,'+input.toString('base64'),signal);
  assert.deepEqual([result.width,result.height,result.actualScale],[48,32,4]);
- assert.equal(result.imageData,data(output));
+ assert.equal(result.mime,'image/png');
+ assert.deepEqual(result.bytes,output);
 });

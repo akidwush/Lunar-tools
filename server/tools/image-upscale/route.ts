@@ -1,4 +1,5 @@
 import {createSecuredUpscaleEngine} from './secured-engine.ts';
+import {rasterDataUrl,type ToolResult} from '../image-result.ts';
 import type {ImageInput} from './providers/primary.ts';
 import {createHd4Engine,hd4Config,Hd4Error} from './hd4.ts';
 
@@ -11,7 +12,7 @@ export function upscaleAvailable(env:NodeJS.ProcessEnv=process.env){
  return upscaleMode(env)==='hd4'?!!hd4Config(env):env.UPSCALE_PROVIDER_AUTHORIZED==='true';
 }
 let hd4:ReturnType<typeof createHd4Engine>|undefined;
-export async function runImageUpscale(body:Record<string,unknown>,context:{signal:AbortSignal;ownerId?:string}){
+export async function runImageUpscale(body:Record<string,unknown>,context:{signal:AbortSignal;ownerId?:string;streamImage?:boolean}):Promise<ToolResult>{
  const owner=context.ownerId;
  if(!owner)return {status:401,body:{error:'TOOL_ACCESS_DENIED'}};
  if(!upscaleAvailable())return {status:503,body:{error:'SERVICE_UNAVAILABLE'}};
@@ -19,7 +20,11 @@ export async function runImageUpscale(body:Record<string,unknown>,context:{signa
   if(body.action!=='enhance-v4'||Object.keys(body).some(key=>key!=='action'&&key!=='imageData'))return {status:400,body:{error:'HD4_INPUT_INVALID'}};
   const config=hd4Config();if(!config)return {status:503,body:{error:'SERVICE_UNAVAILABLE'}};
   hd4??=createHd4Engine(config);
-  try{return {status:200,body:await hd4(body.imageData,context.signal)}}
+  try{
+   const image=await hd4(body.imageData,context.signal,context.streamImage);
+   if(context.streamImage)return {status:200,image};
+   return {status:200,body:{state:'success',engine:'hd4',imageData:rasterDataUrl(image),width:image.width,height:image.height,actualScale:image.actualScale}};
+  }
   catch(e){return {status:e instanceof Hd4Error?e.status:context.signal.aborted?499:502,body:{error:e instanceof Hd4Error?e.code:'HD4_REQUEST_FAILED'}}}
  }
  engine??=createSecuredUpscaleEngine();

@@ -1,13 +1,25 @@
 import {useEffect,useRef,useState} from 'react';
 import {Download,ImagePlus,RotateCcw} from 'lucide-react';
 import {ImageZoom,useImagePreview} from '../shared/image-preview';
+import {useUrl} from '../shared/Local';
+import {readRasterResponse} from '../shared/raster-response';
 import {markDownload} from '../../platform/library';
 import '../shared/image-workspace.css';
 import './styles.css';
+type Result={width:number;height:number;actualScale?:number}&({imageData:string}|{blob:Blob});
+const HD4_MAX_PIXELS=4096*4096;
+const HD4_MAX_BYTES=24*1024*1024;
+
+async function resultJson(response:Response):Promise<Record<string,unknown>>{
+ const data:unknown=await response.json().catch(()=>null);
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Permintaan tidak dapat diproses.');
+ return Object.fromEntries(Object.entries(data));
+}
+
 export default function ToolPage(){
  const [file,setFile]=useState<File|null>(null),[preview,setPreview]=useState(''),[dimensions,setDimensions]=useState<{width:number;height:number}|null>(null);
  const [scale,setScale]=useState(4),[style,setStyle]=useState('art'),[noise,setNoise]=useState(1),[split,setSplit]=useState(50);
- const [result,setResult]=useState<{imageData:string;width:number;height:number;actualScale?:number}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [result,setResult]=useState<Result|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [mode,setMode]=useState<'legacy'|'hd4'>('hd4');
  const [service,setService]=useState<'loading'|'ready'|'disabled'|'error'>('loading');
  const [configAttempt,retryConfig]=useState(0);
@@ -26,16 +38,17 @@ export default function ToolPage(){
  },[configAttempt]);
  const picker=useRef<HTMLInputElement>(null);
  const viewport=useImagePreview(Boolean(preview));
+ const binaryUrl=useUrl(result&&'blob' in result?result.blob:undefined);
+ const resultUrl=result&&'imageData' in result?result.imageData:binaryUrl;
  function reset(){setFile(null);setDimensions(null);setResult(null);setError('');setScale(4);setStyle('art');setNoise(1);setSplit(50);viewport.fit();if(picker.current)picker.current.value='';}
  const controller=useRef<AbortController|null>(null);
  useEffect(()=>()=>{controller.current?.abort()},[]);
  useEffect(()=>{if(!file){setPreview('');return;}const url=URL.createObjectURL(file);setPreview(url);return ()=>URL.revokeObjectURL(url)},[file]);
  function select(next:File|undefined){if(!next)return;viewport.fit();setSplit(50);setError('');setResult(null);setDimensions(null);if(!['image/jpeg','image/png','image/webp'].includes(next.type)||next.size>(mode==='hd4'?2_500_000:3_000_000)){setFile(null);setError('Pilih JPG, PNG atau WebP maksimal '+(mode==='hd4'?'2,5':'3')+' MB.');return;}setFile(next);}
- async function execute(body:Record<string,unknown>,signal:AbortSignal):Promise<Record<string,unknown>>{
-  const response=await fetch('/api/tools/image-upscale/execute',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
-  const data:unknown=await response.json();if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Permintaan tidak dapat diproses.');
+ async function execute(body:Record<string,unknown>,signal:AbortSignal,accept='application/json'){
+  const response=await fetch('/api/tools/image-upscale/execute',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:accept},body:JSON.stringify(body),signal});
   if(!response.ok){
-   const code='error' in data?data.error:undefined;
+   const {error:code}=await resultJson(response);
    const messages:Record<string,string>={
     HD4_NO_DIMENSION_GAIN:'Vector Ink belum menghasilkan resolusi lebih tinggi.',
     HD4_RATE_LIMITED:'Batas permintaan Vector Ink tercapai. Coba lagi nanti.',
@@ -54,7 +67,7 @@ export default function ToolPage(){
    };
    throw Error(typeof code==='string'&&Object.hasOwn(messages,code)?messages[code]:'Permintaan tidak dapat diproses.');
   }
-  return Object.fromEntries(Object.entries(data));
+  return response;
  }
  async function process(){
   if(!file||!dimensions||busy||service!=='ready')return;
@@ -65,20 +78,33 @@ export default function ToolPage(){
    abort.signal.throwIfAborted();
    if(mode==='hd4'){
     if(file.size>2_500_000)throw Error('Pilih gambar maksimal 2,5 MB.');
-    const data=await execute({action:'enhance-v4',imageData},abort.signal);
-    if(data.state!=='success'||data.engine!=='hd4'||typeof data.imageData!=='string'||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(data.imageData)||typeof data.width!=='number'||typeof data.height!=='number'||!Number.isSafeInteger(data.width)||!Number.isSafeInteger(data.height)||data.width<1||data.height<1||data.width*data.height>16_000_000||Math.min(data.width/dimensions.width,data.height/dimensions.height)<1.05||typeof data.actualScale!=='number'||!Number.isFinite(data.actualScale)||Math.abs(data.actualScale-Math.min(data.width/dimensions.width,data.height/dimensions.height))>.0001)throw Error('Hasil HD4 tidak valid.');
+    const response=await execute({action:'enhance-v4',imageData},abort.signal,'image/*, application/json');
+    const raster=await readRasterResponse(response,HD4_MAX_BYTES).catch(error=>{
+     abort.signal.throwIfAborted();
+     throw Error(error instanceof Error&&error.message==='RASTER_TOO_LARGE'?'Hasil terlalu besar. Pilih gambar yang lebih kecil.':'Unduhan hasil HD4 tidak lengkap atau tidak valid.');
+    });
+    if(raster){
+     const actualScale=Math.min(raster.width/dimensions.width,raster.height/dimensions.height);
+     if(raster.width*raster.height>HD4_MAX_PIXELS||actualScale<1.05)throw Error('Hasil HD4 tidak valid.');
+     abort.signal.throwIfAborted();
+     setResult({...raster,actualScale:Number(actualScale.toFixed(4))});
+     return;
+    }
+    const data=await resultJson(response);
+    if(data.state!=='success'||data.engine!=='hd4'||typeof data.imageData!=='string'||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(data.imageData)||typeof data.width!=='number'||typeof data.height!=='number'||!Number.isSafeInteger(data.width)||!Number.isSafeInteger(data.height)||data.width<1||data.height<1||data.width*data.height>HD4_MAX_PIXELS||Math.min(data.width/dimensions.width,data.height/dimensions.height)<1.05||typeof data.actualScale!=='number'||!Number.isFinite(data.actualScale)||Math.abs(data.actualScale-Math.min(data.width/dimensions.width,data.height/dimensions.height))>.0001)throw Error('Hasil HD4 tidak valid.');
     setResult({imageData:data.imageData,width:data.width,height:data.height,actualScale:data.actualScale});
     return;
    }
-   const job=await execute({action:'create',imageData,fileName:file.name,...dimensions,scale,style,noise},abort.signal);
+   const job=await resultJson(await execute({action:'create',imageData,fileName:file.name,...dimensions,scale,style,noise},abort.signal));
    if(typeof job.id!=='string')throw Error('Pekerjaan tidak tersedia.');
-   const data=await execute({action:'status',id:job.id},abort.signal);
+   const data=await resultJson(await execute({action:'status',id:job.id},abort.signal));
    if(data.state!=='success'||typeof data.imageData!=='string'||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(data.imageData)||data.width!==dimensions.width*scale||data.height!==dimensions.height*scale)throw Error('Hasil belum tersedia atau pemrosesan gagal.');
    setResult({imageData:data.imageData,width:dimensions.width*scale,height:dimensions.height*scale});
   }catch(e){if(!abort.signal.aborted)setError(e instanceof Error?e.message:'Pemrosesan gagal.');}
   finally{if(controller.current===abort){controller.current=null;setBusy(false);}}
  }
- const downloadName='upscale.'+(result?.imageData.startsWith('data:image/jpeg')?'jpg':result?.imageData.startsWith('data:image/webp')?'webp':'png');
+ const resultMime=result&&'blob' in result?result.blob.type:resultUrl?.split(/[;:]/)[1];
+ const downloadName='upscale.'+(resultMime==='image/jpeg'?'jpg':resultMime==='image/webp'?'webp':'png');
  return <section className="upscale-page image-workspace">
  <input ref={picker} type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={busy} onChange={e=>{select(e.target.files?.[0]);e.target.value='';}}/>
  {(mode==='hd4'||file)&&<div className="image-workspace-header">
@@ -93,8 +119,8 @@ export default function ToolPage(){
     onError={()=>{setDimensions(null);setError('Gambar tidak dapat dibuka. Pilih file lain.');}}
     onLoad={e=>setDimensions({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})}/>
   </div>:<button className="image-workspace-upload" disabled={busy} onClick={()=>picker.current?.click()}><ImagePlus size={27} aria-hidden="true"/><span>Pilih gambar</span><small>JPG, PNG, WebP · Maks. {mode==='hd4'?'2,5':'3'} MB</small></button>}
-  {result&&<div className="upscale-result-window" style={{clipPath:'inset(0 '+(100-split)+'% 0 0)'}}>
-   <div className="image-workspace-image-layer" style={viewport.style}><img draggable={false} src={result.imageData} alt="Hasil perbesar"/></div>
+  {resultUrl&&<div className="upscale-result-window" style={{clipPath:'inset(0 '+(100-split)+'% 0 0)'}}>
+   <div className="image-workspace-image-layer" style={viewport.style}><img draggable={false} src={resultUrl} alt="Hasil perbesar"/></div>
   </div>}
   {result&&split>0&&split<100&&<span className="upscale-split-line" style={{insetInlineStart:split+'%'}} aria-hidden="true"/>}
  </div>
@@ -122,6 +148,6 @@ export default function ToolPage(){
  <div className="image-workspace-actions">
   <button className={result?'':'image-workspace-primary'} disabled={!dimensions||busy||service!=='ready'} onClick={()=>void process()}>{busy?'Memproses…':mode==='hd4'?'Tingkatkan gambar':'Perbesar gambar '+scale+'×'}</button>
   {busy&&<button onClick={()=>controller.current?.abort()}>Batalkan</button>}
-  {result&&<a className="image-workspace-primary" download={downloadName} href={result.imageData} onClick={()=>markDownload(downloadName)}><Download size={18} aria-hidden="true"/>Unduh</a>}
+  {resultUrl&&<a className="image-workspace-primary" download={downloadName} href={resultUrl} onClick={()=>markDownload(downloadName)}><Download size={18} aria-hidden="true"/>Unduh</a>}
  </div></section>
 }

@@ -1,6 +1,7 @@
 import {isIP} from 'node:net';
-import {decodeImage,INPUT_PIXELS,OUTPUT_PIXELS} from './decoder.ts';
+import {decodeImage,INPUT_PIXELS,HD4_OUTPUT_PIXELS} from './decoder.ts';
 import {VECTOR_INK_UPSCALE,vectorInkImageTransport} from '../vector-ink-image-transport.ts';
+import type {RasterResult} from '../image-result.ts';
 import type {Mime} from './providers/primary.ts';
 
 export const HD4_MAX_INPUT=2_500_000;
@@ -9,9 +10,10 @@ export class Hd4Error extends Error {
  readonly code:string;readonly status:number;
  constructor(code:string,status:number){super(code);this.code=code;this.status=status}
 }
-const MAX_CALLABLE_BYTES=Math.ceil(HD4_MAX_OUTPUT*4/3)+65_536;
+export const HD4_MAX_STREAM_OUTPUT=24*1024*1024;
+const callableLimit=(bytes:number)=>Math.ceil(bytes*4/3)+65_536;
 export type Hd4Config={endpoint:string;token?:string;protocol?:'binary'|'callable'};
-export type Hd4Result={state:'success';imageData:string;width:number;height:number;actualScale:number;engine:'hd4'};
+export type Hd4Result=RasterResult&{actualScale:number};
 const reject=(code:string,status=400):never=>{throw new Hd4Error(code,status)};
 
 /** Operator must have provider permission. The owner-confirmed donor callable
@@ -54,7 +56,7 @@ function sniffResult(bytes:Buffer):Mime{
 function record(value:unknown):Record<string,unknown>|null{
  return value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value)):null;
 }
-function parseCallable(bytes:Buffer):Buffer{
+function parseCallable(bytes:Buffer,maxOutput:number):Buffer{
  let root:Record<string,unknown>|null;
  try{root=record(JSON.parse(bytes.toString('utf8')))}catch{return reject('HD4_OUTPUT_FORMAT',502)}
  if(!root)return reject('HD4_OUTPUT_FORMAT',502);
@@ -73,14 +75,16 @@ function parseCallable(bytes:Buffer):Buffer{
  const candidate=(fields?.b64_json??fields?.base64)??(typeof img==='string'?img:entry.b64_json);
  if(typeof candidate!=='string')return reject('HD4_OUTPUT_FORMAT',502);
  const encoded=candidate.trim();
- if(encoded.length>Math.ceil(HD4_MAX_OUTPUT*4/3)+4||! /^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return reject('HD4_OUTPUT_FORMAT',502);
+ if(encoded.length>Math.ceil(maxOutput*4/3)+4)return reject('HD4_OUTPUT_LIMIT',502);
+ if(!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return reject('HD4_OUTPUT_FORMAT',502);
  const decoded=Buffer.from(encoded,'base64');
- if(!decoded.length||decoded.length>HD4_MAX_OUTPUT||decoded.toString('base64').replace(/=+$/,'')!==encoded.replace(/=+$/,''))return reject('HD4_OUTPUT_LIMIT',502);
+ if(decoded.length>maxOutput)return reject('HD4_OUTPUT_LIMIT',502);
+ if(!decoded.length||decoded.toString('base64').replace(/=+$/,'')!==encoded.replace(/=+$/,''))return reject('HD4_OUTPUT_FORMAT',502);
  return decoded;
 }
-export function createHd4Engine(config:Hd4Config,request=vectorInkImageTransport(config.endpoint,VECTOR_INK_UPSCALE,config.protocol==='callable'?MAX_CALLABLE_BYTES:HD4_MAX_OUTPUT), decode=decodeImage) {
+export function createHd4Engine(config:Hd4Config,request=vectorInkImageTransport(config.endpoint,VECTOR_INK_UPSCALE,config.protocol==='callable'?callableLimit(HD4_MAX_STREAM_OUTPUT):HD4_MAX_STREAM_OUTPUT), decode=decodeImage) {
  let inflight=0;
- return async function enhance(source:unknown,signal:AbortSignal):Promise<Hd4Result>{
+ return async function enhance(source:unknown,signal:AbortSignal,streamImage=false):Promise<Hd4Result>{
   signal.throwIfAborted();
   const input=parseSource(source);
   const bounded=AbortSignal.any([signal,AbortSignal.timeout(55_000)]);
@@ -92,7 +96,8 @@ export function createHd4Engine(config:Hd4Config,request=vectorInkImageTransport
    catch{return reject('HD4_INPUT_INVALID',415);}
    bounded.throwIfAborted();
    const callable=config.protocol==='callable';
-   const responseLimit=callable?MAX_CALLABLE_BYTES:HD4_MAX_OUTPUT;
+   const outputLimit=streamImage?HD4_MAX_STREAM_OUTPUT:HD4_MAX_OUTPUT;
+   const responseLimit=callable?callableLimit(outputLimit):outputLimit;
    const headers:Record<string,string>={Accept:callable?'application/json':'image/png, image/jpeg, image/webp','Content-Type':'application/json'};
    if(config.token)headers.Authorization='Bearer '+config.token;
    let response:Response;
@@ -115,17 +120,17 @@ export function createHd4Engine(config:Hd4Config,request=vectorInkImageTransport
    }finally{await reader.cancel().catch(()=>undefined);reader.releaseLock();}
    if(!length)return reject('HD4_OUTPUT_FORMAT',502);
    const raw=Buffer.concat(chunks);
-   const bytes=callable?parseCallable(raw):raw;
+   const bytes=callable?parseCallable(raw,outputLimit):raw;
    const detected=sniffResult(bytes);
    if(mime&&mime!==detected)return reject('HD4_OUTPUT_INVALID',502);
    mime=detected;
    let after:{width:number;height:number};
-   try{after=await decode(bytes,mime,bounded,OUTPUT_PIXELS);}
+   try{after=await decode(bytes,mime,bounded,HD4_OUTPUT_PIXELS);}
    catch{return reject('HD4_OUTPUT_INVALID',502);}
    bounded.throwIfAborted();
    const actualScale=Math.min(after.width/before.width,after.height/before.height);
    if(actualScale<1.05)return reject('HD4_NO_DIMENSION_GAIN',422);
-   return {state:'success',imageData:'data:'+mime+';base64,'+bytes.toString('base64'),width:after.width,height:after.height,actualScale:Number(actualScale.toFixed(4)),engine:'hd4'};
+   return {bytes,mime,width:after.width,height:after.height,actualScale:Number(actualScale.toFixed(4))};
   }finally{inflight--;}
  };
 }

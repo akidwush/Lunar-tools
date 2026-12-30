@@ -19,6 +19,14 @@ const STAGES: Record<Exclude<Stage, 'idle'>, string> = {
   vector: 'Memproses dengan Vector AI…',
 };
 
+const vectorConfigMessages:Record<string,string>={
+  authorization:'Server belum membaca REMOVE_BG_PROVIDER_AUTHORIZED=true.',
+  token:'Server belum membaca token Vector Ink (REMOVE_BG_PROVIDER_TOKEN).',
+  uid:'Server belum membaca UID Vector Ink (REMOVE_BG_PROVIDER_UID).',
+  credentials:'Format token atau UID Vector Ink tidak valid.',
+  endpoint:'URL Vector Ink di server tidak valid.',
+};
+
 export default function RemoveBackground() {
   const [selection, setSelection] = useState<{ file: File; needsResize: boolean }>();
   const [result, setResult] = useState<Result>();
@@ -28,6 +36,7 @@ export default function RemoveBackground() {
   const [editorAvailable, setEditorAvailable] = useState(false);
   const [vectorStatus,setVectorStatus]=useState<'loading'|'ready'|'disabled'|'error'>('loading');
   const [configAttempt,retryConfig]=useState(0);
+  const [vectorConfigMessage,setVectorConfigMessage]=useState('');
   const [selectedMode,setSelectedMode]=useState<'vector'|'local'>();
   const mode=vectorStatus==='ready'?(selectedMode??'vector'):'local';
   const [resultEngine,setResultEngine]=useState<'vector'|'local'>('local');
@@ -63,7 +72,10 @@ export default function RemoveBackground() {
       if(!response.ok)throw Error();
       const data:unknown=await response.json();
       if(!data||typeof data!=='object'||!('vectorAiAvailable' in data)||typeof data.vectorAiAvailable!=='boolean')throw Error();
-      if(!abort.signal.aborted)setVectorStatus(data.vectorAiAvailable?'ready':'disabled');
+      if(abort.signal.aborted)return;
+      const reason='reason' in data&&typeof data.reason==='string'?data.reason:'';
+      setVectorConfigMessage(Object.hasOwn(vectorConfigMessages,reason)?vectorConfigMessages[reason]:'');
+      setVectorStatus(data.vectorAiAvailable?'ready':'disabled');
     }).catch(()=>{if(!abort.signal.aborted)setVectorStatus('error')});
     return()=>abort.abort();
   },[configAttempt]);
@@ -186,7 +198,7 @@ export default function RemoveBackground() {
       </div>
       {sourceUrl&&<ImageZoom preview={viewport}/>}
       {vectorStatus!=='ready'&&<div className="image-workspace-status">
-        <p role="status">{vectorStatus==='loading'?'Memeriksa Vector Ink…':vectorStatus==='error'?'Status Vector Ink gagal dimuat.':'Vector Ink belum aktif di server ini.'}</p>
+        <p role="status">{vectorStatus==='loading'?'Memeriksa Vector Ink…':vectorStatus==='error'?'Status Vector Ink gagal dimuat.':vectorConfigMessage||'Vector Ink belum aktif di server ini.'}</p>
         {vectorStatus!=='loading'&&<button type="button" disabled={stage!=='idle'} onClick={()=>{setVectorStatus('loading');retryConfig(n=>n+1);}}>Cek lagi</button>}
       </div>}
       {error&&<p className="image-workspace-error" role="alert">{error}</p>}
