@@ -1,3 +1,4 @@
+import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useRef, useState } from 'react';
 import { Studio, useUrl } from '../shared/Local';
 import { dimensions, type Settings } from './engine';
@@ -146,8 +147,7 @@ export default function ImagePng() {
     <Studio title="Image to PNG">
       <label>
         JPG, PNG, WebP · 15 MB · 8 MP
-        <input
-          type="file"
+        <ToolFileInput
           accept="image/jpeg,image/png,image/webp"
           disabled={busy}
           onChange={(e) => {

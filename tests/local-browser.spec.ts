@@ -1566,6 +1566,8 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   await page.setViewportSize({ width: 390, height: 844 });
   const session = await context.newCDPSession(page);
   await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number; id: number }[]) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: points });
   await page.addInitScript(() => {
     const getter = HTMLCanvasElement.prototype.getContext;
     const getContext = function (this: HTMLCanvasElement, kind: string, attrs?: WebGLContextAttributes) {
@@ -1575,7 +1577,23 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
     Object.defineProperty(globalThis, 'VideoEncoder', { value: undefined, configurable: true });
   });
   await open(page, 'motion-2d');
-  await page.locator('input[name=assets]').setInputFiles({
+  const assets = page.getByLabel('ZIP layer atau PNG transparan');
+  const fileControl = assets.locator('..');
+  await expect(fileControl.getByText('Pilih file', { exact: true })).toBeVisible();
+  await expect(assets).toHaveCSS('opacity', '0');
+  await assets.focus();
+  await expect(fileControl).toHaveCSS('outline-width', '2px');
+  const uploadBox = await fileControl.boundingBox();
+  if (!uploadBox) throw Error('Kontrol unggah tidak terlihat.');
+  const choosing = page.waitForEvent('filechooser', { timeout: 10000 });
+  await touch('touchStart', [{
+    id: 10,
+    x: Math.round(uploadBox.x + uploadBox.width / 2),
+    y: Math.round(uploadBox.y + uploadBox.height / 2),
+  }]);
+  await touch('touchEnd', []);
+  const picker = await choosing;
+  await picker.setFiles({
     name: 'character.zip', mimeType: 'application/zip', buffer: await motionFixture(),
   });
   await expect(page.getByText('160 × 180 px · 7 layer')).toBeVisible();
@@ -1625,8 +1643,6 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   if (!coords) throw Error('Pratinjau tidak terlihat.');
   const { x, y, width, height } = coords;
   const center = { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number; id: number }[]) =>
-    session.send('Input.dispatchTouchEvent', { type, touchPoints: points });
   const pair = (radius: number) => [{ x: center.x - radius, y: center.y - 40, id: 1 },
     { x: center.x + radius, y: center.y - 40, id: 2 }];
   await touch('touchStart', pair(28));

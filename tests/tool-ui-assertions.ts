@@ -11,7 +11,7 @@ export async function expectToolSurface(workspace: Locator, name: string) {
       return color;
     }));
 
-    const controls = 'button,a[href],input:not([type=hidden]),select,textarea,summary';
+    const controls = 'button,a[href],input:not([type=hidden]),select,textarea,summary,.tool-file';
     const artwork = 'svg,canvas,iframe,video,.motion-point,.smart-cutout-stage span';
     const issues: string[] = [];
     for (const element of root.querySelectorAll('*')) {
@@ -39,12 +39,7 @@ export async function expectToolSurface(workspace: Locator, name: string) {
         issues.push(`${description}: fill not from dashboard (${style.backgroundColor})`);
       }
       if (bounds.width < 43.9 || bounds.height < 43.9) issues.push(`${description}: smaller than 44 × 44`);
-      if (element.matches('input[type=file]')) {
-        const picker = getComputedStyle(element, '::file-selector-button');
-        if (picker.borderTopWidth !== '0px' || !fills.has(picker.backgroundColor)) {
-          issues.push(`${description}: unstyled file-picker button`);
-        }
-      }
+      if (element.matches('input[type=file]')) issues.push(`${description}: browser file button is visible`);
     }
     return issues;
   });
