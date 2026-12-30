@@ -2147,6 +2147,9 @@ test('banner plays a short video above the shortcuts and falls back after media 
   expect(frame.width/frame.height).toBeCloseTo(16/9,2);
   expect(shortcuts.y).toBeGreaterThan(frame.y+frame.height-1);
   await page.screenshot({path:'artifacts/local/banner-video-390.png'});
+  await page.setViewportSize({width:1440,height:900});
+  await expect(video).toHaveJSProperty('paused',false);
+  await page.screenshot({path:'artifacts/local/banner-video-1440.png'});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.reload();
   await expect(video).toHaveJSProperty('paused',true);
@@ -2156,7 +2159,7 @@ test('banner plays a short video above the shortcuts and falls back after media 
   await expect(hero.locator('img')).toHaveJSProperty('naturalWidth',1280);
 });
 
-test('banner falls back to mute, unlocks on a real tap, and stops on navigation', async () => {
+test('banner unlocks audio on tap, keeps playing through touch scroll, and stops on navigation', async () => {
   const browser=await chromium.launch({args:['--autoplay-policy=user-gesture-required']});
   try {
     const page=await browser.newPage({isMobile:true,hasTouch:true});
@@ -2172,7 +2175,7 @@ test('banner falls back to mute, unlocks on a real tap, and stops on navigation'
         return play.call(this);
       };
     });
-    await page.setViewportSize({ width:390, height:844 });
+    await page.setViewportSize({ width:390, height:520 });
     await page.emulateMedia({ reducedMotion:'no-preference' });
     const errors:string[]=[];
     page.on('pageerror', error => errors.push(error.message));
@@ -2188,6 +2191,29 @@ test('banner falls back to mute, unlocks on a real tap, and stops on navigation'
     await page.getByRole('searchbox',{name:'Cari tools'}).tap();
     await expect(media).toHaveJSProperty('muted',false);
     expect(await media.evaluate((video:HTMLVideoElement)=>video.currentTime)).toBeGreaterThanOrEqual(before);
+
+    await media.evaluate((video:HTMLVideoElement)=>{
+      video.addEventListener('pause',()=>{video.dataset.pausedDuringScroll='true';},{once:true});
+    });
+    const cdp=await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:195,y:425}]});
+    for(const y of [385,320,245,170,90,30]) {
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:195,y}]});
+    }
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await expect.poll(()=>media.evaluate(video=>video.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
+    await expect(media).toHaveJSProperty('paused',false);
+    const scrolledTime=await media.evaluate((video:HTMLVideoElement)=>video.currentTime);
+    await expect.poll(()=>media.evaluate((video:HTMLVideoElement)=>video.currentTime)).not.toBe(scrolledTime);
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await expect(media).toBeInViewport({ratio:.5});
+    await expect(media).not.toHaveAttribute('data-paused-during-scroll');
+    await expect(media).toHaveJSProperty('muted',false);
+
+    await page.getByRole('searchbox',{name:'Cari tools'}).fill('QR');
+    await expect(media).toHaveJSProperty('paused',true);
+    await page.getByRole('button',{name:'Bersihkan pencarian'}).click();
+    await expect(media).toHaveJSProperty('paused',false);
     await media.evaluate((video:HTMLVideoElement)=>video.pause());
     await page.getByRole('searchbox',{name:'Cari tools'}).fill('QR');
     await page.getByRole('button',{name:'Bersihkan pencarian'}).click();
