@@ -16,17 +16,18 @@ type Props = {
 
 const DEFAULT_BANNER = '/lunar-banner.svg';
 
-function Hero({ video, banner }: { video?: string; banner?: string }) {
+function Hero({ video, banner, hidden }: { video?: string; banner?: string; hidden: boolean }) {
   const [videoFailed,setVideoFailed]=useState(false);
   const [bannerFailed,setBannerFailed]=useState(false);
   const player=useRef<HTMLVideoElement>(null);
+  const syncHidden=useRef<((hidden: boolean) => void) | null>(null);
   const poster=(!bannerFailed&&banner)||DEFAULT_BANNER;
   useEffect(()=>{
     const currentPlayer = player.current;
     if (!currentPlayer) return;
     const element = currentPlayer;
     const motion=matchMedia('(prefers-reduced-motion: reduce)');
-    let visible = false;
+    let hiddenBySearch = true;
     let active = true;
     let resume = true;
     let autoMuted = false;
@@ -35,7 +36,7 @@ function Hero({ video, banner }: { video?: string; banner?: string }) {
     let lifecyclePause = false;
     let attempt = 0;
 
-    const canPlay = () => visible && !document.hidden && !motion.matches;
+    const canPlay = () => !hiddenBySearch && !document.hidden && !motion.matches;
     function setMuted(muted: boolean) {
       automaticMute = muted;
       element.muted = muted;
@@ -80,11 +81,10 @@ function Hero({ video, banner }: { video?: string; banner?: string }) {
         if (canPlay() && resume) void element.play().catch(() => {});
       });
     }
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting && entry.intersectionRatio >= .5;
+    syncHidden.current = (hidden) => {
+      hiddenBySearch = hidden;
       sync();
-    }, { threshold: .5 });
-    observer.observe(element);
+    };
     const onPlay = () => { resume = true; };
     element.addEventListener('play', onPlay);
     element.addEventListener('pause', onPause);
@@ -95,7 +95,7 @@ function Hero({ video, banner }: { video?: string; banner?: string }) {
     document.addEventListener('visibilitychange', sync);
     return () => {
       active = false;
-      observer.disconnect();
+      syncHidden.current = null;
       element.removeEventListener('play', onPlay);
       element.removeEventListener('pause', onPause);
       element.removeEventListener('volumechange', onVolume);
@@ -106,7 +106,15 @@ function Hero({ video, banner }: { video?: string; banner?: string }) {
       element.pause();
     };
   },[video,videoFailed]);
-  return <section className="hero launcher-banner" aria-label="Banner website" data-no-swipe>
+  useEffect(() => {
+    let cancelled = false;
+    // Apply after the media listeners are mounted, including after Strict Mode's effect replay.
+    queueMicrotask(() => {
+      if (!cancelled) syncHidden.current?.(hidden);
+    });
+    return () => { cancelled = true; };
+  }, [hidden, video, videoFailed]);
+  return <section className="hero launcher-banner" aria-label="Banner website" data-no-swipe hidden={hidden}>
     {video&&!videoFailed ? <video ref={player} src={video} poster={poster} controls loop playsInline preload="metadata" onError={()=>setVideoFailed(true)}/>
       : <img src={poster} alt="" referrerPolicy="no-referrer" onError={()=>{if(poster!==DEFAULT_BANNER)setBannerFailed(true)}}/>}
   </section>;
@@ -162,7 +170,7 @@ export default function Dashboard({catalog,error,retry,settings,videoUrl,heading
         <ul className="launcher-grid launcher-grid-four" aria-label="Terakhir digunakan">{recently.map(t=><LauncherTile key={t.id} tool={t} onOpen={openTool}/>)}</ul></section>}
       {groups.map(g=><section key={g.id} className="launcher-group"><h2>{g.name}</h2><ul className="launcher-grid launcher-grid-four" aria-label={'Kategori '+g.name}>{g.tools.map(t=><LauncherTile key={t.id} tool={t} onOpen={openTool}/>)}</ul></section>)}
     </>:<>
-      <div hidden={!!query}><Hero key={(settings.video||videoUrl||'')+'|'+(settings.banner||'')} video={settings.video||videoUrl||undefined} banner={settings.banner}/></div>
+      <Hero key={(settings.video||videoUrl||'')+'|'+(settings.banner||'')} video={settings.video||videoUrl||undefined} banner={settings.banner} hidden={!!query}/>
       {!query&&shortcuts.length>0&&<div className="launcher-shortcuts" aria-label="Tool utama">
         {shortcuts.map((tool,index)=><button key={tool.id} type="button" className={'launcher-shortcut'+(index===1?' launcher-shortcut-primary':'')} onClick={()=>openTool(tool.id)} aria-label={tool.name}><ToolGlyph id={tool.id}/><span>{tool.name}</span></button>)}
       </div>}
