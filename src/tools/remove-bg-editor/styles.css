@@ -8,10 +8,6 @@
   gap: 6px;
 }
 .editor-options button { flex: 1 0 auto; }
-section.remove-bg-editor :is(.editor-options, .editor-edge-options) button[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
 .editor-edge-options {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -39,10 +35,6 @@ section.remove-bg-editor .editor-edge-options button { padding-inline: 3px; }
   justify-content: center;
   align-items: center;
   gap: 8px;
-}
-section.remove-bg-editor .editor-toolbar > button[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
 }
 
 .image-workspace-canvas.editor-stage {

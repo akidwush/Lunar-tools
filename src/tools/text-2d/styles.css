@@ -7,8 +7,8 @@
   display: block;
   width: min(100%, 65dvh);
   margin-inline: auto;
-  background: #000;
-  border-radius: 8px;
+  background: var(--canvas);
+  border-radius: var(--launch-control-radius);
   font-family: 'Lunar Animation Noto', sans-serif;
 }
 .text-2d-timeline {

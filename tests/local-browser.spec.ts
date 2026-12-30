@@ -2,6 +2,7 @@ import { chromium, test, expect, type FileChooser, type Locator, type Page } fro
 import { psdFixture, psd16Fixture } from '../src/tools/anime-layer-splitter/fixture';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
+import { expectToolSurface } from './tool-ui-assertions';
 import { implementedTools } from '../server/tools/manifest';
 test.use({ reducedMotion: 'reduce' });
 async function open(page: Page, id: string) {
@@ -125,7 +126,7 @@ test('Web Enkripsi exports and reopens HTML locally as source text', async ({ pa
   await page.setViewportSize({width:1440,height:900});
   await page.screenshot({path:'artifacts/local/web-encryption-1440.png',fullPage:true});
 });
-for (const [width,height] of [[320,640],[360,800],[390,844],[412,915],[430,932],[844,390],[1440,900]]) {
+for (const [width,height] of [[320,640],[360,800],[390,844],[412,915],[430,932],[768,1024],[844,390],[1440,900]]) {
   const capture = width === 360 || width === 1440;
   const half = Math.ceil(implementedTools.length / 2);
   const groups = capture ? [implementedTools.slice(0, half), implementedTools.slice(half)] : [implementedTools];
@@ -152,6 +153,7 @@ for (const [width,height] of [[320,640],[360,800],[390,844],[412,915],[430,932],
           ),
           t.id,
         ).toBe(true);
+        await expectToolSurface(page.locator('.route-workspace'), t.id);
         if (capture)
           await page.screenshot({ path: 'artifacts/local/' + t.id + '-' + width + '.png', fullPage: true });
       }
@@ -893,10 +895,17 @@ test('SVG → Alight XML previews and exports the selected modes and settings', 
   await expect(page.getByRole('button',{name:'Unduh XML'})).toHaveCount(0);
   await expect(page.getByAltText('Pratinjau layer Alight XML')).toHaveCount(0);
   const mode = page.getByLabel('Mode konversi');
-  await expect(mode).toHaveCSS('background-image',/data:image\/svg/);
+  await expect(mode).toHaveCSS('border-top-width', '0px');
+  const preview = page.getByAltText('Pratinjau SVG asli');
+  await expect(preview).toHaveCSS('object-fit', 'contain');
+  await page.getByRole('button', { name: 'Perbesar zoom' }).click();
+  await expect(page.getByLabel('Tingkat zoom')).toHaveText('125%');
+  await page.getByRole('button', { name: 'Sesuaikan canvas' }).click();
+  await expect(page.getByLabel('Tingkat zoom')).toHaveText('100%');
   if(await mode.evaluate(()=>CSS.supports('appearance','base-select'))){
     await expect(mode).toHaveCSS('appearance','base-select');
-    expect(await mode.evaluate(el=>getComputedStyle(el,'::picker(select)').borderTopStyle)).toBe('solid');
+    expect(await mode.evaluate(el => getComputedStyle(el, '::picker(select)').borderTopWidth)).toBe('0px');
+    expect(await mode.evaluate(el => getComputedStyle(el, '::picker-icon').maskImage)).toMatch(/data:image/);
   }
   await page.getByRole('button',{name:'Buat XML'}).click();
   await expect(page.getByText('4 bentuk')).toBeVisible();
@@ -910,6 +919,7 @@ test('SVG → Alight XML previews and exports the selected modes and settings', 
   await page.getByLabel('FPS').fill('60');
   await page.getByLabel('Durasi (ms)').fill('3000');
   await page.locator('summary').click();
+  await expectToolSurface(page.locator('.route-workspace'), 'SVG XML open layers');
   await page.getByLabel('Nama layer 2').fill('Bulan');
   await page.getByLabel('Sertakan layer 4').uncheck();
   await expect(page.getByRole('button', { name: 'Unduh XML' })).toHaveCount(0);
@@ -931,6 +941,12 @@ test('SVG → Alight XML previews and exports the selected modes and settings', 
   await page.screenshot({ path: 'artifacts/local/svg-to-alight-xml-result-1440.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'artifacts/local/svg-to-alight-xml-result-390.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 460 });
+  const fps = page.getByLabel('FPS');
+  await fps.focus();
+  await expect(fps).toBeInViewport();
+  await expect(fps).toHaveCSS('outline-width', '2px');
+  await expectToolSurface(page.locator('.route-workspace'), 'SVG XML short viewport');
 });
 
 test('Quote Generator highlights selected text and exports the visible quote as JPG', async ({ page }) => {

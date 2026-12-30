@@ -7,15 +7,6 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.remove-bg-comparison { padding: 6px 8px; border-top: 1px solid var(--line); }
 .remove-bg-mode { flex: 1 1 13rem; }
 .remove-bg-comparison button,
 .remove-bg-mode button { flex: 1 1 7rem; }
-section.remove-bg-page .remove-bg-comparison button {
-  border-color: transparent;
-  background: transparent;
-}
-section.remove-bg-page .remove-bg-mode button[aria-pressed=true] {
-  color: var(--accent);
-  border-color: var(--accent);
-}

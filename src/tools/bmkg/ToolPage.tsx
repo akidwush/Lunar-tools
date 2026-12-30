@@ -119,7 +119,7 @@ export default function Bmkg() {
         const f = (k: string) => field(item, k),
           link = official(f('link'));
         return (
-          <article key={i} className="border-t border-white/20 pt-3 space-y-2 break-words">
+          <article key={i} className="pt-3 space-y-2 break-words">
             {section === 'weather' ? (
               <>
                 <time>{f('localDateTime')}</time>

@@ -175,8 +175,8 @@ export default function SmartCutout() {
       </label>
       {size && sourceUrl && <>
         <div className="smart-cutout-viewport">
-          <button type="button" className="smart-cutout-stage" aria-label="Pilih objek pada gambar" disabled={Boolean(busy)}
-            style={{ width: zoom * 100 + '%', aspectRatio: size.width + '/' + size.height }}
+          <button type="button" className="smart-cutout-stage" data-no-interaction-motion aria-label="Pilih objek pada gambar" disabled={Boolean(busy)}
+            style={{ width: 'min(' + zoom * 100 + '%, calc(var(--cutout-height) * ' + zoom * size.width / size.height + '))', aspectRatio: size.width + '/' + size.height }}
             onClick={(event) => {
               if (!event.detail) return choose(cursor);
               const rect = event.currentTarget.getBoundingClientRect();

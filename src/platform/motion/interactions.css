@@ -10,7 +10,7 @@
 }
 @keyframes lunar-release{0%{scale:.965}55%{scale:1.012}100%{scale:1}}
 :where(input,textarea,select){transition:box-shadow 140ms ease,border-color 140ms ease,background-color 140ms ease}
-[data-lunar-editing]:not([type=range]){box-shadow:0 0 0 2px rgba(198,165,243,.34);animation:lunar-input-in 170ms ease-out both}
+[data-lunar-editing]:not([type=range], .route-workspace *){box-shadow:0 0 0 2px rgba(198,165,243,.34);animation:lunar-input-in 170ms ease-out both}
 @keyframes lunar-input-in{from{box-shadow:0 0 0 0 rgba(198,165,243,0)}to{box-shadow:0 0 0 2px rgba(198,165,243,.34)}}
 .launcher-search:has([data-lunar-editing]){box-shadow:0 0 0 2px rgba(198,165,243,.3);animation:lunar-input-in 170ms ease-out both}
 .launcher-search:has([data-lunar-editing]) input{box-shadow:none;animation:none}

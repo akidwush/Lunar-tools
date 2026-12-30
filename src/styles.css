@@ -268,9 +268,6 @@ body {
 .route-shell {
   max-width: 660px;
 }
-.route-workspace {
-  max-width: 880px;
-}
 .route-header {
   margin-block-end: 14px;
   padding-block-end: 12px;
@@ -333,17 +330,6 @@ body {
     animation-duration: .01ms !important;
     transition-duration: .01ms !important;
   }
-}
-
-.route-workspace {
-  max-width: 1100px;
-  padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
-}
-.route-workspace :is(.image-workspace, .local-tool:has(canvas, .motion-stage, .text-2d-preview, .alight-source-preview), .lt-trace).route-card {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
 }
 
 .access-check {

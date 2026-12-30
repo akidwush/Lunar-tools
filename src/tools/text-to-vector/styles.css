@@ -2,13 +2,13 @@
   display: grid;
   justify-items: center;
   gap: 8px;
-  border-radius: 12px;
-  background: #211a30;
+  border-radius: var(--launch-control-radius);
+  background: var(--canvas);
   padding: 8px;
   color: var(--muted);
 }
 
 .text-vector-preview img {
-  width: min(100%, 260px);
-  aspect-ratio: 1;
+  width: min(100%, 60dvh, 640px);
+  height: auto;
 }
