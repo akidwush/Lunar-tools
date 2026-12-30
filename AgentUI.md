@@ -3,6 +3,33 @@
 Seluruh agent wajib membaca dan mematuhi [ANTI_GIMMICK.md](./ANTI_GIMMICK.md) sebelum mengubah Lunar Tools.
 Berlaku untuk setiap UI Lunar Tools: web, aplikasi, dashboard admin, landing page, halaman tool dan komponen. Wajib, kecuali pengguna secara eksplisit meminta sebaliknya. Instruksi tertulis pengguna menang jika konflik. Baca Agentools.md untuk arsitektur engine. Jangan mengubah algoritma, hak akses, API atau database hanya demi desain.
 
+## 0. ATURAN MUTLAK — DASHBOARD PUBLIK DAN UI TANPA BORDER
+
+**WAJIB untuk seluruh tools, baik lama, baru, tool editor, converter, generator, canvas, modal, panel, dan setiap state UI. Tidak ada pengecualian estetika. Ketentuan ini mengalahkan arahan desain lama yang bertentangan di dokumen ini maupun dokumentasi tool.**
+
+### 0.1 Satu sumber warna: dashboard publik
+
+- Dashboard publik (implementasi aktual di `src/public/Dashboard.tsx` dan `src/public/launcher.css`, bersama stylesheet global yang dipakainya) adalah satu-satunya sumber identitas visual. Audit tema yang benar-benar diterapkan, bukan screenshot lama atau asumsi branding.
+- Jangan gunakan warna ungu pada UI tools. Jangan menganggap ungu sebagai aksen, primary, focus, selected, hover, gradient, atau default branding. Jika dashboard masih memiliki token aksen ungu lama, jangan salin token tersebut ke kontrol tools; audit dan gunakan peran warna netral yang memang tersedia pada dashboard (misalnya surface, text, dan primary netral launcher). Jangan menciptakan palet alternatif. Jika peran warna non-ungu yang diperlukan belum tersedia, laporkan konflik dan gunakan warna dashboard yang sesuai fungsi dengan kontras yang memadai, tanpa mengubah dashboard secara sepihak.
+- Seluruh background halaman, surface, input, tombol, dropdown, tab, dialog, teks, icon, dan state interaksi mengikuti token semantik dashboard publik. Warna konten pengguna, media, hasil konversi, dan warna teknis yang merepresentasikan data bukan tema UI; jangan mengubah hasil kerja pengguna.
+- Pusatkan dan gunakan kembali token aktual; token launcher yang saat ini terscope lokal perlu dibagikan lewat sumber tema bersama ketika implementasi dilakukan. Jangan sekadar merujuk variabel yang tidak tersedia di route tool, menyalin hex per tool, atau membuat tema berbeda. Perubahan warna dashboard yang sah harus ikut tercermin pada semua tools.
+
+### 0.2 Filled controls, zero decorative borders
+
+- Tombol utama dan sekunder harus memiliki bidang isi penuh (filled surface); bukan outline button, bukan background transparan yang hanya dibatasi garis. Warna fill dan teks mengikuti dashboard publik, bukan warna ungu atau warna baru.
+- Input teks, angka, pencarian, textarea, dropdown/select, trigger upload, chip, tab, toggle, panel pengaturan, modal, kartu, toolbar, dan pembungkus canvas: hilangkan border dekoratif, termasuk border tipis 1px, outline permanen, inset stroke, ring dekoratif, pseudo-element pembentuk garis, dan box-shadow yang meniru border. Gunakan perbedaan surface, padding, jarak, dan tipografi untuk hierarki.
+- Tombol ikon ringkas boleh menyatu dengan toolbar jika tetap mudah dikenali; jangan membuat kotak bergaris di sekeliling setiap ikon. State hover, active, selected, disabled dan error harus jelas melalui perubahan fill, teks, ikon atau pesan ringkas. Pertahankan indikator fokus keyboard yang terlihat, memakai warna dashboard yang non-ungu dan kontras; fokus bukan border dekoratif. Jangan menerapkan reset global yang menghapus fokus, selection, handle, mask, guide, indikator crop atau garis yang benar-benar diperlukan oleh fungsi editor.
+- Area kerja/canvas adalah prioritas: hindari pembungkus bertingkat, padding berlebihan, frame dekoratif, rasio 16:9 paksa, cropping awal dan ruang kosong yang tidak perlu. Preview harus fit-contain sesuai rasio sumber pada tampilan awal, zoom/pan/fit tetap berfungsi; cropping saat zoom yang disengaja diperbolehkan. Jangan mengubah geometri, resolusi output, atau algoritma hanya untuk memperbesar tampilan.
+- Mobile-first: pertahankan target sentuh minimal 44×44 px, label nyata, kontras WCAG AA, fokus terlihat, safe area, tidak overflow horizontal. Tombol aksi utama mudah dijangkau, tidak menutupi canvas atau pengaturan. Satu fungsi satu kontrol sesuai ANTI_GIMMICK.md.
+
+### 0.3 Contoh wajib: SVG to Alight Motion XML
+
+Nama proyek, mode konversi (Maximum Fidelity dan opsi yang sudah ada), lebar/tinggi kanvas, FPS, durasi, serta daftar layer harus menggunakan surface dashboard tanpa border dekoratif. Tombol Buat XML menggunakan fill penuh non-ungu berdasarkan primary netral dashboard. Preview tetap utuh saat fit awal; zoom minus/plus dan fit tetap berfungsi. Semua opsi, layer, nilai, validasi, dan hasil XML dipertahankan. Contoh ini berlaku sebagai pola semua tools, bukan patch khusus SVG.
+
+### 0.4 Enforcement dan bukti
+
+Sebelum mengubah UI: baca aturan ini, audit dashboard, shared CSS dan CSS setiap tool yang terdampak (termasuk inline styles, SVG UI, class Tailwind, border/ring/outline/shadow dan hardcoded colors). Reuse komponen/token yang sudah ada; jangan buat framework kedua. Untuk perubahan lintas tools, inventaris semua tool dari registry aktual, audit semua route dan state; jangan berhenti setelah satu halaman. Verifikasi computed styles pada kondisi normal (border dekoratif 0, tidak ada stroke palsu, fill sesuai token dashboard, tidak ada tema ungu), fokus keyboard, selected/disabled/error, dan visual mobile 360/390/412 serta desktop 1440. Jalankan build, typecheck, tes relevan dan screenshot aktual; laporkan semua route yang diuji dan yang belum. Pelanggaran memblokir rilis; jangan menyatakan seluruh tools patuh hanya berdasarkan satu screenshot. Jangan merge/deploy tanpa persetujuan.
+
 ## 1. Larangan mutlak
 1. UI hanya memuat label, navigasi, data, konten asli, tombol dan pesan error. Jangan menulis penjelasan fitur, desain, cara kerja atau tujuan bagian.
 2. Dilarang ikon AI-slop (bagian 4), emoji sebagai ikon, bullet atau dekorasi.
@@ -27,9 +54,9 @@ Gunakan sentence case, kata kerja aktif, istilah yang dipahami pengguna; satu el
 - Grid launcher tool Lunar yang sudah diminta pengguna boleh dipertahankan; larangan grid kartu identik berlaku pada pola fitur dekoratif, bukan alasan merombak navigasi yang telah disetujui.
 
 ## 5. Tampilan tidak boring
-Kenali subjek, bahan, istilah dan dunianya. Hero menampilkan hal khas (judul kuat, gambar, demo hidup atau interaksi), bukan otomatis angka besar/statistik/gradient. Satu elemen yang diingat, lainnya tenang. Hierarki melalui skala, ruang, kontras dan posisi. Variasikan ritme, kolom, perataan, kerapatan, sudut; asimetri jika tepat. Radius/bayangan/border mengikuti hierarki. Palet 4–6 warna bernama dengan hex dalam CSS variables. Garis, border, nomor dan pembagi harus informatif.
+Kenali subjek, bahan, istilah dan dunianya. Hero menampilkan hal khas (judul kuat, gambar, demo hidup atau interaksi), bukan otomatis angka besar/statistik/gradient. Satu elemen yang diingat, lainnya tenang. Hierarki melalui skala, ruang, kontras dan posisi. Variasikan ritme, kolom, perataan, kerapatan, sudut; asimetri jika tepat. Radius dan hierarki mengikuti dashboard publik. Warna wajib berasal dari token dashboard publik sesuai bagian 0; border dekoratif dilarang. Garis fungsional editor tetap diperbolehkan.
 Dilarang default tanpa alasan brief: krem+serif kontras+terakota; hampir hitam+neon hijau/merah-jingga; gradient ungu-biru/mesh dekoratif; glass di semua permukaan; layout koran penuh garis tipis/radius nol/kolom padat; hitam tint #0B0B0B/#111 tanpa pertimbangan.
-**Khusus Lunar:** pertahankan arah dark-purple, glass iPhone yang telah disetujui, gunakan glass selektif untuk hierarki/interaksi. Jangan mengganti branding, layout utama, nama kartu, atau video header tanpa instruksi. VIP hanya akses tools, tidak dapat mengubah header. Jangan mengarang video, konten atau aset. Canvas tool berada di atas pengaturan jika sesuai brief Auto Trace; pertahankan fungsi preview, slider dan zoom.
+**Khusus Lunar:** ikuti identitas visual dashboard publik sesuai bagian 0; jangan menggunakan tema ungu pada tools atau menambahkan glass dekoratif. Jangan mengganti branding, layout utama, nama kartu, atau video header tanpa instruksi. VIP hanya akses tools, tidak dapat mengubah header. Jangan mengarang video, konten atau aset. Canvas tool berada di atas pengaturan jika sesuai brief Auto Trace; pertahankan fungsi preview, slider dan zoom.
 
 ## 6. Animasi
 1. Motion noninteraktif hemat dan bertujuan; satu urutan masuk terorkestrasi lebih baik.
@@ -46,7 +73,7 @@ Dilarang default tanpa alasan brief: krem+serif kontras+terakota; hampir hitam+n
 Responsif hingga 360 px tanpa scroll horizontal; fokus keyboard terlihat; kontras WCAG AA; target sentuh minimal 44×44 px; HTML semantik (header, nav, main, button, label); alt bermakna atau kosong untuk dekorasi; prefers-color-scheme bila relevan (jangan paksa mode terang jika brief dark-only); tidak bertumpuk/terpotong. Uji keyboard, reduced motion, layar 360/390/412 dan desktop 1440. Jangan mengklaim hasil yang belum diuji.
 
 ## 8. Proses wajib
-1. Rencana: palet 4–6 hex bernama, peran font, konsep layout/wireframe dan satu elemen khas. Audit token/komponen existing sebelum membuat baru.
+1. Rencana: audit token dashboard publik, peran font, konsep layout/wireframe dan komponen existing; jangan membuat palet baru.
 2. Tinjau: bandingkan dengan template default; ubah bagian generik tanpa mengorbankan konsistensi Lunar.
 3. Bangun: TypeScript strict, komponen semantik, CSS terisolasi sesuai struktur Agentools.md; perhatikan spesifisitas. Jangan membuat framework UI kedua tanpa alasan.
 4. Kritik diri: cek checklist, hapus satu dekorasi yang tidak diperlukan. Jalankan build, tes browser dan cek visual. Laporkan keterbatasan di PR/chat, bukan UI.
@@ -58,7 +85,7 @@ Responsif hingga 360 px tanpa scroll horizontal; fokus keyboard terlihat; kontra
 - [ ] Tidak ada eyebrow ALL CAPS, aksen satu kata judul atau penomoran palsu.
 - [ ] Satu elemen khas, lainnya tenang.
 - [ ] Tidak ada grid kartu fitur dekoratif identik.
-- [ ] Palet tidak generik; pengecualian identitas Lunar yang disetujui.
+- [ ] Semua warna UI mengikuti dashboard publik; tidak ada tema ungu, border dekoratif atau outline button; semua kontrol utama filled dan fokus aksesibel.
 - [ ] Animasi hemat, bertujuan, reduced motion.
 - [ ] Responsif, fokus terlihat, kontras lolos.
 - [ ] Konten nyata, bukan placeholder.
