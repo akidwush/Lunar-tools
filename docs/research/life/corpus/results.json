@@ -1,0 +1,814 @@
+{
+  "browser": "161.0.8219.4",
+  "selection": [
+    {
+      "split": "train",
+      "sources": 26,
+      "classes": [
+        {
+          "label": "photography",
+          "submitted": 8,
+          "complete": 8
+        },
+        {
+          "label": "human-illustration",
+          "submitted": 10,
+          "complete": 10
+        },
+        {
+          "label": "ai-generated",
+          "submitted": 6,
+          "complete": 6
+        },
+        {
+          "label": "ai-edited",
+          "submitted": 2,
+          "complete": 2
+        }
+      ]
+    },
+    {
+      "split": "calibration",
+      "sources": 67,
+      "classes": [
+        {
+          "label": "photography",
+          "submitted": 23,
+          "complete": 23
+        },
+        {
+          "label": "human-illustration",
+          "submitted": 25,
+          "complete": 25
+        },
+        {
+          "label": "ai-generated",
+          "submitted": 19,
+          "complete": 19
+        },
+        {
+          "label": "ai-edited",
+          "submitted": 23,
+          "complete": 23
+        }
+      ]
+    },
+    {
+      "split": "test",
+      "sources": 33,
+      "classes": [
+        {
+          "label": "photography",
+          "submitted": 21,
+          "complete": 21
+        },
+        {
+          "label": "human-illustration",
+          "submitted": 12,
+          "complete": 12
+        },
+        {
+          "label": "ai-generated",
+          "submitted": 9,
+          "complete": 9
+        },
+        {
+          "label": "ai-edited",
+          "submitted": 12,
+          "complete": 12
+        }
+      ]
+    }
+  ],
+  "rejected": [],
+  "fit": {
+    "status": "experimental",
+    "counts": [
+      {
+        "label": "photography",
+        "train": 8,
+        "calibration": 23
+      },
+      {
+        "label": "human-illustration",
+        "train": 10,
+        "calibration": 25
+      },
+      {
+        "label": "ai-generated",
+        "train": 6,
+        "calibration": 19
+      },
+      {
+        "label": "ai-edited",
+        "train": 2,
+        "calibration": 23
+      }
+    ]
+  },
+  "split": {
+    "trainFamilies": [
+      "black-forest-flux",
+      "google-gemini"
+    ],
+    "calibrationFamilies": [
+      "openai-dall-e"
+    ],
+    "developmentFamilies": [
+      "black-forest-flux",
+      "google-gemini",
+      "openai-dall-e"
+    ],
+    "testFamilies": [
+      "shuttle-3",
+      "stable-diffusion"
+    ]
+  },
+  "duplicateCheck": {
+    "compared": 8604,
+    "invalid": [],
+    "candidates": []
+  },
+  "canonical": {
+    "samples": 54,
+    "sources": 33,
+    "decided": 0,
+    "uncertain": 54,
+    "coverage": 0,
+    "accuracyAmongDecided": null,
+    "calibration": {
+      "ranked": 54,
+      "setInclusion": 0.8703703703703703,
+      "meanSetSize": 3.4444444444444446
+    },
+    "classes": [
+      {
+        "label": "photography",
+        "support": 21,
+        "uncertain": 21,
+        "truePositive": 0,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "precision": null,
+        "recallAmongDecided": null,
+        "recallIncludingAbstention": 0,
+        "missedIncludingAbstention": 21
+      },
+      {
+        "label": "human-illustration",
+        "support": 12,
+        "uncertain": 12,
+        "truePositive": 0,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "precision": null,
+        "recallAmongDecided": null,
+        "recallIncludingAbstention": 0,
+        "missedIncludingAbstention": 12
+      },
+      {
+        "label": "ai-generated",
+        "support": 9,
+        "uncertain": 9,
+        "truePositive": 0,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "precision": null,
+        "recallAmongDecided": null,
+        "recallIncludingAbstention": 0,
+        "missedIncludingAbstention": 9
+      },
+      {
+        "label": "ai-edited",
+        "support": 12,
+        "uncertain": 12,
+        "truePositive": 0,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "precision": null,
+        "recallAmongDecided": null,
+        "recallIncludingAbstention": 0,
+        "missedIncludingAbstention": 12
+      }
+    ]
+  },
+  "canonicalReasons": {
+    "multiple-compatible-origins": 48,
+    "conflicting-evidence": 6
+  },
+  "trueLabelInclusion": [
+    {
+      "label": "photography",
+      "included": 15,
+      "ranked": 21
+    },
+    {
+      "label": "human-illustration",
+      "included": 12,
+      "ranked": 12
+    },
+    {
+      "label": "ai-generated",
+      "included": 9,
+      "ranked": 9
+    },
+    {
+      "label": "ai-edited",
+      "included": 11,
+      "ranked": 12
+    }
+  ],
+  "compatibleSingletons": {
+    "samples": 6,
+    "correct": 4
+  },
+  "byGeneratorFamily": [
+    {
+      "name": "human-source",
+      "samples": 33,
+      "sources": 33,
+      "decided": 0,
+      "uncertain": 33,
+      "coverage": 0,
+      "accuracyAmongDecided": null,
+      "calibration": {
+        "ranked": 33,
+        "setInclusion": 0.8181818181818182,
+        "meanSetSize": 3.1818181818181817
+      },
+      "classes": [
+        {
+          "label": "photography",
+          "support": 21,
+          "uncertain": 21,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 21
+        },
+        {
+          "label": "human-illustration",
+          "support": 12,
+          "uncertain": 12,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 12
+        },
+        {
+          "label": "ai-generated",
+          "support": 0,
+          "uncertain": 0,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": null,
+          "missedIncludingAbstention": 0
+        },
+        {
+          "label": "ai-edited",
+          "support": 0,
+          "uncertain": 0,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": null,
+          "missedIncludingAbstention": 0
+        }
+      ]
+    },
+    {
+      "name": "shuttle-3",
+      "samples": 9,
+      "sources": 9,
+      "decided": 0,
+      "uncertain": 9,
+      "coverage": 0,
+      "accuracyAmongDecided": null,
+      "calibration": {
+        "ranked": 9,
+        "setInclusion": 1,
+        "meanSetSize": 3.7777777777777777
+      },
+      "classes": [
+        {
+          "label": "photography",
+          "support": 0,
+          "uncertain": 0,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": null,
+          "missedIncludingAbstention": 0
+        },
+        {
+          "label": "human-illustration",
+          "support": 0,
+          "uncertain": 0,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": null,
+          "missedIncludingAbstention": 0
+        },
+        {
+          "label": "ai-generated",
+          "support": 9,
+          "uncertain": 9,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 9
+        },
+        {
+          "label": "ai-edited",
+          "support": 0,
+          "uncertain": 0,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": null,
+          "missedIncludingAbstention": 0
+        }
+      ]
+    },
+    {
+      "name": "stable-diffusion",
+      "samples": 12,
+      "sources": 12,
+      "decided": 0,
+      "uncertain": 12,
+      "coverage": 0,
+      "accuracyAmongDecided": null,
+      "calibration": {
+        "ranked": 12,
+        "setInclusion": 0.9166666666666666,
+        "meanSetSize": 3.9166666666666665
+      },
+      "classes": [
+        {
+          "label": "photography",
+          "support": 0,
+          "uncertain": 0,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": null,
+          "missedIncludingAbstention": 0
+        },
+        {
+          "label": "human-illustration",
+          "support": 0,
+          "uncertain": 0,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": null,
+          "missedIncludingAbstention": 0
+        },
+        {
+          "label": "ai-generated",
+          "support": 0,
+          "uncertain": 0,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": null,
+          "missedIncludingAbstention": 0
+        },
+        {
+          "label": "ai-edited",
+          "support": 12,
+          "uncertain": 12,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 12
+        }
+      ]
+    }
+  ],
+  "stress": [
+    {
+      "name": "jpeg-recompressed",
+      "samples": 54,
+      "sources": 33,
+      "decided": 0,
+      "uncertain": 54,
+      "coverage": 0,
+      "accuracyAmongDecided": null,
+      "calibration": {
+        "ranked": 54,
+        "setInclusion": 0.8518518518518519,
+        "meanSetSize": 3.3703703703703702
+      },
+      "classes": [
+        {
+          "label": "photography",
+          "support": 21,
+          "uncertain": 21,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 21
+        },
+        {
+          "label": "human-illustration",
+          "support": 12,
+          "uncertain": 12,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 12
+        },
+        {
+          "label": "ai-generated",
+          "support": 9,
+          "uncertain": 9,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 9
+        },
+        {
+          "label": "ai-edited",
+          "support": 12,
+          "uncertain": 12,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 12
+        }
+      ]
+    },
+    {
+      "name": "metadata-stripped",
+      "samples": 54,
+      "sources": 33,
+      "decided": 0,
+      "uncertain": 54,
+      "coverage": 0,
+      "accuracyAmongDecided": null,
+      "calibration": {
+        "ranked": 54,
+        "setInclusion": 0.8703703703703703,
+        "meanSetSize": 3.4444444444444446
+      },
+      "classes": [
+        {
+          "label": "photography",
+          "support": 21,
+          "uncertain": 21,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 21
+        },
+        {
+          "label": "human-illustration",
+          "support": 12,
+          "uncertain": 12,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 12
+        },
+        {
+          "label": "ai-generated",
+          "support": 9,
+          "uncertain": 9,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 9
+        },
+        {
+          "label": "ai-edited",
+          "support": 12,
+          "uncertain": 12,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 12
+        }
+      ]
+    },
+    {
+      "name": "native",
+      "samples": 54,
+      "sources": 33,
+      "decided": 0,
+      "uncertain": 54,
+      "coverage": 0,
+      "accuracyAmongDecided": null,
+      "calibration": {
+        "ranked": 45,
+        "setInclusion": 0.8666666666666667,
+        "meanSetSize": 3.488888888888889
+      },
+      "classes": [
+        {
+          "label": "photography",
+          "support": 21,
+          "uncertain": 21,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 21
+        },
+        {
+          "label": "human-illustration",
+          "support": 12,
+          "uncertain": 12,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 12
+        },
+        {
+          "label": "ai-generated",
+          "support": 9,
+          "uncertain": 9,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 9
+        },
+        {
+          "label": "ai-edited",
+          "support": 12,
+          "uncertain": 12,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 12
+        }
+      ]
+    },
+    {
+      "name": "original",
+      "samples": 54,
+      "sources": 33,
+      "decided": 0,
+      "uncertain": 54,
+      "coverage": 0,
+      "accuracyAmongDecided": null,
+      "calibration": {
+        "ranked": 54,
+        "setInclusion": 0.8703703703703703,
+        "meanSetSize": 3.4444444444444446
+      },
+      "classes": [
+        {
+          "label": "photography",
+          "support": 21,
+          "uncertain": 21,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 21
+        },
+        {
+          "label": "human-illustration",
+          "support": 12,
+          "uncertain": 12,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 12
+        },
+        {
+          "label": "ai-generated",
+          "support": 9,
+          "uncertain": 9,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 9
+        },
+        {
+          "label": "ai-edited",
+          "support": 12,
+          "uncertain": 12,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 12
+        }
+      ]
+    },
+    {
+      "name": "resized",
+      "samples": 54,
+      "sources": 33,
+      "decided": 0,
+      "uncertain": 54,
+      "coverage": 0,
+      "accuracyAmongDecided": null,
+      "calibration": {
+        "ranked": 54,
+        "setInclusion": 0.9074074074074074,
+        "meanSetSize": 3.5185185185185186
+      },
+      "classes": [
+        {
+          "label": "photography",
+          "support": 21,
+          "uncertain": 21,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 21
+        },
+        {
+          "label": "human-illustration",
+          "support": 12,
+          "uncertain": 12,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 12
+        },
+        {
+          "label": "ai-generated",
+          "support": 9,
+          "uncertain": 9,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 9
+        },
+        {
+          "label": "ai-edited",
+          "support": 12,
+          "uncertain": 12,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "falseNegative": 0,
+          "precision": null,
+          "recallAmongDecided": null,
+          "recallIncludingAbstention": 0,
+          "missedIncludingAbstention": 12
+        }
+      ]
+    }
+  ],
+  "nativeQualityLoss": [
+    {
+      "id": "clipart-132883/native",
+      "label": "human-illustration",
+      "reasons": [
+        "low-opaque-coverage",
+        "missing-features"
+      ]
+    },
+    {
+      "id": "clipart-297094/native",
+      "label": "human-illustration",
+      "reasons": [
+        "low-opaque-coverage",
+        "missing-features"
+      ]
+    },
+    {
+      "id": "clipart-297095/native",
+      "label": "human-illustration",
+      "reasons": [
+        "low-opaque-coverage",
+        "missing-features"
+      ]
+    },
+    {
+      "id": "clipart-122257/native",
+      "label": "human-illustration",
+      "reasons": [
+        "missing-features"
+      ]
+    },
+    {
+      "id": "clipart-149797/native",
+      "label": "human-illustration",
+      "reasons": [
+        "low-opaque-coverage",
+        "missing-features"
+      ]
+    },
+    {
+      "id": "clipart-129325/native",
+      "label": "human-illustration",
+      "reasons": [
+        "low-opaque-coverage",
+        "missing-features"
+      ]
+    },
+    {
+      "id": "clipart-132607/native",
+      "label": "human-illustration",
+      "reasons": [
+        "low-opaque-coverage",
+        "missing-features"
+      ]
+    },
+    {
+      "id": "clipart-132619/native",
+      "label": "human-illustration",
+      "reasons": [
+        "low-opaque-coverage",
+        "missing-features"
+      ]
+    },
+    {
+      "id": "clipart-133093/native",
+      "label": "human-illustration",
+      "reasons": [
+        "low-opaque-coverage",
+        "missing-features"
+      ]
+    }
+  ]
+}
