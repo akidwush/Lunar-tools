@@ -268,6 +268,7 @@ test('owner previews and registers only missing inactive tools with audit, rejec
   assert.equal(fixture.tools.length,implementedTools.length);
   assert.ok(fixture.tools.slice(2).every(row=>!row.active&&row.access_policy==='member'&&row.version===1));
   assert.deepEqual(fixture.audited,ids);
+  assert.equal(fixture.tools.find(row=>row.id==='ai-image')?.category_id,'tools');
   assert.equal((await confirmSync(updated.approval)).status,409);
   const refreshed=await preview();
   assert.equal(refreshed.approval,null);
@@ -364,6 +365,7 @@ for(const {id,name} of [
  {id:'motion-2d',name:'Motion 2D'},
  {id:'crypto-market',name:'Crypto Market Scanner'},
  {id:'prompt-studio',name:'Prompt Studio'},
+ {id:'ai-image',name:'Lunar AI Image'},
 ]){
  test(id+' catalog entry follows registration and owner activation',async()=>{
   const originalCategory=category;
@@ -390,8 +392,11 @@ for(const {id,name} of [
    assert.equal((await call(path,{member:true})).status,403);
 
    catalogRows=[autoTrace,{...pending,active:true}];
-   assert.deepEqual(await visible(false),[{id:'auto-trace',allowed:false},{id,allowed:false}]);
-   assert.deepEqual(await visible(true),[{id:'auto-trace',allowed:false},{id,allowed:true}]);
+   for(const member of [false,true]){
+    const expected=[{id:'auto-trace',allowed:false},{id,allowed:member}];
+    const byId=(a:typeof expected[number],b:typeof expected[number])=>a.id.localeCompare(b.id);
+    assert.deepEqual((await visible(member)).sort(byId),expected.sort(byId));
+   }
    assert.equal((await call(path)).status,403);
    const member=await call(path,{member:true});
    assert.equal(member.status,200);

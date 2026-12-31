@@ -1,0 +1,120 @@
+.lunar-ai-image {
+  display: grid;
+  gap: 1rem;
+  color: var(--launch-text);
+  container-type: inline-size;
+}
+.lunar-ai-image :where(button, a[download], select, textarea) {
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  background: var(--launch-circle);
+  font: inherit;
+}
+.lunar-ai-image :where(button, a[download]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: .5rem .75rem;
+  gap: .45rem;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+.lunar-ai-image :where(button:not(:disabled), a[download]):active { transform: scale(.97); }
+.lunar-ai-image :where(button, select):disabled { opacity: .58; cursor: default; }
+.lunar-ai-image :where(button, a, select, textarea):focus-visible { outline: 2px solid var(--launch-text); outline-offset: 3px; }
+.lunar-ai-image :where(small, .lai-meta, .lai-status, .lai-counter) {
+  color: var(--launch-muted);
+  font-size: .84rem;
+  overflow-wrap: anywhere;
+}
+.lunar-ai-image [role="alert"] { color: var(--launch-text); font-weight: 600; }
+.lai-heading, .lai-account {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .45rem .7rem;
+}
+.lai-account > div { display: grid; min-width: 0; }
+.lai-account strong { overflow-wrap: anywhere; }
+.lai-modes, .lai-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.lai-modes > button { flex: 1 1 auto; }
+.lunar-ai-image :is(.lai-primary, button[aria-pressed="true"]) {
+  color: var(--launch-bg);
+  background: var(--launch-text);
+  font-weight: 700;
+}
+.lai-workspace, .lai-result, .lai-form, .lai-settings, .lai-inputs {
+  display: grid;
+  min-width: 0;
+  gap: .75rem;
+  align-content: start;
+}
+.lai-form { margin: 0; padding: 0; border: 0; }
+.lai-result { padding-block-end: .5rem; }
+.lai-empty, .lunar-ai-image .lai-preview { background: var(--launch-panel); border-radius: 14px; }
+.lai-empty {
+  display: grid;
+  place-items: center;
+  min-height: clamp(110px, 26dvh, 240px);
+  color: var(--launch-muted);
+}
+.lunar-ai-image .lai-preview { display: grid; position: relative; width: 100%; padding: 0; }
+.lai-preview img {
+  display: block;
+  width: 100%;
+  max-height: min(68dvh, 700px);
+  object-fit: contain;
+  border-radius: inherit;
+}
+.lai-preview span { position: absolute; inset: auto .6rem .6rem auto; padding: .55rem; border-radius: 10px; background: var(--launch-circle); }
+.lai-status:empty { display: none; }
+.lai-upload[data-dragging] { background: var(--launch-text); color: var(--launch-bg); }
+.lai-references { display: grid; gap: .35rem; padding: 0; list-style: none; }
+.lai-references li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: .55rem;
+}
+.lai-references img { width: 48px; height: 48px; object-fit: contain; background: var(--launch-bg); border-radius: 8px; }
+.lai-references span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lunar-ai-image textarea { width: 100%; min-height: 100px; padding: .65rem .75rem; resize: vertical; }
+.lai-counter { text-align: end; }
+.lai-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lai-settings > label:first-child { grid-column: 1 / -1; }
+.lai-select { display: grid; gap: .25rem; min-width: 0; }
+.lai-select span { position: relative; min-width: 0; }
+.lai-select select { min-height: 44px; width: 100%; appearance: none; padding: .5rem 2rem .5rem .7rem; text-overflow: ellipsis; }
+.lai-select svg { position: absolute; inset-inline-end: .7rem; top: calc(50% - 8px); pointer-events: none; }
+.lai-run { width: 100%; }
+.lai-dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: max(16px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  border: 0;
+  background: var(--launch-bg);
+  color: var(--launch-text);
+}
+.lai-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .55rem; }
+.lai-dialog button { justify-self: end; min-width: 44px; }
+.lai-dialog img { width: 100%; height: 100%; object-fit: contain; }
+@container (min-width: 760px) {
+  .lai-workspace { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 1.2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lunar-ai-image :where(button, a[download]) { transition: none; }
+  .lunar-ai-image :where(button:not(:disabled), a[download]):active { transform: none; }
+}
