@@ -1,20 +1,18 @@
 export const PLACEHOLDR_ORIGIN = 'https://placeholdr.dev';
-export const PROMPT_WORD_LIMIT = 1000;
+export const PROMPT_CHARACTER_LIMIT = 120;
+export const MIN_PROMPT_SIDE = 64;
+export const MAX_PROMPT_SIDE = 2048;
 export const PROMPT_STYLES = {
   photographic: 'Fotografi',
-  artistic: 'Artistik',
+  'digital-art': 'Ilustrasi digital',
   anime: 'Anime',
-  'oil-painting': 'Lukisan minyak',
-  '3d-render': 'Render 3D',
-  cartoon: 'Kartun',
 } as const;
 export const PROMPT_SEEDS = [1, 2, 3] as const;
 
-const MAX_PROMPT_URL = 8192;
 const MAX_IMAGE_BYTES = 16 * 1024 * 1024;
-const MAX_STATUS_BYTES = 64 * 1024;
-const BACKOFF = [1500, 2000, 3000, 4000, 5000] as const;
-const RASTER_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/avif', 'image/gif']);
+const JOB_TIMEOUT = 60_000;
+const MIN_RETRY_DELAY = 5000;
+const RASTER_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 export type PromptOptions = {
   prompt: string;
@@ -24,20 +22,23 @@ export type PromptOptions = {
   seed: number;
 };
 
-export function countPromptWords(text: string) {
-  return text.trim().match(/\S+/gu)?.length ?? 0;
+function normalizePrompt(text: string) {
+  return text.normalize('NFC').toLowerCase().trim().replace(/\s+/gu, ' ');
+}
+
+export function countPromptCharacters(text: string) {
+  return [...normalizePrompt(text)].length;
 }
 
 export function buildPromptUrl({ prompt, width, height, style, seed }: PromptOptions): string {
-  const text = prompt.trim();
-  if (!text) throw new Error('Masukkan prompt terlebih dahulu.');
-  if ([width, height].some(side => !Number.isInteger(side) || side < 128 || side > 2048)) {
-    throw new Error('Lebar dan tinggi harus 128–2048 px.');
+  const text = normalizePrompt(prompt);
+  if (!/[\p{L}\p{N}]/u.test(text)) throw new Error('Masukkan prompt yang berisi huruf atau angka.');
+  if ([width, height].some(side => !Number.isInteger(side) || side < MIN_PROMPT_SIDE || side > MAX_PROMPT_SIDE)) {
+    throw new Error('Lebar dan tinggi harus 64–2048 px.');
   }
-  if (countPromptWords(text) > PROMPT_WORD_LIMIT) throw new Error('Prompt maksimal 1.000 kata.');
+  if (countPromptCharacters(text) > PROMPT_CHARACTER_LIMIT) throw new Error('Prompt maksimal 120 karakter.');
   if (!Object.hasOwn(PROMPT_STYLES, style)) throw new Error('Pilih gaya yang tersedia.');
   if (!Number.isInteger(seed) || seed < 1 || seed > 3) throw new Error('Seed harus 1, 2, atau 3.');
-  if (text === '.' || text === '..') throw new Error('Masukkan deskripsi gambar.');
   let encoded: string;
   try {
     encoded = encodeURIComponent(text);
@@ -45,9 +46,28 @@ export function buildPromptUrl({ prompt, width, height, style, seed }: PromptOpt
     throw new Error('Prompt berisi karakter yang tidak valid.');
   }
   const query = new URLSearchParams({ style, seed: String(seed) });
-  const url = PLACEHOLDR_ORIGIN + '/' + width + 'x' + height + '/' + encoded + '?' + query.toString();
-  if (url.length > MAX_PROMPT_URL) throw new Error('URL prompt terlalu panjang. Persingkat deskripsi.');
-  return url;
+  return PLACEHOLDR_ORIGIN + '/' + width + 'x' + height + '/' + encoded + '?' + query.toString();
+}
+
+export class PlaceholdrRetryError extends Error {
+  readonly retryAt: number;
+
+  constructor(message: string, retryAt: number) {
+    super(message);
+    this.retryAt = retryAt;
+  }
+}
+
+function nextMidnightUtc(now: number) {
+  const day = new Date(now);
+  day.setUTCHours(24, 0, 0, 0);
+  return day.getTime();
+}
+
+function retryDelay(response: Response, now: number) {
+  const value = response.headers.get('retry-after')?.trim() ?? '';
+  const delay = /^\d+$/.test(value) ? 1000 * Number(value) : Date.parse(value) - now;
+  return Number.isSafeInteger(delay) && now + delay <= 8.64e15 ? Math.max(MIN_RETRY_DELAY, delay) : MIN_RETRY_DELAY;
 }
 
 function wait(ms: number, signal: AbortSignal): Promise<void> {
@@ -96,16 +116,17 @@ async function readBlob(response: Response, type: string, limit: number, signal:
 
 type RequestOptions = {
   signal: AbortSignal;
-  onPending: () => void;
+  onPending: (retryAt: number) => void;
   request?: typeof fetch;
   pause?: typeof wait;
+  now?: () => number;
 };
 
 export async function requestPromptImage(input: PromptOptions, options: RequestOptions) {
   const url = buildPromptUrl(input);
-  const { signal, onPending, request = fetch, pause = wait } = options;
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(60_000)]);
-  let attempts = 0;
+  const { signal, onPending, request = fetch, pause = wait, now = Date.now } = options;
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(JOB_TIMEOUT)]);
+  const until = now() + JOB_TIMEOUT;
   try {
     for (;;) {
       deadline.throwIfAborted();
@@ -116,8 +137,7 @@ export async function requestPromptImage(input: PromptOptions, options: RequestO
           method: 'GET',
           mode: 'cors',
           credentials: 'omit',
-          referrerPolicy: 'no-referrer',
-          cache: 'no-store',
+          referrerPolicy: 'origin',
           redirect: 'error',
           signal: attempt,
         });
@@ -126,27 +146,35 @@ export async function requestPromptImage(input: PromptOptions, options: RequestO
         throw new Error('Placeholdr tidak dapat dijangkau. Coba lagi nanti.');
       }
       const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
-      if (!response.ok || !RASTER_TYPES.has(type) && type !== 'image/svg+xml') {
-        void response.body?.cancel().catch(() => {});
-        if (response.status === 429) throw new Error('Batas permintaan Placeholdr tercapai. Coba lagi nanti.');
-        if (response.status === 401 || response.status === 403) throw new Error('Placeholdr menolak akses.');
-        if (!response.ok) throw new Error('Placeholdr sedang tidak tersedia.');
-        throw new Error('Format gambar dari Placeholdr tidak didukung.');
-      }
-      if (RASTER_TYPES.has(type)) {
+      if (response.status === 200 && RASTER_TYPES.has(type)) {
         const blob = await readBlob(response, type, MAX_IMAGE_BYTES, attempt);
         return { blob, url };
       }
-      // The donor sends an SVG status card while a prompt is processing.
-      // Never render or download untrusted SVG returned by this provider.
-      const svg = await (await readBlob(response, type, MAX_STATUS_BYTES, attempt)).text();
-      if (!/<svg[\s>]/i.test(svg) || !/\b(?:generating|processing|pending)\b/i.test(svg)) {
-        throw new Error('Placeholdr belum mengirim hasil gambar raster.');
+
+      // A 202 may carry a temporary SVG. Only 200 raster bytes are eligible for preview or download.
+      void response.body?.cancel().catch(() => {});
+      if (response.status === 202) {
+        const currentTime = now();
+        const delay = retryDelay(response, currentTime);
+        if (currentTime + delay >= until) {
+          throw new PlaceholdrRetryError('Placeholdr masih memproses gambar.', currentTime + delay);
+        }
+        onPending(currentTime + delay);
+        await pause(delay, deadline);
+        continue;
       }
-      onPending();
-      const step = BACKOFF[Math.min(attempts, BACKOFF.length - 1)];
-      attempts += 1;
-      await pause(step, deadline);
+      if (response.status === 429 || response.status === 503) {
+        const currentTime = now();
+        const daily = response.status === 429 && response.headers.get('x-placeholder-limit')?.trim().toLowerCase() === 'day';
+        const retryAt = Math.max(currentTime + retryDelay(response, currentTime), daily ? nextMidnightUtc(currentTime) : 0);
+        const message = daily ? 'Kuota harian Placeholdr tercapai.' :
+          response.status === 429 ? 'Batas permintaan Placeholdr tercapai.' : 'Placeholdr sedang tidak tersedia.';
+        throw new PlaceholdrRetryError(message, retryAt);
+      }
+      if (response.status === 400) throw new Error('Placeholdr menolak input. Periksa prompt dan ukuran.');
+      if (response.status === 401 || response.status === 403) throw new Error('Placeholdr menolak akses.');
+      if (response.status !== 200) throw new Error('Placeholdr sedang tidak tersedia.');
+      throw new Error('Format gambar dari Placeholdr tidak didukung.');
     }
   } catch (error) {
     if (signal.aborted) signal.throwIfAborted();

@@ -1,34 +1,45 @@
 # Placeholder Studio
 
-ID `placeholder-studio`, kategori `tools`, mode `browser-online`, kontrak v1. Mode Classic tetap offline. Katalog dan kebijakan akses menggunakan entri yang sama, dengan default registrasi Member nonaktif.
+ID `placeholder-studio`, kategori `tools`, mode `browser-online`, kontrak Lunar v1. Mode Classic tetap offline dan memakai entri katalog yang sama.
 
-## Sumber dan perilaku
+## Sumber
 
-Kedua donor memakai blob `251c88cb97f9c9ce2e107ae183545c5b5dc690b1` untuk Placeholder Studio V4. Audit membaca implementasi, adapter HTTP, dan tes donor. Lunar mengimplementasikan ulang kontrak di TypeScript tanpa menyalin aset, CSS, atau SDK donor.
+Kedua donor memakai blob `251c88cb97f9c9ce2e107ae183545c5b5dc690b1` untuk Placeholder Studio V4. Lunar mempertahankan alur prompt Nexora dengan kontrak Placeholdr yang berlaku untuk gambar baru. Implementasi TypeScript tidak membawa aset, CSS, atau SDK donor.
 
 - [Asu, commit d7ebeee](https://github.com/akidwush/Asu-memek-work-bangsat/blob/d7ebeeed21e9c205fb3105ed5adc3af15cd0ee6f/assets/js/features/placeholder-studio.js)
 - [Nexora, commit db0caaa](https://github.com/akidwush/dika-nexora-ganteng/blob/db0caaa9def87f8b159b0b4ff7fffecc8ff30584/assets/js/features/placeholder-studio.js)
-- [Tes kontrak Asu](https://github.com/akidwush/Asu-memek-work-bangsat/blob/d7ebeeed21e9c205fb3105ed5adc3af15cd0ee6f/scripts/test-placeholder-studio.js)
+- [Placeholdr API](https://placeholdr.dev/llms-full.txt) · [Ketentuan](https://placeholdr.dev/terms) · [Privasi](https://placeholdr.dev/privacy)
 
-| Mode | Input dan hasil |
+| Bagian | Perilaku Lunar |
 | --- | --- |
-| Classic | Renderer lokal 10–4000 px per sisi, awal 1280 × 720. SVG atau PNG/JPEG/WebP 1–3× hingga 32 MP. Delapan baris teks, font perangkat, warna, perataan, dan transparansi. JPEG tidak mendukung transparansi. |
-| Prompt AI | Awal 1024 × 768, 128–2048 px per sisi, enam gaya donor, seed 1–3 dan maksimal 1.000 kata. Preview memakai dimensi aktual hasil. Unduh raster, salin URL/HTML/Markdown/CSS, atau buka sumber setelah ada hasil. |
+| Classic | Renderer lokal 10–4000 px per sisi. SVG atau PNG/JPEG/WebP 1–3× hingga 32 MP, pengaturan font, penataan teks, latar, dan transparansi. |
+| Prompt AI | 64–2048 px per sisi, maksimum 120 code point Unicode setelah penyiapan panjang prompt, gaya `photographic`, `digital-art`, `anime`, dan seed 1–3. Label karakter mengikuti Unicode NFC, huruf kecil, dan spasi yang dirapikan. Preview memakai dimensi aktual raster. Unduhan memakai blob yang sudah diterima. |
+| Donor lama | Donor memiliki batas 1.000 kata, enam gaya, dan polling SVG dengan jeda mulai 1,5 detik. Gaya legacy tetap berlaku untuk URL lama di provider. Mode Prompt AI Lunar membuat URL baru sesuai API terkini. |
 
-## Provider dan aktivasi
+## Kontrak Placeholdr
 
-Kontrak donor adalah `GET https://placeholdr.dev/{lebar}x{tinggi}/{prompt-terenkode}?style={gaya}&seed={seed}`. Tidak ada token, cookie provider, proxy, atau provider pengganti. Browser hanya mengirim prompt setelah pengguna menekan Buat gambar AI dan akses Lunar diperiksa ulang. Prompt tercantum pada URL hasil. Form menjaga draf di memori dan tidak menyimpan riwayat prompt.
+Browser mengirim `GET https://placeholdr.dev/{lebar}x{tinggi}/{prompt-terenkode}?style={gaya}&seed={seed}` setelah pengguna menekan Buat gambar AI dan akses Lunar diperiksa ulang. Request membawa origin Lunar sebagai referrer agar Placeholdr menerapkan kuota domain. Request tidak membawa cookie, API key, atau autentikasi Placeholdr. Redirect ditolak.
 
-`GET /api/tools/placeholder-studio` mengembalikan `promptAvailable` setelah pemeriksaan akses, kategori, dan maintenance yang sama. Flag server `PLACEHOLDER_PROMPT_PROVIDER_AUTHORIZED` default mati. Owner dapat mengaktifkannya setelah hak penggunaan, ketentuan CORS, kuota dan kemungkinan biaya Placeholdr jelas. Tidak ada perubahan konfigurasi produksi dalam PR ini. Endpoint publik dan penggunaan oleh donor bukan bukti izin penggunaan untuk Lunar.
+- `200` dengan JPEG, PNG, atau WebP diterima setelah validasi byte, dimensi, MIME, dan decode Lunar. Provider mengizinkan cache publik untuk gambar yang tersimpan. URL sumber dan salinan HTML/Markdown/CSS tersedia setelah hasil diterima.
+- `202` berarti belum selesai. Body dilepas tanpa dirender. Lunar mengulang URL yang sama setelah minimal lima detik atau nilai `Retry-After` jika lebih lama. Batas tunggu satu job 60 detik dan request 12 detik.
+- `429` dan `503` mengakhiri polling. Pengguna dapat mencoba lagi setelah `Retry-After`. Jika header kuota menandakan batas harian, tampilan menghormati reset pukul 00.00 UTC. Waktu tunggu disimpan di sesi tab tanpa menyimpan prompt.
+- Batalkan atau pindah mode menghentikan penantian di browser. Placeholdr dapat meneruskan job yang sudah diterima. Tidak ada proxy otomatis atau pergantian seed untuk melewati batas.
+- Respons raster dibatasi 16 MiB. SVG status, respons selain 200, dan format lain tidak diperlakukan sebagai hasil gambar.
 
-Job berulang pada URL yang sama hanya ketika menerima SVG status dari provider. Jeda mengikuti donor 1,5 / 2 / 3 / 4 / 5 detik dengan batas 60 detik per job dan 12 detik per request. Request gagal, ditolak, redirect, dan kuota 429 menghentikan job. Pembatalan dan perpindahan mode menghentikan polling browser. Provider mungkin tetap memproses request yang sudah diterima.
+Placeholdr menyimpan prompt dan gambar dalam URL publik. Pesan di dekat input menyebut penyimpanan ini dan meminta pengguna menghindari data pribadi atau rahasia. Lunar tidak menyimpan riwayat prompt. Akses Member Lunar tidak menjadikan URL gambar bersifat privat.
 
-URL dibatasi 8.192 karakter, SVG status 64 KiB, dan raster 16 MiB. SVG provider dibaca sebagai teks untuk mengenali status dan tidak dirender. Hasil akhir harus raster yang lolos validasi byte, dimensi, MIME dan decode Lunar. SVG hasil akhir donor, fallback membuka sumber saat CORS gagal, dan riwayat konfigurasi donor berada di luar port ini. File raster diunduh dari blob hasil yang sudah diterima, sehingga unduh tidak mengulang request generasi.
+## Mengaktifkan Prompt AI
 
-## Implementasi dan verifikasi
+`GET /api/tools/placeholder-studio` mengembalikan `promptAvailable` setelah pemeriksaan tool, kategori, dan maintenance. Flag server `PLACEHOLDER_PROMPT_PROVIDER_AUTHORIZED` default mati. Placeholdr mendokumentasikan pemakaian gratis untuk pengembangan dan situs kecil. Batas saat ini 30 generasi baru per hari per IP dan per domain, hingga 30 per menit, serta kapasitas antrean bersama. Hasil yang sudah tersimpan tidak memakai jatah generasi lain. Ketentuan dan batas provider dapat berubah.
 
-- `ToolPage.tsx` menjaga pengaturan Classic dan draf prompt saat berganti mode. `PromptPanel.tsx` menangani pemeriksaan akses, status, preview, unduh, berbagi, dan cleanup.
-- `prompt-api.ts` menangani validasi, URL Placeholdr, batas respons, backoff dan pembatalan. Validasi raster memakai pemeriksa hasil gambar Lunar yang sudah ada.
-- `server/handler.ts` menambahkan informasi ketersediaan pada akses tool yang sudah ada. Tidak ada endpoint pemrosesan server baru, dependency baru, migrasi, atau SQL.
-- Unit dan integrasi ada di `src/tools/local-engines.test.ts` dan `server/index.integration.test.ts`. Browser CI memakai fixture PNG dan SVG status pada 360/390/412/1440 px. Skenario memeriksa katalog → Prompt AI → preview → unduh, dimensi file, pembatalan, akses kedaluwarsa, dan peralihan kembali ke Classic.
-- Provider live, kualitas AI, latensi produksi, dan perangkat fisik belum terverifikasi. Fixture menguji perilaku transport dan aplikasi, tanpa meminta inferensi kepada Placeholdr.
+1. Untuk Preview Vercel, pemilik proyek dapat menambah `PLACEHOLDER_PROMPT_PROVIDER_AUTHORIZED=true` di **Settings → Environment Variables** untuk **Preview** dengan scope branch `feat/placeholder-ai-prompt`. Buat deployment Preview baru setelah perubahan variabel supaya nilainya terbaca.
+2. Dengan sesi yang memang berhak mengakses Placeholder Studio, buka katalog dan pilih **Prompt AI**. Endpoint tool perlu mengembalikan `promptAvailable: true`. Uji satu prompt sintetis dan pertahankan Classic jika provider sedang membatasi generasi.
+3. Untuk Production, gunakan variabel server yang sama di scope **Production** hanya setelah persetujuan pemilik dan verifikasi Preview, lalu deploy konfigurasi yang disetujui. Untuk VPS, set pada environment proses API dan restart API mengikuti prosedur rilis yang sama.
+
+Tidak perlu Pro, token, atau kredensial tambahan untuk kontrak gratis. PR ini tidak mengubah environment Vercel, status katalog, entitlements, atau database.
+
+## Pengujian
+
+`prompt-api.ts` menjaga validasi dan respons provider. `PromptPanel.tsx` menjaga status, cooldown, preview, berbagi, unduhan, dan cleanup. `ToolPage.tsx` mempertahankan pengaturan Classic saat berganti mode. `server/handler.ts` hanya memberikan info ketersediaan setelah izin akses.
+
+Unit test menguji validasi Unicode, HTTP 202 dengan `Retry-After`, penolakan format, pembatalan, serta cooldown 429/503. Browser CI memakai fixture 360/390/412/1440 px untuk katalog → prompt → preview → unduh, atribusi origin, pesan publik, dan penolakan akses. Tes HTTP memeriksa bahwa flag default mati, Classic tetap tersedia untuk akun yang berhak, dan guest tidak mendapat kemampuan Prompt AI. Bukti provider live dilaporkan terpisah dari fixture dan tidak mewakili latensi produksi.

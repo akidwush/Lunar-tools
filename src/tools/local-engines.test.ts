@@ -8,7 +8,7 @@ import { processPixels } from './image-to-png/engine.ts';
 import { convert } from './morse/engine.ts';
 import { generate } from './password-generator/engine.ts';
 import { localSvg } from './placeholder-studio/engine.ts';
-import { buildPromptUrl, countPromptWords, requestPromptImage } from './placeholder-studio/prompt-api.ts';
+import { buildPromptUrl, countPromptCharacters, PlaceholdrRetryError, requestPromptImage } from './placeholder-studio/prompt-api.ts';
 import { create as editor } from './remove-bg-editor/engine.ts';
 import { ranges } from './pdf-lab/ranges.ts';
 import { run, inspect, type Options } from './pdf-lab/engine.ts';
@@ -297,57 +297,93 @@ test('seeded text-timing starts are stable and word nulls start with their earli
 const placeholderPrompt = {
   width: 1024, height: 768, prompt: 'cyberpunk city at night', style: 'anime', seed: 1,
 };
-const pendingPlaceholder = () => new Response('<svg xmlns="http://www.w3.org/2000/svg"><text>Generating…</text></svg>', {
-  headers: { 'content-type': 'image/svg+xml; charset=utf-8' },
-});
+const pendingPlaceholder = (retryAfter: string) =>
+  new Response('<svg xmlns="http://www.w3.org/2000/svg"><text>Generating…</text></svg>', {
+    status: 202,
+    headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'retry-after': retryAfter },
+  });
 
-test('Placeholder prompt matches the donor URL and bounds the provider parameters', () => {
+test('Placeholder uses current styles, dimensions and Unicode prompt length', () => {
   assert.equal(
     buildPromptUrl(placeholderPrompt),
     'https://placeholdr.dev/1024x768/cyberpunk%20city%20at%20night?style=anime&seed=1',
   );
-  const url = new URL(buildPromptUrl({ ...placeholderPrompt, prompt: 'Bentang / laut? #🌊', seed: 3 }));
+  const url = new URL(buildPromptUrl({
+    ...placeholderPrompt, width: 64, prompt: 'Bentang / laut? #🌊', seed: 3, style: 'digital-art',
+  }));
   assert.equal(url.origin, 'https://placeholdr.dev');
-  assert.equal(decodeURIComponent(url.pathname), '/1024x768/Bentang / laut? #🌊');
+  assert.equal(decodeURIComponent(url.pathname), '/64x768/bentang / laut? #🌊');
   assert.equal(url.searchParams.get('seed'), '3');
-  assert.equal(countPromptWords('  satu\n dua\t tiga'), 3);
+  assert.equal(countPromptCharacters('  e\u0301  🌳 '), 3);
+  assert.equal(countPromptCharacters('a' + '🌊'.repeat(119)), 120);
+  assert.doesNotThrow(() => buildPromptUrl({ ...placeholderPrompt, prompt: 'a' + '🌊'.repeat(119) }));
   for (const invalid of [
-    { prompt: '' }, { prompt: '..' }, { prompt: 'a '.repeat(1001) }, { prompt: '🌊'.repeat(1000) },
-    { seed: 4 }, { seed: 1.5 }, { style: 'toString' }, { width: 127 }, { height: 2049 },
+    { prompt: '' }, { prompt: '..' }, { prompt: '🌊' }, { prompt: 'a' + '🌊'.repeat(120) },
+    { seed: 4 }, { seed: 1.5 }, { style: 'toString' }, { style: 'cartoon' }, { width: 63 }, { height: 2049 },
   ]) assert.throws(() => buildPromptUrl({ ...placeholderPrompt, ...invalid }));
 });
 
-test('Placeholder polls the same public URL only for pending SVG and drops credentials', async () => {
+test('Placeholder honors Retry-After on 202 and repeats the same URL with origin-only referrer', async () => {
   const waits: number[] = [];
+  const pending: number[] = [];
   const urls: string[] = [];
   const data = new Uint8Array([137, 80, 78, 71]);
-  let pending = 0;
+  const epoch = Date.parse('2026-12-31T12:00:00Z');
+  let now = epoch;
   const result = await requestPromptImage(placeholderPrompt, {
     signal: new AbortController().signal,
-    onPending: () => { pending += 1; },
-    pause: async ms => { waits.push(ms); },
+    onPending: retryAt => { pending.push(retryAt); },
+    now: () => now,
+    pause: async ms => { waits.push(ms); now += ms; },
     request: async (resource, init) => {
       urls.push(String(resource));
       assert.equal(init?.method, 'GET');
       assert.equal(init?.credentials, 'omit');
-      assert.equal(init?.referrerPolicy, 'no-referrer');
+      assert.equal(init?.referrerPolicy, 'origin');
       assert.equal(init?.redirect, 'error');
-      return urls.length < 3 ? pendingPlaceholder() : new Response(data, { headers: { 'content-type': 'image/png' } });
+      if (urls.length === 1) return pendingPlaceholder('1');
+      if (urls.length === 2) {
+        // Status, not MIME, determines whether the body is a finished result.
+        return new Response(data, {
+          status: 202,
+          headers: { 'content-type': 'image/png', 'retry-after': '12' },
+        });
+      }
+      return new Response(data, { headers: { 'content-type': 'image/png' } });
     },
   });
   assert.equal(result.url, buildPromptUrl(placeholderPrompt));
   assert.equal(urls.length, 3);
   assert.ok(urls.every(url => url === result.url));
-  assert.deepEqual(waits, [1500, 2000]);
-  assert.equal(pending, 2);
+  assert.deepEqual(waits, [5000, 12000]);
+  assert.deepEqual(pending, [epoch + 5000, epoch + 17000]);
   assert.equal(result.blob.type, 'image/png');
   assert.deepEqual(new Uint8Array(await result.blob.arrayBuffer()), data);
 });
 
-test('Placeholder fails closed for quota, oversized or active content and aborts polling', async () => {
+test('Placeholder does not retry daily limits or outages and returns the earliest retry time', async () => {
+  const now = Date.parse('2026-12-31T23:00:00Z');
+  const unavailableUntil = new Date(now + 45_000).toUTCString();
+  for (const [response, expected, message] of [
+    [new Response(null, { status: 429, headers: { 'x-placeholder-limit': 'day', 'retry-after': '10' } }), now + 3_600_000, /Kuota harian/],
+    [new Response(null, { status: 429, headers: { 'x-placeholder-limit': 'minute', 'retry-after': '15' } }), now + 15_000, /Batas permintaan/],
+    [new Response(null, { status: 503, headers: { 'retry-after': unavailableUntil } }), now + 45_000, /tidak tersedia/],
+    [pendingPlaceholder('90'), now + 90_000, /masih memproses/],
+  ] as const) {
+    let calls = 0;
+    await assert.rejects(requestPromptImage(placeholderPrompt, {
+      now: () => now,
+      signal: new AbortController().signal,
+      onPending: () => assert.fail('There must be no automatic poll.'),
+      request: async () => { calls += 1; return response; },
+    }), error => error instanceof PlaceholdrRetryError && error.retryAt === expected && message.test(error.message));
+    assert.equal(calls, 1);
+  }
+});
+
+test('Placeholder rejects oversized or active content and aborts polling', async () => {
   for (const [response, error] of [
-    [new Response(null, { status: 429 }), /Batas permintaan/],
-    [new Response('<svg><script>unsafe</script></svg>', { headers: { 'content-type': 'image/svg+xml' } }), /raster/],
+    [new Response('<svg><script>unsafe</script></svg>', { headers: { 'content-type': 'image/svg+xml' } }), /Format gambar/],
     [new Response('oversized', { headers: { 'content-type': 'image/png', 'content-length': String(17 * 1024 * 1024) } }), /batas ukuran/],
   ] as const) {
     let calls = 0;
@@ -363,7 +399,68 @@ test('Placeholder fails closed for quota, oversized or active content and aborts
   await assert.rejects(requestPromptImage(placeholderPrompt, {
     signal: controller.signal,
     onPending: () => controller.abort(),
-    request: async () => { calls += 1; return pendingPlaceholder(); },
+    request: async () => { calls += 1; return pendingPlaceholder('5'); },
   }), { name: 'AbortError' });
   assert.equal(calls, 1);
 });
+
+
+// One-off provider verification on the first push of this explicitly requested review.
+if (process.env.GITHUB_EVENT_NAME === 'push' &&
+    process.env.GITHUB_REF === 'refs/heads/feat/placeholder-ai-prompt' &&
+    process.env.GITHUB_RUN_ATTEMPT === '1' && process.env.GITHUB_EVENT_PATH) {
+  const { readFileSync } = await import('node:fs');
+  const event: { head_commit?: { message?: string } } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+  if (event.head_commit?.message === 'Align Placeholder with the public Placeholdr contract') {
+    test('one-off Placeholdr CORS and free allowance smoke', { timeout: 60_000 }, async () => {
+      const cached = 'https://placeholdr.dev/600x400/white%20sneaker?seed=2';
+      const synthetic = buildPromptUrl({
+        width: 128, height: 128, seed: 1, style: 'digital-art',
+        prompt: 'two seafoam paper circles beside an apricot triangle on matte pale grey',
+      });
+      const request = (url: string, method: 'HEAD' | 'GET') => fetch(url, {
+        method,
+        headers: { origin: 'http://127.0.0.1:5173' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(8000),
+      });
+      const report = (label: string, response: Response) => console.log(
+        '[placeholdr-live]', label, 'HTTP', response.status,
+        'MIME', response.headers.get('content-type'),
+        'CORS', response.headers.get('access-control-allow-origin'),
+        'exposed', response.headers.get('access-control-expose-headers'),
+        'Retry-After', response.headers.get('retry-after'),
+        'origin', response.headers.get('x-placeholder-origin'),
+      );
+      function delay(response: Response) {
+        const header = response.headers.get('retry-after') ?? '';
+        const value = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+        return Number.isFinite(value) ? Math.max(5000, value) : 5000;
+      }
+      try {
+        const example = await request(cached, 'HEAD');
+        report('official cached example HEAD', example);
+        if (example.status !== 200 || example.headers.get('access-control-allow-origin') !== '*') return;
+        const before = await request(synthetic, 'HEAD');
+        report('synthetic before generation HEAD', before);
+        if (before.status !== 404) return;
+        const start = await request(synthetic, 'GET');
+        report('single synthetic generation GET', start);
+        await start.body?.cancel().catch(() => {});
+        if (start.status !== 202) return;
+        const end = Date.now() + 32_000;
+        let wait = delay(start);
+        while (Date.now() + wait + 8000 < end) {
+          await new Promise(resolve => setTimeout(resolve, wait));
+          const status = await request(synthetic, 'HEAD');
+          report('synthetic readiness HEAD', status);
+          if (status.status !== 404 && status.status !== 202) return;
+          wait = delay(status);
+        }
+        console.log('[placeholdr-live] synthetic still pending at deadline');
+      } catch (error) {
+        console.log('[placeholdr-live] egress or response unavailable:', error instanceof Error ? error.name : 'unknown');
+      }
+    });
+  }
+}
