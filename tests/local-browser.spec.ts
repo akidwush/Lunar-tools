@@ -2354,3 +2354,141 @@ test('access check exposes reduced motion, retry, and explicit denial', async ({
   await expect(page.getByRole('button',{name:'Buat QR'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Coba lagi'})).toHaveCount(0);
 });
+
+test.describe('Anime layer source recovery on touch devices', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('exports full and trimmed layers after the picked file is removed and selection is restored', async ({ page }) => {
+    const fs = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { unzip } = await import('../src/tools/motion-2d/core');
+    const temp = await fs.mkdtemp(join(tmpdir(), 'lunar-psd-source-'));
+    try {
+      const path = join(temp, 'android-document-provider.psd');
+      await fs.writeFile(path, psdFixture(undefined, 22));
+      await page.goto('http://127.0.0.1:5173/');
+      await page.getByRole('searchbox', { name: 'Cari tools' }).fill('Anime Layer Splitter');
+      await page.getByRole('button', { name: 'Anime Layer Splitter', exact: true }).tap();
+      await page.locator('input[type=file]').setInputFiles(path);
+      await expect(page.getByRole('button', { name: 'Ekspor layer' })).toBeEnabled();
+      await expect(page.getByText('22 / 22 layer')).toBeVisible();
+      await fs.unlink(path);
+
+      const composite = page.getByRole('img', { name: 'Komposit layer PSD' });
+      const alpha = () => composite.evaluate((canvas: HTMLCanvasElement) =>
+        canvas.getContext('2d')?.getImageData(1, 0, 1, 1).data[3]);
+      await expect.poll(alpha).toBe(128);
+      const visibility = page.getByRole('button', { name: /^Visibilitas layer 1 / });
+      await visibility.tap();
+      await expect.poll(alpha).toBe(0);
+      await expect(page.getByText('22 / 22 layer')).toBeVisible();
+      await visibility.tap();
+      await expect.poll(alpha).toBe(128);
+      await page.getByRole('button', { name: 'Perbesar zoom' }).tap();
+      await expect(page.getByLabel('Tingkat zoom')).toHaveText('125%');
+      const stage = composite.locator('..');
+      await stage.scrollIntoViewIfNeeded();
+      const bounds = await stage.boundingBox();
+      if (!bounds) throw new Error('Kanvas PSD tidak tampil.');
+      const cdp = await page.context().newCDPSession(page);
+      const x = Math.round(bounds.x + bounds.width / 2);
+      const y = Math.round(bounds.y + bounds.height / 2);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 30, y: y + 20 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect(composite).toHaveCSS('transform', 'matrix(1.25, 0, 0, 1.25, 30, 20)');
+      await page.getByRole('button', { name: 'Sesuaikan canvas' }).tap();
+      await expect(page.getByLabel('Tingkat zoom')).toHaveText('100%');
+
+      for (const [mode, exportMode, pngWidth] of [['1', 'original-canvas', 32], ['0', 'trimmed', 2]] as const) {
+        await page.getByRole('button', { name: 'Hapus pilihan' }).tap();
+        await expect(page.getByRole('link', { name: 'Unduh ZIP' })).toHaveCount(0);
+        await expect(page.getByText('0 / 22 layer')).toBeVisible();
+        await expect.poll(alpha).toBe(128);
+        const restore = page.getByRole('button', { name: 'Pilih semua layer (22)', exact: true });
+        await expect(restore).toHaveCount(1);
+        await restore.tap();
+        await expect(page.getByText('22 / 22 layer')).toBeVisible();
+        await page.getByLabel('Ukuran PNG').selectOption(mode);
+        await page.getByRole('button', { name: 'Ekspor layer' }).tap();
+        const [download] = await Promise.all([
+          page.waitForEvent('download'),
+          page.getByRole('link', { name: 'Unduh ZIP' }).tap(),
+        ]);
+        const bytes = await fs.readFile(await download.path());
+        const entries = await unzip(new Blob([new Uint8Array(bytes)]));
+        const manifest = JSON.parse(new TextDecoder().decode(entries.get('manifest.json')));
+        expect(manifest.exportMode).toBe(exportMode);
+        expect(manifest.layers).toHaveLength(22);
+        const sample = entries.get(manifest.layers[21].file);
+        expect(await sharp(sample).metadata()).toMatchObject({ width: pngWidth, hasAlpha: true });
+      }
+      for (const width of [360, 390, 412, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expectToolSurface(page.locator('.route-workspace'), 'Anime Layer Splitter');
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        if (width === 390 || width === 1440) {
+          await page.screenshot({ path: 'artifacts/local/psd-snapshot-' + width + '.png', fullPage: true });
+        }
+      }
+      await page.getByRole('button', { name: 'Hapus file', exact: true }).tap();
+      await expect(page.getByRole('link', { name: 'Unduh ZIP' })).toHaveCount(0);
+      await expect(page.getByText('22 / 22 layer')).toHaveCount(0);
+    } finally {
+      await fs.rm(temp, { force: true, recursive: true });
+    }
+  });
+});
+
+for (const width of [360, 390, 412, 1440]) {
+  test('PDF Lab organizes, rotates, removes and restores pages from catalog at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    const pdf = await PDFDocument.create();
+    pdf.addPage([120, 200]);
+    pdf.addPage([160, 200]);
+    pdf.addPage([200, 200]);
+    await page.goto('http://127.0.0.1:5173/');
+    await page.getByRole('searchbox', { name: 'Cari tools' }).fill('PDF Lab');
+    await page.getByRole('button', { name: 'PDF Lab', exact: true }).click();
+    await page.getByLabel('Operasi').selectOption('organize');
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'organize.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+    });
+    const number = page.getByLabel('Nomor halaman');
+    const order = page.getByLabel('Urutan halaman (3,1,2)', { exact: true });
+    await number.fill('3');
+    await page.getByRole('button', { name: 'Naik satu posisi' }).click();
+    await page.getByRole('button', { name: 'Naik satu posisi' }).click();
+    await page.getByRole('button', { name: 'Putar halaman 90°' }).click();
+    await expect(order).toHaveValue('3,1-2');
+    await number.fill('2');
+    await page.getByRole('button', { name: 'Keluarkan halaman' }).click();
+    await expect(order).toHaveValue('3,1');
+
+    async function exportedPdf() {
+      const { readFile } = await import('node:fs/promises');
+      await page.getByRole('button', { name: 'Proses PDF' }).click();
+      const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: 'Unduh lunar-organize.pdf' }).click(),
+      ]);
+      const document = await PDFDocument.load(await readFile(await file.path()));
+      return document.getPages().map((item) => [item.getWidth(), item.getRotation().angle]);
+    }
+    expect(await exportedPdf()).toEqual([[200, 90], [120, 0]]);
+    await page.getByRole('button', { name: 'Pulihkan halaman' }).click();
+    await expect(page.getByRole('button', { name: 'Unduh lunar-organize.pdf' })).toHaveCount(0);
+    await page.getByLabel('Rotasi semua').selectOption('90');
+    expect(await exportedPdf()).toEqual([[200, 180], [120, 90], [160, 90]]);
+
+    await expectToolSurface(page.locator('.route-workspace'), 'PDF Lab page organizer');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width === 390 || width === 1440) {
+      await page.screenshot({ path: 'artifacts/local/pdf-organizer-' + width + '.png', fullPage: true });
+    }
+    await page.getByRole('button', { name: 'Reset susunan' }).click();
+    await expect(order).toHaveValue('1-3');
+    await expect(page.getByLabel('Rotasi semua')).toHaveValue('0');
+  });
+}

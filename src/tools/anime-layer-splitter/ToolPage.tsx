@@ -1,13 +1,15 @@
 import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useRef, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { Studio, useUrl } from '../shared/Local';
 import type { Update, Metadata, Options } from './engine';
+import CompositePreview from './CompositePreview';
 
 const FALLBACK_MAX_FILE = 8 * 1024 ** 2;
 
 function Thumbnail({ blob }: { blob?: Blob }) {
   const url = useUrl(blob);
-  return url ? <img alt="" width="48" height="48" src={url} /> : null;
+  return <span aria-hidden="true">{url && <img alt="" width="40" height="40" src={url} />}</span>;
 }
 export default function Layers() {
   const [file, load] = useState<File>(),
@@ -16,7 +18,8 @@ export default function Layers() {
   const [failures, recordFailures] = useState<Extract<Update, { type: 'layer-error' }>['failure'][]>([]);
   const [indices, choose] = useState<number[]>([]),
     [full, canvas] = useState(false),
-    [size, dimensions] = useState('');
+    [documentSize, dimensions] = useState<{ width: number; height: number; depth: number }>();
+  const [previewHidden, hideInPreview] = useState<ReadonlySet<number>>(() => new Set());
   const [progress, tell] = useState<number>(),
     [error, fail] = useState(''),
     [zip, output] = useState<Blob>();
@@ -26,6 +29,7 @@ export default function Layers() {
   const failedIndices = new Set(failures.map(({ index }) => index));
   const available = layers.filter(({ index }) => !failedIndices.has(index));
   const selectedCount = indices.filter((index) => !failedIndices.has(index)).length;
+  const visible = available.filter(({ index }) => !previewHidden.has(index));
   function release() {
     const previous = job.current;
     job.current = null;
@@ -36,24 +40,31 @@ export default function Layers() {
     tell(undefined);
   }
   useEffect(() => release, []);
-  function start(file: File, inspect: boolean) {
+  function clearFile() {
     stop();
+    load(undefined);
+    list([]);
+    preview({});
+    recordFailures([]);
+    choose([]);
+    dimensions(undefined);
+    hideInPreview(new Set());
     fail('');
     output(undefined);
-    if (inspect) {
-      load(file);
-      list([]);
-      preview({});
-      recordFailures([]);
-      choose([]);
-      dimensions('');
+  }
+  function start(file: File, inspect: boolean) {
+    if (inspect) clearFile();
+    else {
+      stop();
+      fail('');
+      output(undefined);
     }
     if (file.size > 64 * 1024 ** 2) return fail('PSD melebihi batas 64 MiB.');
     const operation: { worker?: Worker } = {};
     job.current = operation;
     tell(0);
     const active = () => job.current === operation;
-    const options: Options = { preview: inspect, full, indices: [...new Set([...indices, ...failedIndices])] };
+    const options: Options = { preview: inspect, snapshot: inspect, full, indices: [...new Set([...indices, ...failedIndices])] };
     function receive(data: Update) {
       if (!active()) return;
       switch (data.type) {
@@ -61,11 +72,15 @@ export default function Layers() {
           const rows = data.layers.filter((l) => l.pixel).reverse();
           list(rows);
           choose(rows.map((l) => l.index));
-          dimensions(data.width + ' × ' + data.height + ' px · ' + data.depth + '-bit');
+          dimensions({ width: data.width, height: data.height, depth: data.depth });
+          hideInPreview(new Set(rows.filter((layer) => layer.effectiveHidden).map((layer) => layer.index)));
           break;
         }
         case 'thumbnail':
           preview((old) => ({ ...old, [data.index]: data.blob }));
+          break;
+        case 'snapshot':
+          load(new File([data.bytes], file.name, { type: file.type, lastModified: file.lastModified }));
           break;
         case 'progress':
           tell(data.done / data.total);
@@ -124,6 +139,7 @@ export default function Layers() {
   }
   function select(next: number[]) {
     output(undefined);
+    fail('');
     choose(next);
   }
   return (
@@ -140,43 +156,72 @@ export default function Layers() {
           }}
         />
       </label>
+      {file && <button type="button" onClick={clearFile}>Hapus file</button>}
+      {file && documentSize && (
+        <CompositePreview {...documentSize} layers={layers} thumbnails={thumbs} hidden={previewHidden} />
+      )}
       {!!layers.length && (
         <fieldset disabled={busy}>
           <p>
-            {size} · {selectedCount} / {available.length} layer
+            {documentSize && documentSize.width + ' × ' + documentSize.height + ' px · ' + documentSize.depth + '-bit · '}
+            {selectedCount} / {available.length} layer
           </p>
-          <div className="pair">
-            <button
-              disabled={!available.length}
-              onClick={() => select(selectedCount === available.length ? [] : available.map((l) => l.index))}
-            >
-              {selectedCount > 0 && selectedCount === available.length ? 'Hapus pilihan' : 'Pilih semua'}
-            </button>
-            <button onClick={() => select(available.filter((l) => !l.effectiveHidden).map((l) => l.index))}>
-              Pilih yang tampil
-            </button>
-          </div>
+          {(selectedCount > 0 || (visible.length > 0 && visible.length < available.length)) && (
+            <div className="pair">
+              {selectedCount > 0 && (
+                <button type="button" onClick={() =>
+                  select(selectedCount === available.length ? [] : available.map((layer) => layer.index))}>
+                  {selectedCount === available.length ? 'Hapus pilihan' : 'Pilih semua'}
+                </button>
+              )}
+              {visible.length > 0 && visible.length < available.length && (
+                <button type="button" onClick={() => select(visible.map((layer) => layer.index))}>
+                  Pilih yang tampil
+                </button>
+              )}
+            </div>
+          )}
           <div style={{ maxHeight: '45vh', overflowY: 'auto' }}>
             {layers.map((l) => (
-              <label className="check" key={l.index} style={{ overflowWrap: 'anywhere', paddingBlock: 6 }}>
-                <input
-                  type="checkbox"
-                  checked={!failedIndices.has(l.index) && indices.includes(l.index)}
-                  disabled={failedIndices.has(l.index)}
-                  onChange={(e) =>
-                    select(e.target.checked ? [...indices, l.index] : indices.filter((i) => i !== l.index))
-                  }
-                />
-                <Thumbnail blob={thumbs[l.index]} />
-                <span>
-                  {[...l.groupPath, l.name].join(' / ')}
-                  <br />
-                  {l.width} × {l.height} · {l.blend}
-                  {l.effectiveHidden ? ' · Tersembunyi' : ''}
-                  {l.maskStatus === 'unsupported' ? ' · Mask tidak didukung' : ''}
-                  {failedIndices.has(l.index) ? ' · Gagal dipulihkan' : ''}
-                </span>
-              </label>
+              <div key={l.index} style={{
+                display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 44px', gap: 8, alignItems: 'center',
+              }}>
+                <label style={{
+                  display: 'grid', gridTemplateColumns: '44px 40px minmax(0, 1fr)',
+                  alignItems: 'center', overflowWrap: 'anywhere', paddingBlock: 6,
+                }}>
+                  <input
+                    type="checkbox"
+                    checked={!failedIndices.has(l.index) && indices.includes(l.index)}
+                    disabled={failedIndices.has(l.index)}
+                    onChange={(e) =>
+                      select(e.target.checked ? [...indices, l.index] : indices.filter((i) => i !== l.index))
+                    }
+                  />
+                  <Thumbnail blob={thumbs[l.index]} />
+                  <span>
+                    {[...l.groupPath, l.name].join(' / ')}
+                    <br />
+                    {l.width} × {l.height} · {l.blend}
+                    {l.effectiveHidden ? ' · Tersembunyi' : ''}
+                    {l.maskStatus === 'unsupported' ? ' · Mask tidak didukung' : ''}
+                    {failedIndices.has(l.index) ? ' · Gagal dipulihkan' : ''}
+                  </span>
+                </label>
+                {thumbs[l.index] && (
+                  <button type="button" className="tool-quiet" style={{ display: 'grid', placeItems: 'center', padding: 0 }}
+                    aria-label={'Visibilitas layer ' + (l.index + 1) + ' ' + l.name}
+                    aria-pressed={!previewHidden.has(l.index)}
+                    onClick={() => hideInPreview((current) => {
+                      const next = new Set(current);
+                      if (next.has(l.index)) next.delete(l.index);
+                      else next.add(l.index);
+                      return next;
+                    })}>
+                    {previewHidden.has(l.index) ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                  </button>
+                )}
+              </div>
             ))}
           </div>
           <label>
@@ -186,15 +231,19 @@ export default function Layers() {
               onChange={(e) => {
                 canvas(e.target.value === '1');
                 output(undefined);
+                fail('');
               }}
             >
               <option value="0">Batas layer</option>
               <option value="1">Kanvas asli</option>
             </select>
           </label>
-          {!busy && (
-            <button disabled={!selectedCount} className="primary" onClick={() => file && start(file, false)}>
-              Ekspor layer
+          {!busy && !url && file && available.length > 0 && (
+            <button type="button" className="primary" onClick={() => {
+              if (!selectedCount) select(available.map((layer) => layer.index));
+              else start(file, false);
+            }}>
+              {selectedCount ? 'Ekspor layer' : `Pilih semua layer (${available.length})`}
             </button>
           )}
         </fieldset>
@@ -202,11 +251,11 @@ export default function Layers() {
       {busy && (
         <>
           <progress value={progress} aria-label="Pemrosesan layer" />
-          <button onClick={stop}>Batalkan</button>
+          <button type="button" onClick={file ? stop : clearFile}>Batalkan</button>
         </>
       )}
       {url && (
-        <a download="layers.zip" href={url}>
+        <a className="primary" download="layers.zip" href={url}>
           Unduh ZIP
         </a>
       )}
