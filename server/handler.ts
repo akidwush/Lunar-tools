@@ -15,6 +15,7 @@ import {clientAddress,createRateLimiter} from './rate-limit.ts';
 import {checkWebsiteMaintenance,platformRequest} from './platform.ts';
 import {implementedTools,isImplementedTool} from './tools/manifest.ts';
 import {toolRegistry} from './tools/registry.ts';
+import {asuClient} from './tools/remove-bg/asu-provider.ts';
 import {previewEnabled,previewOwnerEnabled,previewEntries} from './preview-catalog.ts';
 import {validCategory,validTool} from './catalog.ts';
 import {publicCatalog} from './public-catalog.ts';
@@ -146,7 +147,8 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
   if(req.aborted||res.destroyed)disconnect();
   try{
   const streamImage=req.headers.accept?.split(',').some(type=>type.trim()==='image/*')===true;
-  const result=await implementation.execute(body,{signal:controller.signal,ownerId:ctx.user?.id,streamImage});
+  const removeBgClient=id==='remove-bg'?asuClient(platform.address,req.headers['user-agent'],req.headers['x-vercel-forwarded-for']):undefined;
+ const result=await implementation.execute(body,{signal:controller.signal,ownerId:ctx.user?.id,streamImage,removeBgClient});
   if('image' in result){
    await streamRaster(res,result.image,controller.signal);
    return;

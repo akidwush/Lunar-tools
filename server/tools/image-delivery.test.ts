@@ -34,11 +34,12 @@ test('authorized tool routes stream large raster results and explain unavailable
   SUPABASE_PUBLISHABLE_KEY:'test-public',HD4_PROVIDER_AUTHORIZED:'true',HD4_PROVIDER_PROTOCOL:'callable',
   HD4_PROVIDER_URL:'',HD4_PROVIDER_TOKEN:'',
   REMOVE_BG_PROVIDER_AUTHORIZED:'true',REMOVE_BG_PROVIDER_UID:'',REMOVE_BG_PROVIDER_TOKEN:'',
-  REMOVE_BG_PROVIDER_URL:'',
+  REMOVE_BG_PROVIDER_URL:'',VECTOR_INK_REMOVE_BG_ENABLED:'true',
  };
  t.after(()=>{process.env=previous});
  const localFetch=globalThis.fetch;
- t.mock.method(globalThis,'fetch',async(input:URL|string)=>{
+ let tokenUid:string|undefined;
+ t.mock.method(globalThis,'fetch',async(input:URL|string,init?:RequestInit)=>{
   const target=new URL(String(input));
   if(target.hostname==='supabase-fixture.invalid'){
    if(target.pathname==='/auth/v1/user')return Response.json({id:'fixture'});
@@ -48,7 +49,19 @@ test('authorized tool routes stream large raster results and explain unavailable
   }
   if(target.hostname==='us-central1-vector-ink.cloudfunctions.net'){
    if(target.pathname==='/upscaleImage')return Response.json({result:{image:{b64_json:hdOutput.toString('base64')}}});
-   if(target.pathname==='/removeBackground')return Response.json({result:{image:{b64_json:mask.toString('base64')}}});
+   if(target.pathname==='/getToken'){
+    const data=JSON.parse(String(init?.body)).data;
+    assert.deepEqual(Object.keys(data).sort(),['key','uid']);
+    tokenUid=data.uid;
+    assert.match(tokenUid??'',/^nx-[a-f0-9]{32}$/);
+    return Response.json({result:'fixture-provider-token'});
+   }
+   if(target.pathname==='/removeBackground'){
+    const data=JSON.parse(String(init?.body)).data;
+    assert.equal(data.token,'fixture-provider-token');
+    assert.equal(data.ssuid,tokenUid);
+    return Response.json({result:{image:{b64_json:mask.toString('base64')}}});
+   }
   }
   throw Error('Unmocked test destination');
  });
@@ -63,11 +76,8 @@ test('authorized tool routes stream large raster results and explain unavailable
  const headers={Cookie:'__Host-lunar=fixture',Origin:'https://lunar-fixture.invalid','Content-Type':'application/json'};
  const bgConfig=base+'remove-bg/config';
  assert.equal((await localFetch(bgConfig)).status,403);
- assert.deepEqual(await (await localFetch(bgConfig,{headers})).json(),{vectorAiAvailable:false,reason:'token'});
- process.env.REMOVE_BG_PROVIDER_TOKEN='fixture-token';
- assert.deepEqual(await (await localFetch(bgConfig,{headers})).json(),{vectorAiAvailable:false,reason:'uid'});
- process.env.REMOVE_BG_PROVIDER_UID='fixture-uid';
  assert.deepEqual(await (await localFetch(bgConfig,{headers})).json(),{vectorAiAvailable:true});
+ assert.equal(tokenUid,undefined);
 
  async function execute(id:string,body:object,accept:string){
   return localFetch(base+id+'/execute',{method:'POST',headers:{...headers,Accept:accept},body:JSON.stringify(body)});
