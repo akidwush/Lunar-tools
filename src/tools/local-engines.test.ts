@@ -8,6 +8,7 @@ import { processPixels } from './image-to-png/engine.ts';
 import { convert } from './morse/engine.ts';
 import { generate } from './password-generator/engine.ts';
 import { localSvg } from './placeholder-studio/engine.ts';
+import { buildPromptUrl, countPromptWords, requestPromptImage } from './placeholder-studio/prompt-api.ts';
 import { create as editor } from './remove-bg-editor/engine.ts';
 import { ranges } from './pdf-lab/ranges.ts';
 import { run, inspect, type Options } from './pdf-lab/engine.ts';
@@ -291,4 +292,78 @@ test('seeded text-timing starts are stable and word nulls start with their earli
   assert.notDeepEqual(planText('Lunar', { ...settings, seed: 3 }).units.map(({ start }) => start), starts);
   const xml = textXml(plan, settings);
   assert.match(xml, new RegExp(`<nullobj id="9" label="Null 1" parent="8" startTime="${Math.min(...starts)}"`));
+});
+
+const placeholderPrompt = {
+  width: 1024, height: 768, prompt: 'cyberpunk city at night', style: 'anime', seed: 1,
+};
+const pendingPlaceholder = () => new Response('<svg xmlns="http://www.w3.org/2000/svg"><text>Generating…</text></svg>', {
+  headers: { 'content-type': 'image/svg+xml; charset=utf-8' },
+});
+
+test('Placeholder prompt matches the donor URL and bounds the provider parameters', () => {
+  assert.equal(
+    buildPromptUrl(placeholderPrompt),
+    'https://placeholdr.dev/1024x768/cyberpunk%20city%20at%20night?style=anime&seed=1',
+  );
+  const url = new URL(buildPromptUrl({ ...placeholderPrompt, prompt: 'Bentang / laut? #🌊', seed: 3 }));
+  assert.equal(url.origin, 'https://placeholdr.dev');
+  assert.equal(decodeURIComponent(url.pathname), '/1024x768/Bentang / laut? #🌊');
+  assert.equal(url.searchParams.get('seed'), '3');
+  assert.equal(countPromptWords('  satu\n dua\t tiga'), 3);
+  for (const invalid of [
+    { prompt: '' }, { prompt: '..' }, { prompt: 'a '.repeat(1001) }, { prompt: '🌊'.repeat(1000) },
+    { seed: 4 }, { seed: 1.5 }, { style: 'toString' }, { width: 127 }, { height: 2049 },
+  ]) assert.throws(() => buildPromptUrl({ ...placeholderPrompt, ...invalid }));
+});
+
+test('Placeholder polls the same public URL only for pending SVG and drops credentials', async () => {
+  const waits: number[] = [];
+  const urls: string[] = [];
+  const data = new Uint8Array([137, 80, 78, 71]);
+  let pending = 0;
+  const result = await requestPromptImage(placeholderPrompt, {
+    signal: new AbortController().signal,
+    onPending: () => { pending += 1; },
+    pause: async ms => { waits.push(ms); },
+    request: async (resource, init) => {
+      urls.push(String(resource));
+      assert.equal(init?.method, 'GET');
+      assert.equal(init?.credentials, 'omit');
+      assert.equal(init?.referrerPolicy, 'no-referrer');
+      assert.equal(init?.redirect, 'error');
+      return urls.length < 3 ? pendingPlaceholder() : new Response(data, { headers: { 'content-type': 'image/png' } });
+    },
+  });
+  assert.equal(result.url, buildPromptUrl(placeholderPrompt));
+  assert.equal(urls.length, 3);
+  assert.ok(urls.every(url => url === result.url));
+  assert.deepEqual(waits, [1500, 2000]);
+  assert.equal(pending, 2);
+  assert.equal(result.blob.type, 'image/png');
+  assert.deepEqual(new Uint8Array(await result.blob.arrayBuffer()), data);
+});
+
+test('Placeholder fails closed for quota, oversized or active content and aborts polling', async () => {
+  for (const [response, error] of [
+    [new Response(null, { status: 429 }), /Batas permintaan/],
+    [new Response('<svg><script>unsafe</script></svg>', { headers: { 'content-type': 'image/svg+xml' } }), /raster/],
+    [new Response('oversized', { headers: { 'content-type': 'image/png', 'content-length': String(17 * 1024 * 1024) } }), /batas ukuran/],
+  ] as const) {
+    let calls = 0;
+    await assert.rejects(requestPromptImage(placeholderPrompt, {
+      signal: new AbortController().signal,
+      onPending: () => assert.fail('A failed response cannot be polled.'),
+      request: async () => { calls += 1; return response; },
+    }), error);
+    assert.equal(calls, 1);
+  }
+  const controller = new AbortController();
+  let calls = 0;
+  await assert.rejects(requestPromptImage(placeholderPrompt, {
+    signal: controller.signal,
+    onPending: () => controller.abort(),
+    request: async () => { calls += 1; return pendingPlaceholder(); },
+  }), { name: 'AbortError' });
+  assert.equal(calls, 1);
 });

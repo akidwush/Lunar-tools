@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Studio, useUrl, save } from '../shared/Local';
 import { localSvg, fonts, presets, type Config } from './engine';
+import PromptPanel, { initialPrompt } from './PromptPanel';
 const initial: Config = {
   width: 1280,
   height: 720,
@@ -13,6 +14,8 @@ const initial: Config = {
   transparent: false,
 };
 export default function Placeholder() {
+  const [mode, setMode] = useState<'classic' | 'prompt'>('classic');
+  const [prompt, setPrompt] = useState(initialPrompt);
   const [c, set] = useState(initial),
     [scale, zoom] = useState(1),
     [format, change] = useState('png'),
@@ -52,6 +55,11 @@ export default function Placeholder() {
   }
   return (
     <Studio title="Placeholder Studio">
+      <div className="pair" role="group" aria-label="Mode Placeholder">
+        <button type="button" aria-pressed={mode === 'classic'} onClick={() => setMode('classic')}>Classic</button>
+        <button type="button" aria-pressed={mode === 'prompt'} onClick={() => setMode('prompt')}>Prompt AI</button>
+      </div>
+      {mode === 'prompt' ? <PromptPanel input={prompt} update={setPrompt} /> : <>
       {url ? <img src={url} alt="Pratinjau placeholder" /> : <p role="alert">Ukuran harus 10–4000 px.</p>}
       <fieldset disabled={busy} onChange={() => fail('')}>
         <label>
@@ -170,6 +178,7 @@ export default function Placeholder() {
           Unduh {format.toUpperCase()}
         </button>
       </fieldset>
+      </>}
     </Studio>
   );
 }
