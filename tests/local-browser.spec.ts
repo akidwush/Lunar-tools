@@ -2386,7 +2386,7 @@ for (const width of [360, 390, 412, 1440]) {
     await studio.getByLabel('Lebar (px)').fill('256');
     await studio.getByLabel('Tinggi (px)').fill('128');
     await studio.getByLabel('Gaya').selectOption('anime');
-    await studio.getByLabel('Seed', { exact: true }).selectOption('3');
+    await studio.getByRole('combobox', { name: /^Seed/ }).selectOption('3');
     expect(requests).toHaveLength(0);
 
     await studio.getByRole('button', { name: 'Buat gambar AI' }).click();
