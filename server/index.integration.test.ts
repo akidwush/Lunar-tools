@@ -268,6 +268,7 @@ test('owner previews and registers only missing inactive tools with audit, rejec
   assert.equal(fixture.tools.length,implementedTools.length);
   assert.ok(fixture.tools.slice(2).every(row=>!row.active&&row.access_policy==='member'&&row.version===1));
   assert.deepEqual(fixture.audited,ids);
+  assert.equal(fixture.tools.find(row=>row.id==='ai-image')?.category_id,'tools');
   assert.equal((await confirmSync(updated.approval)).status,409);
   const refreshed=await preview();
   assert.equal(refreshed.approval,null);

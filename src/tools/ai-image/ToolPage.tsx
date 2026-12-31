@@ -76,6 +76,7 @@ export default function ToolPage() {
   const refId = useRef(0);
   const file = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
+  const focusEditorWhenReady = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const previewControl = useRef<HTMLButtonElement>(null);
   const generationPanel = useRef<HTMLDivElement>(null);
@@ -112,6 +113,12 @@ export default function ToolPage() {
     });
     return () => { active = false; };
   }, [sdk, accountId]);
+
+  useEffect(() => {
+    if (locked || !focusEditorWhenReady.current) return;
+    focusEditorWhenReady.current = false;
+    editor.current?.focus();
+  }, [locked]);
 
   const choices = compatibleModels(pool.models, mode);
   const model = choices.find(item => item.id === selection) ?? preferred(choices);
@@ -197,7 +204,7 @@ export default function ToolPage() {
       setReferences([{ ...prepared, id: ++refId.current, name: 'Hasil Lunar AI Image' }]);
       changeMode(next);
       if (variation) { setPrompt(variationPrompt(result.image.prompt)); setStyle(''); }
-      editor.current?.focus();
+      focusEditorWhenReady.current = true;
     } catch (error) { fail(error, signal); }
     finally { finish(signal); }
   }

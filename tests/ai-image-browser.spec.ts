@@ -136,7 +136,7 @@ test('mobile-to-desktop studio, valid download, inline editing, references and r
   expect(observed.deletes).toEqual([observed.calls[0].path]);
   expect(calls.accessChecks()).toBeGreaterThan(1);
   await page.getByRole('button', { name: 'Salin prompt' }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toEqual(observed.calls[0].prompt);
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toEqual(observed.calls[0].prompt);
   await page.getByRole('button', { name: 'Buka pratinjau layar penuh' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -163,7 +163,7 @@ test('mobile-to-desktop studio, valid download, inline editing, references and r
   await page.getByRole('button', { name: 'Edit hasil', exact: true }).click();
   await expect(page.getByRole('img', { name: 'Referensi 1', exact: true })).toBeVisible();
   await expect(page.getByLabel('Instruksi edit')).toBeFocused();
-  await expect(page.getByLabel('Model', { exact: true }).locator('option')).not.toContainText(['Leonardo Lucid Origin']);
+  expect(await page.getByLabel('Model', { exact: true }).locator('option').allTextContents()).not.toContain('Leonardo Lucid Origin');
   await page.getByLabel('Instruksi edit').fill('Tambahkan seekor burung');
   await page.getByRole('button', { name: 'Edit gambar', exact: true }).click();
   await expect.poll(async () => (await state(page)).calls[1]?.count).toBe(1);
