@@ -1,6 +1,6 @@
 import { chromium, test, expect, type FileChooser, type Locator, type Page } from '@playwright/test';
 import { psdFixture, psd16Fixture } from '../src/tools/anime-layer-splitter/fixture';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, rgb } from 'pdf-lib';
 import sharp from 'sharp';
 import { expectToolSurface } from './tool-ui-assertions';
 import { implementedTools } from '../server/tools/manifest';
@@ -2492,3 +2492,69 @@ for (const width of [360, 390, 412, 1440]) {
     await expect(page.getByLabel('Rotasi semua')).toHaveValue('0');
   });
 }
+
+for (const width of [360, 390, 412, 1440]) {
+  test('PDF Lab draws and rotates the selected page locally at ' + width, async ({ page }) => {
+    const origin = 'http://127.0.0.1:5173';
+    const external: string[] = [];
+    page.on('request', (request) => {
+      if (/^https?:/.test(request.url()) && new URL(request.url()).origin !== origin) external.push(request.url());
+    });
+    await page.setViewportSize({ width, height: 860 });
+    const pdf = await PDFDocument.create();
+    pdf.addPage([100, 200]).drawRectangle({ x: 0, y: 0, width: 100, height: 200, color: rgb(1, 0, 0) });
+    pdf.addPage([160, 120]).drawRectangle({ x: 0, y: 0, width: 160, height: 120, color: rgb(0, 0, 1) });
+    await page.goto(origin);
+    await page.getByRole('searchbox', { name: 'Cari tools' }).fill('PDF Lab');
+    await page.getByRole('button', { name: 'PDF Lab', exact: true }).click();
+    await page.getByLabel('Operasi').selectOption('organize');
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'preview.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+    });
+    await expect(page.getByRole('img', { name: /^Pratinjau halaman/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Lihat pratinjau' }).click();
+    const first = page.getByRole('img', { name: 'Pratinjau halaman 1' });
+    const pixel = (canvas: Locator) => canvas.evaluate((node: HTMLCanvasElement) =>
+      Array.from(node.getContext('2d')!.getImageData(10, 10, 1, 1).data));
+    await expect(first).toHaveJSProperty('width', 150);
+    expect(await pixel(first)).toEqual([255, 0, 0, 255]);
+    await page.getByLabel('Nomor halaman').fill('2');
+    const second = page.getByRole('img', { name: 'Pratinjau halaman 2' });
+    await expect(second).toHaveJSProperty('width', 240);
+    expect(await pixel(second)).toEqual([0, 0, 255, 255]);
+    await page.getByRole('button', { name: 'Putar halaman 90°' }).click();
+    await expect(second).toHaveJSProperty('width', 180);
+    await expect(second).toHaveJSProperty('height', 240);
+    await expectToolSurface(page.locator('.route-workspace'), 'PDF Lab page preview');
+    if (width === 390 || width === 1440) {
+      await page.screenshot({ path: 'artifacts/local/pdf-page-preview-' + width + '.png', fullPage: true });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.getByRole('button', { name: 'Tutup pratinjau' }).click();
+    await expect(second).toHaveCount(0);
+    await page.getByRole('button', { name: 'Proses PDF' }).click();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Unduh lunar-organize.pdf' }).click(),
+    ]);
+    const { readFile } = await import('node:fs/promises');
+    const result = await PDFDocument.load(await readFile(await download.path()));
+    expect(result.getPages().map((item) => item.getRotation().angle)).toEqual([0, 90]);
+    expect(external).toEqual([]);
+  });
+}
+
+test('PDF Lab still exports if the local preview renderer cannot load', async ({ page }) => {
+  await page.route(/\/pdf\.worker\.min[^/?]*\.mjs(?:\?|$)/, (route) => route.abort());
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  await open(page, 'pdf-lab');
+  await page.getByLabel('Operasi').selectOption('organize');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'preview-unavailable.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+  });
+  await page.getByRole('button', { name: 'Lihat pratinjau' }).click();
+  await expect(page.getByText('Pratinjau PDF tidak dapat dibuka.')).toBeVisible();
+  await page.getByRole('button', { name: 'Proses PDF' }).click();
+  await expect(page.getByRole('button', { name: 'Unduh lunar-organize.pdf' })).toBeVisible();
+});
