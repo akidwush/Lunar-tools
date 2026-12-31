@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { expectToolSurface } from './tool-ui-assertions';
 
 const sdkUrl = 'https://js.puter.com/v2/';
 const resultUrl = 'https://images.example.com/lunar-ai-fixture.png';
@@ -157,6 +158,7 @@ test('mobile-to-desktop studio, valid download, inline editing, references and r
     expect(background.length).toBeGreaterThan(0);
     await expect(page.getByLabel('Rasio', { exact: true })).toHaveCSS('border-width', '0px');
     await expect(download).toHaveCount(1);
+    await expectToolSurface(page.locator('.route-workspace'), 'Lunar AI Image');
     if (width === 390 || width === 1440) await page.screenshot({ path: `artifacts/ai-image/result-${width}.png`, fullPage: true });
   }
 

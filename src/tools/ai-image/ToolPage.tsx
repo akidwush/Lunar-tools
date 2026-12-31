@@ -249,7 +249,8 @@ export default function ToolPage() {
     ? phaseLabels[operation.state] : '';
   const error = operation.state === 'error' ? operation.message : '';
 
-  return <section className="lunar-ai-image">
+  return <section className="local-tool lunar-ai-image">
+    <h2 className="sr-only">Lunar AI Image</h2>
     <div className="lai-account" aria-label="Akun Puter">
       <div><strong>{account ? account.name : 'Akun Puter'}</strong>
         <small>{connection.state === 'loading-sdk' ? 'Memuat SDK…' : connecting ? 'Membuka login…' :

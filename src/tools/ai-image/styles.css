@@ -16,6 +16,7 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
+  min-width: 44px;
   padding: .5rem .75rem;
   gap: .45rem;
   line-height: 1.25;
@@ -57,7 +58,7 @@
 }
 .lai-form { margin: 0; padding: 0; border: 0; }
 .lai-result { padding-block-end: .5rem; }
-.lai-empty, .lunar-ai-image .lai-preview { background: var(--launch-bg); border-radius: 14px; }
+.lai-empty, .lunar-ai-image .lai-preview { background: var(--launch-panel); border-radius: 14px; }
 .lai-empty {
   display: grid;
   place-items: center;
