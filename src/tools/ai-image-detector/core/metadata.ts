@@ -336,13 +336,13 @@ function webp(bytes: Uint8Array, findings: Observations) {
   findings.webp = { encoding, extended: canvas };
 }
 
-export function parseMetadata(bytes?: Uint8Array): MetadataReport {
+export function parseMetadata(bytes?: Uint8Array, maxFileBytes = LIFE_LIMITS.maxFileBytes): MetadataReport {
   const format: ImageFormat = bytes && PNG.every((value, i) => bytes[i] === value) ? 'png'
     : bytes && bytes[0] === 0xff && bytes[1] === 0xd8 ? 'jpeg'
       : bytes && has(bytes, 'RIFF') && has(bytes, 'WEBP', 8) ? 'webp' : 'unknown';
   const observations = new Observations(format);
   if (bytes === undefined) observations.state = 'absent';
-  else if (bytes.length > LIFE_LIMITS.maxFileBytes) observations.issue('file-parser-budget', false);
+  else if (bytes.length > maxFileBytes) observations.issue('file-parser-budget', false);
   else if (format === 'jpeg') jpeg(bytes, observations);
   else if (format === 'png') png(bytes, observations);
   else if (format === 'webp') webp(bytes, observations);
