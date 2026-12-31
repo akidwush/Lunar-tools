@@ -2,7 +2,7 @@
 
 `server/tools/manifest.ts` is the single identity source. ToolId and ServerToolId are derived from it. Each definition specifies mode, positive integer contract version and inactive Member registration defaults with an existing category.
 
-`src/tools/registry.ts` maps every ToolId to a lazy React page. `server/tools/registry.ts` requires adapters for online and hybrid tools; offline tools need no adapter. Adapters declare execution, configuration, payload limit and rate scope. Preserve original engine parameters, quality, provider, cancellation and output; never downgrade an engine to fit a contract.
+`src/tools/registry.ts` maps every ToolId to a lazy React page. `server/tools/registry.ts` requires adapters for online and hybrid tools; offline tools need no adapter. Mode `browser-online` uses the frontend registry and Lunar access checks, and rejects a server execution adapter. Lunar AI Image uses this mode for direct Puter calls. Adapters declare execution, configuration, payload limit and rate scope. Preserve original engine parameters, quality, provider, cancellation and output; never downgrade an engine to fit a contract.
 
 `server/tools/registry-validator.ts` checks identity, metadata, registry completeness, orphans, defaults and adapter contracts. The release entry `scripts/catalog-sync.ts` binds the actual frontend registry to the catalog core, which validates against the actual manifest and server registry before inserting. The injectable core is not the production release entry. No caller-provided registry or error array is accepted by the release entry.
 
