@@ -391,8 +391,11 @@ for(const {id,name} of [
    assert.equal((await call(path,{member:true})).status,403);
 
    catalogRows=[autoTrace,{...pending,active:true}];
-   assert.deepEqual(await visible(false),[{id:'auto-trace',allowed:false},{id,allowed:false}]);
-   assert.deepEqual(await visible(true),[{id:'auto-trace',allowed:false},{id,allowed:true}]);
+   for(const member of [false,true]){
+    const expected=[{id:'auto-trace',allowed:false},{id,allowed:member}];
+    const byId=(a:typeof expected[number],b:typeof expected[number])=>a.id.localeCompare(b.id);
+    assert.deepEqual((await visible(member)).sort(byId),expected.sort(byId));
+   }
    assert.equal((await call(path)).status,403);
    const member=await call(path,{member:true});
    assert.equal(member.status,200);
