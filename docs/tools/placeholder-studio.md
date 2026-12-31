@@ -13,7 +13,7 @@ Kedua donor memakai blob `251c88cb97f9c9ce2e107ae183545c5b5dc690b1` untuk Placeh
 | Bagian | Perilaku Lunar |
 | --- | --- |
 | Classic | Renderer lokal 10–4000 px per sisi. SVG atau PNG/JPEG/WebP 1–3× hingga 32 MP, pengaturan font, penataan teks, latar, dan transparansi. |
-| Prompt AI | 64–2048 px per sisi, maksimum 120 code point Unicode setelah penyiapan panjang prompt, gaya `photographic`, `digital-art`, `anime`, dan seed 1–3. Label karakter mengikuti Unicode NFC, huruf kecil, dan spasi yang dirapikan. Preview memakai dimensi aktual raster. Unduhan memakai blob yang sudah diterima. |
+| Prompt AI | 64–2048 px per sisi, maksimum 120 code point Unicode setelah normalisasi, gaya `photographic`, `digital-art`, `anime`, dan seed 1–3. Label karakter mengikuti Unicode NFC, huruf kecil, dan spasi yang dirapikan. Preview memakai dimensi aktual raster. Unduhan memakai blob yang sudah diterima. |
 | Donor lama | Donor memiliki batas 1.000 kata, enam gaya, dan polling SVG dengan jeda mulai 1,5 detik. Gaya legacy tetap berlaku untuk URL lama di provider. Mode Prompt AI Lunar membuat URL baru sesuai API terkini. |
 
 ## Kontrak Placeholdr
@@ -43,3 +43,13 @@ Tidak perlu Pro, token, atau kredensial tambahan untuk kontrak gratis. PR ini ti
 `prompt-api.ts` menjaga validasi dan respons provider. `PromptPanel.tsx` menjaga status, cooldown, preview, berbagi, unduhan, dan cleanup. `ToolPage.tsx` mempertahankan pengaturan Classic saat berganti mode. `server/handler.ts` hanya memberikan info ketersediaan setelah izin akses.
 
 Unit test menguji validasi Unicode, HTTP 202 dengan `Retry-After`, penolakan format, pembatalan, serta cooldown 429/503. Browser CI memakai fixture 360/390/412/1440 px untuk katalog → prompt → preview → unduh, atribusi origin, pesan publik, dan penolakan akses. Tes HTTP memeriksa bahwa flag default mati, Classic tetap tersedia untuk akun yang berhak, dan guest tidak mendapat kemampuan Prompt AI. Bukti provider live dilaporkan terpisah dari fixture dan tidak mewakili latensi produksi.
+
+### Pemeriksaan provider live
+
+Pada 31 Desember 2026, [satu runner Core CI](https://github.com/akidwush/Lunar-tools/actions/runs/52968417145/job/163998140151) menguji API gratis dengan origin localhost dan tanpa token.
+
+- Contoh resmi yang sudah tersimpan memberi HEAD `200 image/jpeg`, `Access-Control-Allow-Origin: *` dan header CORS yang mengekspos `Retry-After` serta `X-Placeholder-Limit`.
+- Contoh sintetis awalnya memberi HEAD `404`. Satu GET mengembalikan `202 image/svg+xml` dan `Retry-After: 5`. Dua HEAD pada URL yang sama, dengan jeda yang sesuai, mengembalikan `404` lalu `200 image/jpeg`.
+- Pemeriksaan tersebut membuktikan kontrak provider gratis dan kesiapan gambar pada runner. Atribusi referrer origin Lunar diuji dengan fixture Chromium. Kuota domain produksi dan browser produksi dengan provider live belum diperiksa.
+
+Pemeriksaan live tersebut bersifat satu kali. Suite CI reguler hanya memakai fixture dan tidak mengirim prompt ke provider.
