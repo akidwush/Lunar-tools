@@ -19,6 +19,7 @@
     "onnxruntime-web": "1.22.0",
     "opentype.js": "2.0.2",
     "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.3.289",
     "qrcode-generator": "2.0.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

@@ -230,7 +230,7 @@ export default function Lab() {
               </label>
             )}
             {mode === 'organize' && info && (
-              <PageOrganizer count={info.count} invalidate={() => { show([]); fail(''); }} />
+              <PageOrganizer count={info.count} file={files[0]} invalidate={() => { show([]); fail(''); }} />
             )}
             {mode === 'images' && (
               <div className="pair">
