@@ -1,8 +1,9 @@
 import workerAsset from 'tesseract.js/dist/worker.min.js?url';
 import coreAsset from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url';
 import { fitsOcrImage, type OcrLanguage } from './input';
+import { MAX_OCR_TEXT } from './pdf-types';
 
-export type OcrProgress = { stage: 'image' | 'engine' | 'language' | 'text'; fraction?: number };
+export type OcrProgress = { stage: 'image' | 'engine' | 'language' | 'text' | 'pdf'; fraction?: number; page?: number; total?: number };
 
 const models = {
   eng: () => import('./models/eng.traineddata.gz?url&no-inline'),
@@ -83,15 +84,16 @@ async function prepareImage(file: File, signal: AbortSignal) {
   }
 }
 
-export async function recognize(file: File, language: OcrLanguage, signal: AbortSignal,
-  progress: (update: OcrProgress) => void): Promise<string> {
-  progress({ stage: 'image' });
-  const image = await prepareImage(file, signal);
+export async function openRecognizer(language: OcrLanguage, signal: AbortSignal,
+  progress: (update: OcrProgress) => void) {
   signal.throwIfAborted();
 
   progress({ stage: 'engine' });
   const worker = new Worker(sameOrigin(workerAsset));
-  const stopWorker = () => worker.terminate();
+  const stopWorker = () => {
+    signal.removeEventListener('abort', stopWorker);
+    worker.terminate();
+  };
   signal.addEventListener('abort', stopWorker, { once: true });
   try {
     await step(worker, 'load', { options: { lstmOnly: true, corePath: sameOrigin(coreAsset) } }, signal);
@@ -109,17 +111,35 @@ export async function recognize(file: File, language: OcrLanguage, signal: Abort
       signal, data.map(({ bytes }) => bytes));
     await step(worker, 'initialize', { langs: codes, oem: 1, config: {} }, signal);
 
-    progress({ stage: 'text' });
-    const output = await step(worker, 'recognize', { image: new Uint8Array(image), options: {}, output: { text: true } },
-      signal, [image], (fraction) => progress({ stage: 'text', fraction }));
-    if (!output || typeof output !== 'object' || !('text' in output) || typeof output.text !== 'string') {
-      throw Error('Hasil OCR tidak dapat dibaca.');
-    }
-    const text = output.text.trim();
-    if (text.length > 200_000) throw Error('Teks terlalu panjang. Potong gambar dan coba lagi.');
-    return text;
-  } finally {
-    signal.removeEventListener('abort', stopWorker);
+    return {
+      async recognize(image: ArrayBuffer, geometry = false) {
+        progress({ stage: 'text' });
+        const output = await step(worker, 'recognize',
+          { image: new Uint8Array(image), options: {}, output: { text: true, blocks: geometry } },
+          signal, [image], (fraction) => progress({ stage: 'text', fraction }));
+        if (!output || typeof output !== 'object' || !('text' in output) || typeof output.text !== 'string') {
+          throw Error('Hasil OCR tidak dapat dibaca.');
+        }
+        const text = output.text.trim();
+        if (text.length > MAX_OCR_TEXT) throw Error('Teks terlalu panjang. Potong dokumen dan coba lagi.');
+        return { text, output };
+      },
+      close: stopWorker,
+    };
+  } catch (error) {
     stopWorker();
+    throw error;
+  }
+}
+
+export async function recognize(file: File, language: OcrLanguage, signal: AbortSignal,
+  progress: (update: OcrProgress) => void): Promise<string> {
+  progress({ stage: 'image' });
+  const image = await prepareImage(file, signal);
+  const worker = await openRecognizer(language, signal, progress);
+  try {
+    return (await worker.recognize(image)).text;
+  } finally {
+    worker.close();
   }
 }
