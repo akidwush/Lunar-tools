@@ -2048,7 +2048,7 @@ test('catalog filters survive opening a tool and controls stay usable on narrow 
   await expect(tool).toBeVisible();
   await tool.press('Enter');
   await expect(page.getByRole('heading', { name: 'Motion 2D', level: 1 })).toBeFocused();
-  await expect(page.locator('.local-tool')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Motion 2D', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Kembali ke dashboard' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await expect(category).toHaveAttribute('aria-pressed', 'true');
