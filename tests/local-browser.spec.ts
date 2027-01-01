@@ -1349,12 +1349,23 @@ test('Motion 2D keeps its Asu workspace docked on portrait, landscape and deskto
   await page.getByRole('button', { name: 'Santai', exact: true }).click();
   for (const [width, height] of [[320, 640], [360, 800], [390, 844], [412, 915], [844, 390], [1440, 900]]) {
     await page.setViewportSize({ width, height });
-    await expect.poll(async () => (await fullBox(work)).height, { message: `Tinggi kanvas pada ${width} px` }).toBeGreaterThan(height * 0.35);
-    const [stageBox, artBox, navBox] = await Promise.all([fullBox(work), fullBox(canvas), fullBox(editor)]);
-    expect(Math.abs(artBox.width / artBox.height - 160 / 180)).toBeLessThan(0.015);
-    expect(navBox.y + navBox.height).toBeLessThanOrEqual(height + 1);
-    expect(width < 580 ? navBox.y >= stageBox.y + stageBox.height : navBox.x >= stageBox.x + stageBox.width - 1).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect.poll(async () => {
+      const [stageBox, artBox, navBox] = await Promise.all([fullBox(work), fullBox(canvas), fullBox(editor)]);
+      const viewport = await page.evaluate(() => ({
+        width: innerWidth, height: innerHeight, contentWidth: document.documentElement.scrollWidth,
+      }));
+      return {
+        viewportReady: viewport.width === width && viewport.height === height,
+        stageHasRoom: stageBox.height > height * 0.35,
+        artworkFits: Math.abs(artBox.width / artBox.height - 160 / 180) < 0.015,
+        navigationFits: navBox.y + navBox.height <= height + 1,
+        navigationDocked: width < 580 ? navBox.y >= stageBox.y + stageBox.height : navBox.x >= stageBox.x + stageBox.width - 1,
+        noHorizontalOverflow: viewport.contentWidth <= width,
+      };
+    }, { message: `Geometri workspace pada ${width} × ${height}` }).toEqual({
+      viewportReady: true, stageHasRoom: true, artworkFits: true, navigationFits: true,
+      navigationDocked: true, noHorizontalOverflow: true,
+    });
     await expectToolSurface(page.locator('.route-workspace'), 'Motion 2D editor ' + width);
     if (width === 390 || width === 1440) await page.screenshot({
       path: 'artifacts/local/motion-2d-asu-workspace-' + width + '.png',
