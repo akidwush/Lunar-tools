@@ -302,6 +302,54 @@ test('owner previews and registers only missing inactive tools with audit, rejec
  }finally{stopSyncFixture();}
 });
 
+test('owner sync and editor toggle a new tool while active cards stay visible to every membership',async()=>{
+ const fixture=startSyncFixture();
+ const id='ocr-intel';
+ const path='/api/tools/'+id;
+ const catalog=async(member:boolean)=>{
+  const response=await call('/api/catalog',{member});
+  assert.equal(response.status,200);
+  return (await response.json()).tools as {id:string;allowed:boolean}[];
+ };
+ const originalProfile=profile;
+ try{
+  const {approval}=await (await call(syncPath,{member:true})).json();
+  assert.equal((await confirmSync(approval)).status,200);
+  const pending=fixture.tools.find(row=>row.id===id);
+  assert.ok(pending);
+  assert.equal(pending.active,false);
+  assert.equal(pending.access_policy,'member');
+  assert.equal((await catalog(false)).some(row=>row.id===id),false);
+
+  const edit=(row:ManagedTool,active:boolean)=>fetch(appOrigin()+'/api/admin/tools',{
+   method:'POST',headers:{cookie:'__Host-lunar=session-member','content-type':'application/json',origin:appOrigin()},
+   body:JSON.stringify({...row,active})
+  });
+  assert.equal((await edit(pending,true)).status,200);
+  adminActive=false;
+  const guest=await catalog(false);
+  const member=await catalog(true);
+  profile={...profile,vvip_until:'2099-01-01T00:00:00.000Z'};
+  const vip=await catalog(true);
+  assert.deepEqual(guest.map(row=>row.id),member.map(row=>row.id));
+  assert.deepEqual(member.map(row=>row.id),vip.map(row=>row.id));
+  assert.deepEqual([guest,member,vip].map(items=>items.find(row=>row.id===id)?.allowed),[false,true,true]);
+  assert.equal((await call(path)).status,403);
+  assert.equal((await call(path,{member:true})).status,200);
+
+  adminActive=true;
+  const active=fixture.tools.find(row=>row.id===id);
+  assert.ok(active?.active);
+  assert.equal((await edit(active,false)).status,200);
+  assert.equal((await catalog(false)).some(row=>row.id===id),false);
+  assert.equal((await call(path,{member:true})).status,403);
+  const after=await (await call(syncPath,{member:true})).json();
+  assert.deepEqual(after.registrations,[]);
+  assert.equal(after.approval,null);
+  assert.deepEqual(fixture.tools.slice(0,2),liveLikeTools);
+ }finally{profile=originalProfile;stopSyncFixture();}
+});
+
 test('parallel confirmations preserve the winner and audit exactly one insert per ID',async()=>{
  const fixture=startSyncFixture();
  try{
