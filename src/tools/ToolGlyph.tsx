@@ -1,7 +1,7 @@
 import {
   ALargeSmall, AudioLines, Baseline, Braces, Brush, ChartCandlestick, Clapperboard,
   CloudSun, ContactRound, Eraser, FileCode, FileImage, Files, FileText, Film,
-  ImagePlus, ImageUpscale, KeyRound, Layers, Orbit, PanelsTopLeft, Percent, PersonStanding,
+  ImagePlus, ImageUpscale, KeyRound, Layers, Network, Orbit, PanelsTopLeft, Percent, PersonStanding,
   QrCode, Quote, ScanLine, Scissors, Spline, SquarePen, type LucideIcon,
 } from 'lucide-react';
 import { isImplementedTool, type ToolId } from '../../server/tools/manifest';
@@ -36,6 +36,7 @@ const icons = {
   'virus-scan': ScanLine,
   'web-encryption': Braces,
   'space-explorer': Orbit,
+  'ip-asn-intelligence': Network,
   bmkg: CloudSun,
 } satisfies Record<ToolId, LucideIcon>;
 
