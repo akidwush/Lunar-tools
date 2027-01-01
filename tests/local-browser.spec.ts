@@ -1310,6 +1310,7 @@ test('Motion 2D keeps its Asu workspace docked on portrait, landscape and deskto
     return box;
   };
   await expect(page.getByRole('button', { name: 'Buat ekspor' })).toBeDisabled();
+  await expectToolSurface(page.locator('.route-workspace'), 'Motion 2D sebelum impor');
   await page.locator('input[name=assets]').setInputFiles({
     name: 'character.zip', mimeType: 'application/zip', buffer: await motionFixture(),
   });

@@ -99,7 +99,7 @@
 }
 .motion-empty { gap: 6px; text-align: center; }
 .motion-empty > svg { width: min(64px, 27cqh); height: auto; color: var(--muted); }
-.motion-empty .tool-file { justify-content: center; min-width: 140px; margin-top: 8px; background: var(--launch-primary); color: var(--launch-on-primary); }
+.motion-empty .tool-file { justify-content: center; min-width: 140px; margin-top: 8px; background: var(--accent); color: var(--launch-on-primary); }
 .motion-studio h2 { font-size: 1rem; line-height: 1.25; font-weight: 720; margin: 0; }
 .motion-studio p { color: var(--muted); margin: 0; font-size: .875rem; }
 .motion-stage { touch-action: none; cursor: grab; }
