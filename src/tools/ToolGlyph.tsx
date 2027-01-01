@@ -15,6 +15,7 @@ const icons = {
   'html-video': Clapperboard,
   'image-to-png': FileImage,
   'ai-image': ImagePlus,
+  'ai-video': Clapperboard,
   'ai-image-detector': FileImage,
   morse: AudioLines,
   'password-generator': KeyRound,

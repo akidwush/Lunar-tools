@@ -366,6 +366,7 @@ for(const {id,name} of [
  {id:'crypto-market',name:'Crypto Market Scanner'},
  {id:'prompt-studio',name:'Prompt Studio'},
  {id:'ai-image',name:'Lunar AI Image'},
+ {id:'ai-video',name:'Lunar AI Video'},
 ]){
  test(id+' catalog entry follows registration and owner activation',async()=>{
   const originalCategory=category;

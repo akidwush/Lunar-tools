@@ -9,6 +9,7 @@ export const toolPages = {
  'html-video':lazy(()=>import('./html-video/ToolPage')),
  'image-to-png':lazy(()=>import('./image-to-png/ToolPage')),
  'ai-image':lazy(()=>import('./ai-image/ToolPage')),
+ 'ai-video':lazy(()=>import('./ai-video/ToolPage')),
  'ai-image-detector':lazy(()=>import('./ai-image-detector/ToolPage')),
  'morse':lazy(()=>import('./morse/ToolPage')),
  'password-generator':lazy(()=>import('./password-generator/ToolPage')),
