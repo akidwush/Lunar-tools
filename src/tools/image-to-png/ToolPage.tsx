@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useRef, useState } from 'react';
 import { Studio, useUrl } from '../shared/Local';
@@ -186,18 +187,19 @@ export default function ImagePng() {
       <fieldset disabled={busy} onChange={() => setOutput(undefined)}>
         <label>
           Mode
-          <select
-            onChange={(e) => {
-              adjust(presets[+e.target.value]);
+          <LunarSelect
+            onValueChange={selectedValue => {
+              adjust(presets[+selectedValue]);
               setColors(0);
+              setOutput(undefined);
             }}
           >
             {['Foto', 'Logo / ilustrasi', 'Konversi saja'].map((name, i) => (
-              <option key={name} value={i}>
+              <LunarOption key={name} value={i}>
                 {name}
-              </option>
+              </LunarOption>
             ))}
-          </select>
+          </LunarSelect>
         </label>
         {controls.map((k, i) => (
           <label key={k}>
@@ -214,14 +216,14 @@ export default function ImagePng() {
         ))}
         <label>
           Palet
-          <select value={colors} onChange={(e) => setColors(+e.target.value)}>
-            <option value={0}>Warna asli</option>
+          <LunarSelect value={colors} onValueChange={selectedValue => { setColors(+selectedValue); setOutput(undefined); }}>
+            <LunarOption value={0}>Warna asli</LunarOption>
             {Array.from({ length: 63 }, (_, i) => (
-              <option key={i} value={i + 2}>
+              <LunarOption key={i} value={i + 2}>
                 {i + 2} warna
-              </option>
+              </LunarOption>
             ))}
-          </select>
+          </LunarSelect>
         </label>
       </fieldset>
       {error && <p role="alert">{error}</p>}

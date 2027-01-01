@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useRef, useState } from 'react';
 import { Studio, save, useUrl } from '../shared/Local';
@@ -209,9 +210,9 @@ export default function SmartCutout() {
         </div>
         <fieldset disabled={Boolean(busy)} className="pair">
           <label>Tepi
-            <select value={soft ? 'soft' : 'sharp'} onChange={(event) => { setSoft(event.target.value === 'soft'); setResult(undefined); }}>
-              <option value="soft">Lembut</option><option value="sharp">Tajam</option>
-            </select>
+            <LunarSelect value={soft ? 'soft' : 'sharp'} onValueChange={selectedValue => { setSoft(selectedValue === 'soft'); setResult(undefined); }}>
+              <LunarOption value="soft">Lembut</LunarOption><LunarOption value="sharp">Tajam</LunarOption>
+            </LunarSelect>
           </label>
           <label className="check"><input type="checkbox" checked={crop} onChange={(event) => { setCrop(event.target.checked); setResult(undefined); }} />Potong ke objek</label>
         </fieldset>

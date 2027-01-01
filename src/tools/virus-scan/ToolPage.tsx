@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useRef, useState } from 'react';
 import { save, Studio } from '../shared/Local';
@@ -76,13 +77,13 @@ export default function VirusScan() {
     <Studio title="Virus Scan">
       <form onSubmit={(event) => { event.preventDefault(); run(); }}>
         <label>Jenis pemeriksaan
-          <select value={mode} disabled={pending} onChange={(event) => {
-            const choice = event.target.value;
+          <LunarSelect value={mode} disabled={pending} onValueChange={selectedValue => {
+            const choice = selectedValue;
             if (!isMode(choice)) return;
             setMode(choice); setInput(''); setFile(undefined); reset();
           }}>
-            {Object.entries(names).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
-          </select>
+            {Object.entries(names).map(([key, title]) => <LunarOption key={key} value={key}>{title}</LunarOption>)}
+          </LunarSelect>
         </label>
         {mode === 'file'
           ? <label>File · Maksimal 32 MiB<ToolFileInput key="file" disabled={pending}

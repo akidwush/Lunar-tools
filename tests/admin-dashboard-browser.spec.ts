@@ -140,6 +140,7 @@ for(const width of [360,390,412,768,1024,1440]){
   await expect(dialog.getByRole('listitem')).toHaveCount(0);
   await dialog.getByRole('button',{name:'Batal'}).click();
   await page.getByRole('button',{name:/Motion 2D.*Nonaktif/i}).click();
+  await expect(page.locator('select:visible, input[type=datetime-local]:visible')).toHaveCount(0);
   await page.getByRole('checkbox',{name:'Aktif',exact:true}).check();
   await page.getByRole('button',{name:'Simpan perubahan'}).click();
   await expect(page.getByRole('button',{name:/Motion 2D.*Member.*Aktif/i})).toBeVisible();

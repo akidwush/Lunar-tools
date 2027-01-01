@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useRef, useState } from 'react';
 import { Studio, save } from '../shared/Local';
@@ -145,19 +146,19 @@ export default function Lab() {
     <Studio title="PDF Lab">
       <label>
         Operasi
-        <select
+        <LunarSelect
           value={mode}
-          onChange={(e) => {
+          onValueChange={selectedValue => {
             reset();
-            choose(e.target.value);
+            choose(selectedValue);
           }}
         >
           {Object.entries(modes).map(([id, title]) => (
-            <option key={id} value={id}>
+            <LunarOption key={id} value={id}>
               {title}
-            </option>
+            </LunarOption>
           ))}
-        </select>
+        </LunarSelect>
       </label>
       <label>
         {mode === 'images' ? 'PNG, JPG, WebP' : 'PDF'} · 250 MB
@@ -236,10 +237,10 @@ export default function Lab() {
               <div className="pair">
                 <label>
                   Kertas
-                  <select name="pageSize">
-                    <option value="original">Asli</option>
-                    <option value="a4">A4</option>
-                  </select>
+                  <LunarSelect name="pageSize" onValueChange={() => { show([]); fail(''); }}>
+                    <LunarOption value="original">Asli</LunarOption>
+                    <LunarOption value="a4">A4</LunarOption>
+                  </LunarSelect>
                 </label>
                 <label>
                   Margin (mm)
@@ -308,12 +309,12 @@ export default function Lab() {
                     {typeof f.value === 'boolean' ? (
                       <input name={'field' + i} type="checkbox" defaultChecked={f.value} />
                     ) : f.choices ? (
-                      <select name={'field' + i} defaultValue={f.value}>
-                        <option value="" />
+                      <LunarSelect name={'field' + i} defaultValue={f.value} onValueChange={() => { show([]); fail(''); }}>
+                        <LunarOption value="" />
                         {f.choices.map((v) => (
-                          <option key={v}>{v}</option>
+                          <LunarOption key={v}>{v}</LunarOption>
                         ))}
-                      </select>
+                      </LunarSelect>
                     ) : (
                       <input name={'field' + i} defaultValue={f.value} />
                     )}

@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { checkTool } from '../../public/catalog';
 import { Studio, useUrl } from '../shared/Local';
@@ -184,37 +185,37 @@ export default function AiVideo() {
           </>}
           <div className="pair">
             <label>Model
-              <select value={model} onChange={event => {
-                const next = event.target.value;
+              <LunarSelect value={model} onValueChange={selectedValue => {
+                const next = selectedValue;
                 if (next === 'wan' || next === 'veo' || next === 'veo-lite') {
                   setModel(next);
                   setSeconds(models[next].defaultSeconds);
                   resetConsent();
                 }
               }}>
-                {Object.entries(models).map(([key, entry]) => <option key={key} value={key}>{entry.name}</option>)}
-              </select>
+                {Object.entries(models).map(([key, entry]) => <LunarOption key={key} value={key}>{entry.name}</LunarOption>)}
+              </LunarSelect>
             </label>
             <label>Durasi
-              <select value={seconds} onChange={event => { setSeconds(Number(event.target.value)); resetConsent(); }}>
-                {models[model].durations.map(value => <option key={value} value={value}>{value} detik</option>)}
-              </select>
+              <LunarSelect value={seconds} onValueChange={selectedValue => { setSeconds(Number(selectedValue)); resetConsent(); }}>
+                {models[model].durations.map(value => <LunarOption key={value} value={value}>{value} detik</LunarOption>)}
+              </LunarSelect>
             </label>
           </div>
           {model === 'wan' ? <div className="pair">
             <label>Rasio
-              <select value={aspect} onChange={event => {
-                setAspect(event.target.value === '16:9' ? '16:9' : '9:16'); resetConsent();
+              <LunarSelect value={aspect} onValueChange={selectedValue => {
+                setAspect(selectedValue === '16:9' ? '16:9' : '9:16'); resetConsent();
               }}>
-                <option value="9:16">9:16 · Vertikal</option><option value="16:9">16:9 · Horizontal</option>
-              </select>
+                <LunarOption value="9:16">9:16 · Vertikal</LunarOption><LunarOption value="16:9">16:9 · Horizontal</LunarOption>
+              </LunarSelect>
             </label>
             <label>Resolusi
-              <select value={resolution} onChange={event => {
-                setResolution(event.target.value === '1080p' ? '1080p' : '720p'); resetConsent();
+              <LunarSelect value={resolution} onValueChange={selectedValue => {
+                setResolution(selectedValue === '1080p' ? '1080p' : '720p'); resetConsent();
               }}>
-                <option value="720p">720p</option><option value="1080p">1080p</option>
-              </select>
+                <LunarOption value="720p">720p</LunarOption><LunarOption value="1080p">1080p</LunarOption>
+              </LunarSelect>
             </label>
           </div> : <p className="lav-meta">Rasio dan resolusi Veo mengikuti provider. Veo menghasilkan audio.</p>}
           <p className="lav-meta">

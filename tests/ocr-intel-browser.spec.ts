@@ -1,3 +1,4 @@
+import { chooseLunarOption } from './lunar-picker';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
@@ -72,7 +73,7 @@ test('OCR extracts real Indonesian and English text locally and downloads a corr
   expect(assets.some(url => /ind[^/]*\.traineddata|ind\.traineddata/.test(url))).toBe(true);
   expect(assets.some(url => /eng[^/]*\.traineddata|eng\.traineddata/.test(url))).toBe(false);
 
-  await page.getByLabel('Bahasa teks').selectOption('eng');
+  await chooseLunarOption(page.getByLabel('Bahasa teks'), 'eng');
   const eng = await documentImage('LUNAR ARCHIVE', 'SCANNED DOCUMENT').png().toBuffer();
   await picker.setInputFiles({ name: 'archive.png', mimeType: 'image/png', buffer: eng });
   const engStart = Date.now();
@@ -109,7 +110,7 @@ test('OCR cancels a pending asset, rejects invalid input, and can process a clea
 
   const jpeg = await documentImage('SELAMAT PAGI', 'LUNAR ARCHIVE').jpeg({ quality: 96 }).toBuffer();
   await picker.setInputFiles({ name: 'notes.jpg', mimeType: 'image/jpeg', buffer: jpeg });
-  await page.getByLabel('Bahasa teks').selectOption('ind+eng');
+  await chooseLunarOption(page.getByLabel('Bahasa teks'), 'ind+eng');
   const modelAsset = /ind[^/]*\.traineddata|ind\.traineddata/;
   let release = () => {};
   const hold = new Promise<void>(resolve => { release = resolve; });

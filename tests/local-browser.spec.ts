@@ -1,3 +1,4 @@
+import { chooseLunarOption, openLunarPicker } from './lunar-picker';
 import { chromium, test, expect, type FileChooser, type Locator, type Page } from '@playwright/test';
 import { psdFixture, psd16Fixture } from '../src/tools/anime-layer-splitter/fixture';
 import { PDFDocument, rgb } from 'pdf-lib';
@@ -115,7 +116,7 @@ test('Web Enkripsi exports and reopens HTML locally as source text', async ({ pa
   const buffer=await readFile(await download.path());
   expect(buffer.toString()).toContain('nexora-encrypted-payload');
   expect(buffer.toString()).not.toContain('Fixture script');
-  await page.getByRole('combobox',{name:'Operasi'}).selectOption('decrypt');
+  await chooseLunarOption(page.getByRole('combobox',{name:'Operasi'}), 'decrypt');
   await page.locator('input[type=file]').setInputFiles({name:'archive.html',mimeType:'text/html',buffer});
   await page.getByLabel('Passphrase').fill('incorrect passphrase');
   await page.getByRole('button',{name:'Dekripsi',exact:true}).click();
@@ -187,6 +188,27 @@ test('local export and text actions', async ({ page }) => {
   await page.getByText('Buat QR').click();
   expect(await download('Unduh PNG')).toBe('qr.png');
   expect(await download('Unduh SVG')).toBe('qr.svg');
+  const color = page.getByLabel('Warna QR', { exact: true });
+  await color.click();
+  const palette = page.getByRole('dialog', { name: 'Pilih warna', exact: true });
+  await palette.getByRole('textbox', { name: 'Kode HEX' }).fill('#123456');
+  await palette.getByRole('button', { name: 'Tutup pilihan warna' }).click();
+  await expect(color).toBeFocused();
+  await expect(page.getByRole('img', { name: 'Kode QR' })).toBeVisible();
+  await color.click();
+  await palette.getByRole('textbox', { name: 'Kode HEX' }).fill('#123456');
+  await palette.getByRole('button', { name: 'Pilih warna', exact: true }).click();
+  await expect(page.getByRole('img', { name: 'Kode QR' })).toHaveCount(0);
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Koreksi kesalahan' }), 'Q');
+  await page.getByText('Buat QR').click();
+  await expect(page.getByText(/· Q$/)).toBeVisible();
+  const [coloredSvg] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Unduh SVG' }).click(),
+  ]);
+  expect(await coloredSvg.failure()).toBeNull();
+  const { readFile } = await import('node:fs/promises');
+  expect(await readFile(await coloredSvg.path(), 'utf8')).toContain('#123456');
   await open(page, 'placeholder-studio');
   await page.locator('textarea').fill('Lunar');
   expect(await download('Unduh PNG')).toMatch(/png$/);
@@ -306,8 +328,8 @@ test('HTML to Video previews local Canvas and downloads an animated MP4', async 
     name: 'canvas-color.html', mimeType: 'text/html', buffer: Buffer.from(source),
   });
   await expect(page.getByLabel('Kode HTML')).toHaveValue(source);
-  await page.getByLabel('Ukuran').selectOption('portrait');
-  await page.getByRole('combobox', { name: 'FPS', exact: true }).selectOption('24');
+  await chooseLunarOption(page.getByLabel('Ukuran'), 'portrait');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'FPS', exact: true }), '24');
   await page.getByRole('button', { name: 'Pratinjau', exact: true }).click();
   const frame = page.locator('iframe[sandbox]');
   await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
@@ -336,6 +358,13 @@ test('HTML to Video previews local Canvas and downloads an animated MP4', async 
   expect(mp4.includes(Buffer.from('avc1'))).toBe(true);
   const video = page.getByLabel('Hasil MP4');
   await expect(video).toBeVisible();
+  await expect(page.locator('video[controls]:visible')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Putar video' }).click();
+  await expect(page.getByRole('button', { name: 'Jeda video' })).toBeVisible();
+  await page.getByRole('button', { name: 'Jeda video' }).click();
+  await page.getByRole('button', { name: 'Bisukan video' }).click();
+  await expect(video).toHaveJSProperty('muted', true);
+  await expect(page.getByRole('slider', { name: 'Posisi video' })).toBeEnabled();
   expect(await video.evaluate(async (el: HTMLVideoElement) => {
     if (!el.videoWidth) await new Promise<void>((resolve) => el.addEventListener('loadedmetadata', () => resolve(), { once: true }));
     const canvas = document.createElement('canvas');
@@ -380,10 +409,10 @@ test('HTML to Video composites CSS motion, SVG and canvas pixels into the same M
     ctx.fillRect(0,0,innerWidth,innerHeight);
   </script></body></html>`;
   await page.getByLabel('Kode HTML').fill(source);
-  await page.getByRole('combobox', { name: 'Komposisi' }).selectOption('document');
-  await page.getByRole('combobox', { name: 'Ukuran' }).selectOption('portraitFullHd');
-  await page.getByRole('combobox', { name: 'Durasi' }).selectOption('1');
-  await page.getByRole('combobox', { name: 'FPS', exact: true }).selectOption('12');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Komposisi' }), 'document');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Ukuran' }), 'portraitFullHd');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Durasi' }), '1');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'FPS', exact: true }), '12');
   await page.getByRole('button', { name: 'Pratinjau', exact: true }).click();
   await expect(page.getByText('Pratinjau selesai.', { exact: true })).toBeVisible({ timeout: 12_000 });
   const pixels = await page.getByLabel('Pratinjau animasi').evaluate((node: HTMLCanvasElement) => {
@@ -426,9 +455,9 @@ test('HTML to Video composites CSS motion, SVG and canvas pixels into the same M
 test('HTML to Video previews pure HTML with WAAPI and rejects remote images in document mode', async ({ page, context }) => {
   await open(page, 'html-video');
   const source = page.getByLabel('Kode HTML');
-  await page.getByRole('combobox', { name: 'Komposisi' }).selectOption('document');
-  await page.getByRole('combobox', { name: 'Durasi' }).selectOption('1');
-  await page.getByRole('combobox', { name: 'FPS', exact: true }).selectOption('12');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Komposisi' }), 'document');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Durasi' }), '1');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'FPS', exact: true }), '12');
   const preview = page.getByRole('button', { name: 'Pratinjau', exact: true });
   await source.fill(`<html><body style="margin:0;background:#442266"><div id="tile"
     style="width:24px;height:24px;background:#ffff00"></div><script>
@@ -609,7 +638,7 @@ test('BMKG uses same-origin execution and displays forecast', async ({ page }) =
     });
   });
   await open(page, 'bmkg');
-  await page.locator('select').selectOption('weather');
+  await chooseLunarOption(page.getByRole('combobox'), 'weather');
   await page.locator('input').fill('31.71.03.1001');
   await page.getByText('Lihat data').click();
   await expect(page.getByText('28 °C · Cerah')).toBeVisible();
@@ -911,18 +940,17 @@ test('SVG → Alight XML previews and exports the selected modes and settings', 
   await expect(page.getByLabel('Tingkat zoom')).toHaveText('125%');
   await page.getByRole('button', { name: 'Sesuaikan canvas' }).click();
   await expect(page.getByLabel('Tingkat zoom')).toHaveText('100%');
-  if(await mode.evaluate(()=>CSS.supports('appearance','base-select'))){
-    await expect(mode).toHaveCSS('appearance','base-select');
-    expect(await mode.evaluate(el => getComputedStyle(el, '::picker(select)').borderTopWidth)).toBe('0px');
-    expect(await mode.evaluate(el => getComputedStyle(el, '::picker-icon').maskImage)).toMatch(/data:image/);
-  }
+  const picker = await openLunarPicker(mode);
+  await expect(page.locator('.lunar-picker[open]')).toHaveCSS('border-width', '0px');
+  await picker.press('Escape');
+  await expect(mode).toBeFocused();
   await page.getByRole('button',{name:'Buat XML'}).click();
   await expect(page.getByText('4 bentuk')).toBeVisible();
-  await mode.selectOption('small-patch-cleanup');
+  await chooseLunarOption(mode, 'small-patch-cleanup');
   await page.getByRole('button', { name: 'Buat XML' }).click();
   await expect(page.getByText('1 patch dihapus')).toBeVisible();
   await expect(page.getByText('3 bentuk')).toBeVisible();
-  await mode.selectOption('color-groups');
+  await chooseLunarOption(mode, 'color-groups');
   await page.getByLabel('Lebar kanvas (px)').fill('320');
   await page.getByLabel('Tinggi kanvas (px)').fill('200');
   await page.getByLabel('FPS').fill('60');
@@ -990,8 +1018,8 @@ test('Animasi Teks 2D exports native timed Alight layers with the bundled font',
   await open(page, 'text-2d');
   await expect(page.getByRole('button', { name: 'Unduh XML' })).toBeDisabled();
   await page.getByRole('textbox', { name: 'Teks', exact: true }).fill('Lunar & Bulan\nOrbit');
-  await page.getByLabel('Unit animasi').selectOption('word');
-  await page.getByLabel('Preset').selectOption('blur');
+  await chooseLunarOption(page.getByLabel('Unit animasi'), 'word');
+  await chooseLunarOption(page.getByLabel('Preset'), 'blur');
   await page.getByLabel('Tahan layer sampai akhir').uncheck();
   const preview = page.getByRole('img', { name: 'Pratinjau tata letak teks' });
   await expect(preview.locator('text')).toHaveText(['Lunar', '&', 'Bulan', 'Orbit']);
@@ -1035,7 +1063,7 @@ test('Animasi Teks 2D exports native timed Alight layers with the bundled font',
   expect(font.suggestedFilename()).toBe('NotoSans-Regular.ttf');
   expect((await readFile((await font.path())!)).readUInt32BE(0)).toBe(0x00010000);
   await page.getByText('Kurva waktu', { exact: true }).click();
-  await page.getByRole('combobox', { name: 'Pola waktu' }).selectOption('smooth');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Pola waktu' }), 'smooth');
   const [timedFile] = await Promise.all([
     page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh XML' }).click(),
   ]);
@@ -1043,7 +1071,7 @@ test('Animasi Teks 2D exports native timed Alight layers with the bundled font',
   expect([...timedXml.matchAll(/<text [^>]+startTime="(\d+)"/g)].map(([, value]) => Number(value)))
     .toEqual([0, 62, 178, 240]);
   await page.getByText('Warna layer', { exact: true }).click();
-  await page.getByRole('combobox', { name: 'Pola warna' }).selectOption('mirror');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Pola warna' }), 'mirror');
   expect(await preview.locator('text').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('fill'))))
     .toEqual(['#FFFFFF', '#FF8E00', '#FF8E00', '#FFFFFF']);
   const [paletteFile] = await Promise.all([
@@ -1103,10 +1131,10 @@ test('Text to Vector loads a real font and exports editable SVG and Alight XML p
   });
   await page.getByRole('button', { name: 'Buat vektor' }).click();
   await expect(page.getByRole('alert')).toContainText('TTF atau OTF');
-  await page.getByLabel('Font lokal').selectOption('serif');
+  await chooseLunarOption(page.getByLabel('Font lokal'), 'serif');
   await text.fill('BULAN TOOLS');
-  await page.getByRole('combobox', { name: 'Layer', exact: true }).selectOption('word');
-  await page.getByLabel('Gaya vektor').selectOption('both');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Layer', exact: true }), 'word');
+  await chooseLunarOption(page.getByLabel('Gaya vektor'), 'both');
   await page.getByLabel('FPS').fill('60');
   await page.getByRole('button', { name: 'Buat vektor' }).click();
   await expect(page.getByAltText('Pratinjau teks vektor')).toBeVisible();
@@ -1142,7 +1170,7 @@ test('Kalkulator Win Rate handles the FF and ML input variants offline', async (
   await calculate.click();
   await expect(page.getByRole('status')).toContainText('25 kemenangan beruntun');
   await page.screenshot({ path: 'artifacts/local/winrate-calculator-result-390.png', fullPage: true });
-  await page.getByRole('combobox', { name: 'Data awal' }).selectOption('rate');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Data awal' }), 'rate');
   await page.getByRole('spinbutton', { name: 'Win rate saat ini (%)' }).fill('54.5');
   await target.fill('60');
   await calculate.click();
@@ -1253,8 +1281,8 @@ test('Avatar Studio renders and downloads local avatars and round-trips settings
   const seed = page.getByRole('textbox', { name: 'Seed', exact: true });
   const style = page.getByRole('combobox', { name: 'Gaya', exact: true });
   await seed.fill('Lunar Studio');
-  await style.selectOption('initials');
-  await page.getByRole('combobox', { name: 'Ukuran', exact: true }).selectOption('256');
+  await chooseLunarOption(style, 'initials');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Ukuran', exact: true }), '256');
   await page.getByRole('checkbox', { name: 'Transparan' }).check();
   const preview = page.getByAltText('Pratinjau avatar');
   await expect.poll(() => preview.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBe(256);
@@ -1405,7 +1433,7 @@ test('Motion 2D imports a sparse PNG ZIP, edits the rig and exports a transparen
   const initial = await snapshot();
   await page.getByRole('button', { name: 'Manual', exact: true }).click();
   await chooseMotionLayer(page,'arm');
-  await page.getByRole('combobox', { name: 'Titik rig' }).selectOption('target');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Titik rig' }), 'target');
   const x = page.getByRole('slider', { name: /^Posisi X/ });
   await expect(x).toBeVisible();
   await x.fill('96');
@@ -1413,8 +1441,8 @@ test('Motion 2D imports a sparse PNG ZIP, edits the rig and exports a transparen
   await page.getByRole('slider', { name: 'Posisi putar' }).fill('0.54');
   await expect.poll(snapshot).not.toBe(initial);
   await page.getByRole('button', { name: 'Video', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Durasi' }).selectOption('4');
-  await page.getByRole('combobox', { name: 'Format' }).selectOption('png');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Durasi' }), '4');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Format' }), 'png');
   const make = page.getByRole('button', { name: 'Buat ekspor' });
   await make.click();
   const zipButton = page.getByRole('button', { name: 'Unduh motion-2d.zip' });
@@ -1591,8 +1619,8 @@ test.describe('Motion 2D on a touch screen', () => {
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     }
     await page.getByRole('button', { name: 'Video', exact: true }).tap();
-    await page.getByRole('combobox', { name: 'Durasi' }).selectOption('4');
-    await page.getByRole('combobox', { name: 'Format' }).selectOption('png');
+    await chooseLunarOption(page.getByRole('combobox', { name: 'Durasi' }), '4');
+    await chooseLunarOption(page.getByRole('combobox', { name: 'Format' }), 'png');
     const make = page.getByRole('button', { name: 'Buat ekspor' });
     const pendingExport = await holdNextCheck();
     try {
@@ -1643,7 +1671,7 @@ test('Virus Scan reports local file and URL findings without making remote reque
   await run.click();
   await expect(page.getByRole('status')).toContainText('Tinggi · Skor 9');
   await expect(page.getByText('http://192.0.2.10:8989')).toBeVisible();
-  await page.getByRole('combobox', { name: 'Jenis pemeriksaan' }).selectOption('file');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Jenis pemeriksaan' }), 'file');
   const bytes = Buffer.from([0x4d, 0x5a, 0, 1]);
   await page.locator('input[type=file]').setInputFiles({ name: 'cover.jpg.pdf', mimeType: 'application/pdf', buffer: bytes });
   await run.click();
@@ -1679,7 +1707,7 @@ test('Space Explorer browses Mars missions through the same-origin NASA archive 
     }] } });
   });
   await open(page, 'space-explorer');
-  await page.getByRole('combobox', { name: 'Misi Mars' }).selectOption('ingenuity');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Misi Mars' }), 'ingenuity');
   await page.getByRole('button', { name: 'Buka arsip NASA' }).click();
   await expect(page.getByRole('heading', { name: 'Dokumentasi misi Mars-1' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Lihat di NASA' })).toHaveAttribute('href', 'https://images.nasa.gov/details/Mars-1');
@@ -1766,10 +1794,10 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
 
   await page.getByRole('button', { name: 'Manual', exact: true }).click();
   await page.getByText('Asisten rig', { exact: true }).click();
-  await page.getByRole('combobox', { name: 'Tipe layer' }).selectOption('static');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Tipe layer' }), 'static');
   await page.getByRole('button', { name: 'Terapkan saran rig' }).click();
-  await expect(page.getByRole('combobox', { name: 'Tipe layer' })).toHaveValue('arm');
-  await page.getByRole('combobox', { name: 'Titik rig' }).selectOption('target');
+  await expect(page.getByRole('combobox', { name: 'Tipe layer' })).toHaveAttribute('value', 'arm');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Titik rig' }), 'target');
   await page.getByRole('slider', { name: /^Posisi X/ }).fill('103');
   await page.getByRole('slider', { name: /^Posisi Y/ }).fill('144');
   await page.getByRole('slider', { name: 'Posisi putar' }).fill('0.35');
@@ -1863,8 +1891,8 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   expect((await order()).indexOf('arm')).toBeLessThan((await order()).indexOf('face'));
 
   await page.getByRole('button', { name: 'Video', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Format' }).selectOption('compatible');
-  await page.getByRole('combobox', { name: 'Durasi' }).selectOption('4');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Format' }), 'compatible');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Durasi' }), '4');
   await page.getByRole('button', { name: 'Buat ekspor' }).click();
   const result = page.getByRole('button', { name: /Unduh motion-2d\.(?:webm|mp4)/ });
   await expect(result).toBeVisible({ timeout: 20000 });
@@ -2003,14 +2031,14 @@ test('Prompt Studio compiles native image and motion blueprints and downloads re
   await page.setViewportSize({ width: 360, height: 800 });
   await open(page, 'prompt-studio');
   await page.getByLabel('Subjek', { exact: true }).fill('Potret penjual bunga');
-  await page.getByLabel('Profil').selectOption('midjourney');
-  await page.getByLabel('Rasio aspek').selectOption('4:5');
+  await chooseLunarOption(page.getByLabel('Profil'), 'midjourney');
+  await chooseLunarOption(page.getByLabel('Rasio aspek'), '4:5');
   await page.getByLabel('Teks persis').fill('PASAR  BUNGA');
   await page.getByRole('button', { name: 'Susun prompt' }).click();
   await expect(page.getByRole('textbox', { name: 'Prompt', exact: true })).toHaveValue(/the exact text "PASAR  BUNGA" verbatim/);
   await expect(page.getByText('--ar 4 5')).toBeVisible();
 
-  await page.getByLabel('Profil').selectOption('universal-video');
+  await chooseLunarOption(page.getByLabel('Profil'), 'universal-video');
   await page.getByLabel('Gerak subjek').fill('arranges flowers');
   await page.getByLabel('Gerak kamera').fill('slow dolly in');
   await page.getByLabel('Timeline (maksimal empat baris)').fill('0–2s: Arrange flowers\n2–5s: Look up');
@@ -2536,8 +2564,8 @@ for (const width of [360, 390, 412, 1440]) {
     await prompt.fill('Hutan pinus / kabut');
     await studio.getByLabel('Lebar (px)').fill('256');
     await studio.getByLabel('Tinggi (px)').fill('128');
-    await studio.getByLabel('Gaya').selectOption('anime');
-    await studio.getByRole('combobox', { name: /^Seed/ }).selectOption('3');
+    await chooseLunarOption(studio.getByLabel('Gaya'), 'anime');
+    await chooseLunarOption(studio.getByRole('combobox', { name: /^Seed/ }), '3');
     expect(requests).toHaveLength(0);
 
     await studio.getByRole('button', { name: 'Buat gambar AI' }).click();
@@ -2725,7 +2753,7 @@ test.describe('Anime layer source recovery on touch devices', () => {
         await expect(restore).toHaveCount(1);
         await restore.tap();
         await expect(page.getByText('22 / 22 layer')).toBeVisible();
-        await page.getByLabel('Ukuran PNG').selectOption(mode);
+        await chooseLunarOption(page.getByLabel('Ukuran PNG'), mode);
         await page.getByRole('button', { name: 'Ekspor layer' }).tap();
         const [download] = await Promise.all([
           page.waitForEvent('download'),
@@ -2766,7 +2794,7 @@ for (const width of [360, 390, 412, 1440]) {
     await page.goto('http://127.0.0.1:5173/');
     await page.getByRole('searchbox', { name: 'Cari tools' }).fill('PDF Lab');
     await page.getByRole('button', { name: 'PDF Lab', exact: true }).click();
-    await page.getByLabel('Operasi').selectOption('organize');
+    await chooseLunarOption(page.getByLabel('Operasi'), 'organize');
     await page.locator('input[type=file]').setInputFiles({
       name: 'organize.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
     });
@@ -2794,7 +2822,7 @@ for (const width of [360, 390, 412, 1440]) {
     expect(await exportedPdf()).toEqual([[200, 90], [120, 0]]);
     await page.getByRole('button', { name: 'Pulihkan halaman' }).click();
     await expect(page.getByRole('button', { name: 'Unduh lunar-organize.pdf' })).toHaveCount(0);
-    await page.getByLabel('Rotasi semua').selectOption('90');
+    await chooseLunarOption(page.getByLabel('Rotasi semua'), '90');
     expect(await exportedPdf()).toEqual([[200, 180], [120, 90], [160, 90]]);
 
     await expectToolSurface(page.locator('.route-workspace'), 'PDF Lab page organizer');
@@ -2804,7 +2832,7 @@ for (const width of [360, 390, 412, 1440]) {
     }
     await page.getByRole('button', { name: 'Reset susunan' }).click();
     await expect(order).toHaveValue('1-3');
-    await expect(page.getByLabel('Rotasi semua')).toHaveValue('0');
+    await expect(page.getByLabel('Rotasi semua')).toHaveAttribute('value', '0');
   });
 }
 
@@ -2822,7 +2850,7 @@ for (const width of [360, 390, 412, 1440]) {
     await page.goto(origin);
     await page.getByRole('searchbox', { name: 'Cari tools' }).fill('PDF Lab');
     await page.getByRole('button', { name: 'PDF Lab', exact: true }).click();
-    await page.getByLabel('Operasi').selectOption('organize');
+    await chooseLunarOption(page.getByLabel('Operasi'), 'organize');
     await page.locator('input[type=file]').setInputFiles({
       name: 'preview.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
     });
@@ -2864,7 +2892,7 @@ test('PDF Lab still exports if the local preview renderer cannot load', async ({
   const pdf = await PDFDocument.create();
   pdf.addPage();
   await open(page, 'pdf-lab');
-  await page.getByLabel('Operasi').selectOption('organize');
+  await chooseLunarOption(page.getByLabel('Operasi'), 'organize');
   await page.locator('input[type=file]').setInputFiles({
     name: 'preview-unavailable.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
   });

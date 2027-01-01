@@ -1,3 +1,5 @@
+import { LunarColor } from '../../components/LunarColor';
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import fontUrl from '../text-to-vector/NotoSans-Regular.ttf?url';
@@ -80,12 +82,12 @@ export default function Text2d() {
       </svg>
     )}
     <div className="pair">
-      <label>Preset<select value={settings.motion} onChange={(event) => update('motion', event.target.value as Settings['motion'])}>
-        {Object.entries(motions).map(([id, motion]) => <option key={id} value={id}>{motion.name}</option>)}
-      </select></label>
-      <label>Unit animasi<select value={settings.unit} onChange={(event) => update('unit', event.target.value as Settings['unit'])}>
-        <option value="character">Karakter</option><option value="word">Kata</option>
-      </select></label>
+      <label>Preset<LunarSelect value={settings.motion} onValueChange={selectedValue => update('motion', selectedValue as Settings['motion'])}>
+        {Object.entries(motions).map(([id, motion]) => <LunarOption key={id} value={id}>{motion.name}</LunarOption>)}
+      </LunarSelect></label>
+      <label>Unit animasi<LunarSelect value={settings.unit} onValueChange={selectedValue => update('unit', selectedValue as Settings['unit'])}>
+        <LunarOption value="character">Karakter</LunarOption><LunarOption value="word">Kata</LunarOption>
+      </LunarSelect></label>
     </div>
     <div className="pair">
       <label>Durasi layer ({settings.duration} ms)
@@ -112,19 +114,19 @@ export default function Text2d() {
     <details className="text-2d-settings">
       <summary>Warna layer</summary>
       <div className="pair">
-        <label>Pola warna<select value={settings.colorMode} onChange={(event) => {
-          const mode = (Object.keys(colorModes) as Settings['colorMode'][]).find((key) => key === event.target.value);
+        <label>Pola warna<LunarSelect value={settings.colorMode} onValueChange={selectedValue => {
+          const mode = (Object.keys(colorModes) as Settings['colorMode'][]).find((key) => key === selectedValue);
           if (mode) update('colorMode', mode);
         }}>
-          {Object.entries(colorModes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select></label>
+          {Object.entries(colorModes).map(([id, label]) => <LunarOption key={id} value={id}>{label}</LunarOption>)}
+        </LunarSelect></label>
         {settings.colorMode === 'single' ? (
-          <label>Warna teks<input type="color" value={settings.color}
-            onChange={(event) => update('color', event.target.value)} /></label>
+          <label>Warna teks<LunarColor value={settings.color}
+            onValueChange={selectedColor => update('color', selectedColor)} /></label>
         ) : (
-          <label>Palet<select value={settings.palette} onChange={(event) => update('palette', Number(event.target.value))}>
-            {palettes.map(({ name }, index) => <option key={name} value={index}>{name}</option>)}
-          </select></label>
+          <label>Palet<LunarSelect value={settings.palette} onValueChange={selectedValue => update('palette', Number(selectedValue))}>
+            {palettes.map(({ name }, index) => <LunarOption key={name} value={index}>{name}</LunarOption>)}
+          </LunarSelect></label>
         )}
         {settings.colorMode === 'repeat' && <label>Layer per warna ({settings.repeatEvery})
           <input type="range" min={1} max={24} value={settings.repeatEvery}
@@ -134,12 +136,12 @@ export default function Text2d() {
     <details className="text-2d-settings">
       <summary>Kurva waktu</summary>
       <div className="pair">
-        <label>Pola waktu<select value={settings.timing} onChange={(event) => {
-          const mode = (Object.keys(timingModes) as Settings['timing'][]).find((key) => key === event.target.value);
+        <label>Pola waktu<LunarSelect value={settings.timing} onValueChange={selectedValue => {
+          const mode = (Object.keys(timingModes) as Settings['timing'][]).find((key) => key === selectedValue);
           if (mode) update('timing', mode);
         }}>
-          {Object.entries(timingModes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select></label>
+          {Object.entries(timingModes).map(([id, label]) => <LunarOption key={id} value={id}>{label}</LunarOption>)}
+        </LunarSelect></label>
         {settings.timing !== 'fixed' && <>
           <label>Rentang minimum ({settings.spread} ms)
             <input type="range" min={0} max={10000} step={100} value={settings.spread}

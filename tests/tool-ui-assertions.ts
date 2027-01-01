@@ -1,6 +1,7 @@
 import { expect, type Locator } from '@playwright/test';
 
 export async function expectToolSurface(workspace: Locator, name: string) {
+  await expect(workspace.locator('select:visible, input[type=color]:visible, input[type=datetime-local]:visible, video[controls]:visible, audio[controls]:visible'), name).toHaveCount(0);
   const issues = await workspace.evaluate(root => {
     const fills = new Set(['circle', 'panel', 'text', 'divider'].map(token => {
       const probe = document.createElement('span');
@@ -15,7 +16,7 @@ export async function expectToolSurface(workspace: Locator, name: string) {
     const artwork = 'svg,canvas,iframe,video,.motion-point,.smart-cutout-stage span';
     const issues: string[] = [];
     for (const element of root.querySelectorAll('*')) {
-      if (element.closest(artwork)) continue;
+      if (element.closest(artwork) || element.hasAttribute('data-lunar-color-swatch')) continue;
       const bounds = element.getBoundingClientRect();
       const style = getComputedStyle(element);
       if (bounds.width === 0 || bounds.height === 0 || style.visibility !== 'visible' || style.opacity === '0') continue;

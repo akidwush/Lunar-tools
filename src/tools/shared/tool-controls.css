@@ -14,7 +14,6 @@ body:has(.route-workspace) { background: var(--launch-bg); }
   --canvas: var(--launch-sheet);
   --surface: var(--launch-panel);
   --field: var(--launch-circle);
-  --tool-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --tool-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E");
   max-width: 1100px;
   padding-inline: max(clamp(16px, 4.2vw, 36px), env(safe-area-inset-left))
@@ -84,30 +83,6 @@ body:has(.route-workspace) { background: var(--launch-bg); }
 .route-workspace input[type=number] { appearance: textfield; }
 .route-workspace input[type=number]::-webkit-inner-spin-button,
 .route-workspace input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
-@supports (appearance: base-select) {
-  .route-workspace select:not([multiple]),
-  .route-workspace select:not([multiple])::picker(select) { appearance: base-select; }
-  .route-workspace select:not([multiple])::picker(select) {
-    background: var(--field);
-    color: var(--ink);
-    border: 0;
-    border-radius: var(--launch-control-radius);
-    padding: 4px;
-  }
-  .route-workspace select::picker-icon {
-    content: "";
-    width: 16px;
-    height: 16px;
-    align-self: center;
-    background: var(--muted);
-    mask: var(--tool-chevron) center / contain no-repeat;
-  }
-  .route-workspace option { min-height: 44px; padding: 8px 10px; border-radius: 8px; }
-  .route-workspace option:is(:checked, :hover, :focus-visible) {
-    background: var(--accent);
-    color: var(--launch-on-primary);
-  }
-}
 .tool-file {
   position: relative;
   display: flex;

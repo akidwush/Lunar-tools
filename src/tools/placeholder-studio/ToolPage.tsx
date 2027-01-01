@@ -1,3 +1,5 @@
+import { LunarColor } from '../../components/LunarColor';
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { useState, useMemo } from 'react';
 import { Studio, useUrl, save } from '../shared/Local';
 import { localSvg, fonts, presets, type Config } from './engine';
@@ -64,20 +66,21 @@ export default function Placeholder() {
       <fieldset disabled={busy} onChange={() => fail('')}>
         <label>
           Ukuran
-          <select
+          <LunarSelect
             value={presets.findIndex((p) => p.width === c.width && p.height === c.height)}
-            onChange={(e) => {
-              const p = presets[+e.target.value];
+            onValueChange={selectedValue => {
+              fail('');
+              const p = presets[+selectedValue];
               if (p) set({ ...c, width: p.width, height: p.height });
             }}
           >
-            <option value={-1}>Kustom</option>
+            <LunarOption value={-1}>Kustom</LunarOption>
             {presets.map((p, i) => (
-              <option key={p.id} value={i}>
+              <LunarOption key={p.id} value={i}>
                 {p.label}
-              </option>
+              </LunarOption>
             ))}
-          </select>
+          </LunarSelect>
         </label>
         <div className="pair">
           {(['width', 'height'] as const).map((k) => (
@@ -100,37 +103,35 @@ export default function Placeholder() {
         <div className="pair">
           <label>
             Font
-            <select value={c.font} onChange={(e) => set({ ...c, font: e.target.value })}>
+            <LunarSelect value={c.font} onValueChange={selectedValue => { set({ ...c, font: selectedValue }); fail(''); }}>
               {Object.keys(fonts).map((k) => (
-                <option key={k} value={k}>
+                <LunarOption key={k} value={k}>
                   {fonts[k].split(',')[0]}
-                </option>
+                </LunarOption>
               ))}
-            </select>
+            </LunarSelect>
           </label>
           <label>
             Perataan
-            <select value={c.align} onChange={(e) => set({ ...c, align: e.target.value })}>
-              <option value="left">Kiri</option>
-              <option value="center">Tengah</option>
-              <option value="right">Kanan</option>
-            </select>
+            <LunarSelect value={c.align} onValueChange={selectedValue => { set({ ...c, align: selectedValue }); fail(''); }}>
+              <LunarOption value="left">Kiri</LunarOption>
+              <LunarOption value="center">Tengah</LunarOption>
+              <LunarOption value="right">Kanan</LunarOption>
+            </LunarSelect>
           </label>
           <label>
             Warna teks
-            <input
-              type="color"
+            <LunarColor
               value={c.textColor}
-              onChange={(e) => set({ ...c, textColor: e.target.value })}
+              onValueChange={selectedColor => { set({ ...c, textColor: selectedColor }); fail(''); }}
             />
           </label>
           <label>
             Latar
-            <input
-              type="color"
+            <LunarColor
               disabled={c.transparent}
               value={c.background}
-              onChange={(e) => set({ ...c, background: e.target.value })}
+              onValueChange={selectedColor => { set({ ...c, background: selectedColor }); fail(''); }}
             />
           </label>
           <label className="check">
@@ -154,23 +155,23 @@ export default function Placeholder() {
           </label>
           <label>
             Format
-            <select value={format} onChange={(e) => change(e.target.value)}>
+            <LunarSelect value={format} onValueChange={selectedValue => { change(selectedValue); fail(''); }}>
               {['png', 'jpg', 'webp', 'svg'].map((f) => (
-                <option disabled={c.transparent && f === 'jpg'} key={f} value={f}>
+                <LunarOption disabled={c.transparent && f === 'jpg'} key={f} value={f}>
                   {f.toUpperCase()}
-                </option>
+                </LunarOption>
               ))}
-            </select>
+            </LunarSelect>
           </label>
           <label>
             Skala
-            <select value={scale} disabled={format === 'svg'} onChange={(e) => zoom(+e.target.value)}>
+            <LunarSelect value={scale} disabled={format === 'svg'} onValueChange={selectedValue => { zoom(+selectedValue); fail(''); }}>
               {[1, 2, 3].map((n) => (
-                <option key={n} value={n}>
+                <LunarOption key={n} value={n}>
                   {n}×
-                </option>
+                </LunarOption>
               ))}
-            </select>
+            </LunarSelect>
           </label>
         </div>
         {error && <p role="alert">{error}</p>}

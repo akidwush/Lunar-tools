@@ -1,3 +1,4 @@
+import { chooseLunarOption, lunarOptionLabels, openLunarPicker } from './lunar-picker';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
@@ -137,9 +138,9 @@ test('mobile-to-desktop studio, valid download, inline editing, references and r
   expect((await state(page)).discovery).toBe(1);
   await page.getByLabel('Prompt', { exact: true }).fill('Bentang senja');
   await page.locator('.lai-form summary').click();
-  await page.getByLabel('Gaya', { exact: true }).selectOption({ label: 'Illustration' });
-  await page.getByLabel('Rasio', { exact: true }).selectOption('3:4');
-  await page.getByLabel('Kualitas', { exact: true }).selectOption('medium');
+  await chooseLunarOption(page.getByLabel('Gaya', { exact: true }), { label: 'Illustration' });
+  await chooseLunarOption(page.getByLabel('Rasio', { exact: true }), '3:4');
+  await chooseLunarOption(page.getByLabel('Kualitas', { exact: true }), 'medium');
   const generate = page.getByRole('button', { name: 'Buat gambar', exact: true });
   await generate.evaluate(element => { if (element instanceof HTMLButtonElement) { element.click(); element.click(); } });
   const download = page.getByRole('link', { name: 'Unduh' });
@@ -181,7 +182,7 @@ test('mobile-to-desktop studio, valid download, inline editing, references and r
   await page.getByRole('button', { name: 'Edit hasil', exact: true }).click();
   await expect(page.getByRole('img', { name: 'Referensi 1', exact: true })).toBeVisible();
   await expect(page.getByLabel('Instruksi edit')).toBeFocused();
-  expect(await page.getByLabel('Model', { exact: true }).locator('option').allTextContents()).not.toContain('Leonardo Lucid Origin');
+  expect(await lunarOptionLabels(page.getByLabel('Model', { exact: true }))).not.toContain('Leonardo Lucid Origin');
   await page.getByLabel('Instruksi edit').fill('Tambahkan seekor burung');
   await page.getByRole('button', { name: 'Edit gambar', exact: true }).click();
   await expect.poll(async () => (await state(page)).calls[1]?.count).toBe(1);
@@ -190,12 +191,12 @@ test('mobile-to-desktop studio, valid download, inline editing, references and r
   await expect(page.getByRole('button', { name: 'Buat lagi', exact: true })).toBeEnabled();
 
   await page.getByRole('button', { name: 'Gunakan sebagai referensi', exact: true }).click();
-  await expect(page.getByLabel('Mode gambar', { exact: true })).toHaveValue('reference');
+  await expect(page.getByLabel('Mode gambar', { exact: true })).toHaveAttribute('value', 'reference');
   await page.getByRole('button', { name: 'Siapkan variasi', exact: true }).click();
   await expect(page.getByLabel('Prompt', { exact: true })).toHaveValue(/Buat variasi kreatif/);
 
-  await page.getByLabel('Mode gambar', { exact: true }).selectOption('multi');
-  expect(await page.getByLabel('Model', { exact: true }).locator('option').allTextContents()).not.toContain('Qwen Image');
+  await chooseLunarOption(page.getByLabel('Mode gambar', { exact: true }), 'multi');
+  expect(await lunarOptionLabels(page.getByLabel('Model', { exact: true }))).not.toContain('Qwen Image');
   const jpeg = await sharp(await fixtureImage).jpeg().toBuffer();
   await host.locator('input[type=file]').setInputFiles({ name: 'second.jpg', mimeType: 'image/jpeg', buffer: jpeg });
   await expect(page.getByRole('img', { name: 'Referensi 2', exact: true })).toBeVisible();
@@ -316,7 +317,7 @@ test('prompt-first workspace captures responsive states and cancellation waits f
   await capture('kosong');
   await page.getByRole('button', { name: 'Hubungkan Puter' }).click();
 
-  await mode.selectOption('reference');
+  await chooseLunarOption(mode, 'reference');
   await page.locator('input[type=file]').setInputFiles({ name: 'lanskap.jpg', mimeType: 'image/jpeg',
     buffer: await sharp(await fixtureImage).jpeg().toBuffer() });
   await expect(page.getByRole('button', { name: 'Hapus referensi 1' })).toBeVisible();
@@ -324,7 +325,7 @@ test('prompt-first workspace captures responsive states and cancellation waits f
   await settings.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Model', { exact: true })).toBeVisible();
-  await page.getByLabel('Model', { exact: true }).selectOption('openai/gpt-image-2.5-flare');
+  await chooseLunarOption(page.getByLabel('Model', { exact: true }), 'openai/gpt-image-2.5-flare');
   await capture('referensi-pengaturan');
 
   await page.setViewportSize({ width: 390, height: 400 });
@@ -352,4 +353,71 @@ test('prompt-first workspace captures responsive states and cancellation waits f
   const observed = await state(page);
   expect(observed.calls).toHaveLength(1);
   expect(observed.deletes).toEqual([observed.calls[0].path]);
+});
+
+test.describe('mobile Lunar picker', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test('style opens a Lunar sheet with scroll, selection, typeahead and modal focus', async ({ page }) => {
+    await setup(page);
+    await page.goto('http://127.0.0.1:5173/');
+    await page.getByRole('button', { name: /^Lunar AI Image/ }).tap();
+    await page.locator('.lai-form summary').tap();
+    const style = page.getByRole('combobox', { name: 'Gaya', exact: true });
+    await expect(page.locator('select:visible')).toHaveCount(0);
+    await style.tap();
+    const sheet = page.getByRole('dialog', { name: 'Gaya', exact: true });
+    const list = sheet.getByRole('listbox');
+    await expect(list).toBeFocused();
+    await expect(list.getByRole('option', { name: 'Tanpa gaya', exact: true })).toHaveAttribute('aria-selected', 'true');
+    const choices = await list.getByRole('option').allTextContents();
+    expect(choices).toEqual(['Tanpa gaya', 'Realistic', 'Anime', 'Illustration', '3D', 'Poster', 'Cinematic', 'Minimal', 'Pixel Art', 'Vector Art', 'Manga', 'Product Photo']);
+    for (const width of [360, 390, 412, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(sheet).toBeVisible();
+      const bounds = await sheet.boundingBox();
+      if (!bounds) throw Error('Lunar sheet was not displayed');
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: `artifacts/ai-image/pemilih-gaya-${width}.png` });
+    }
+    await page.setViewportSize({ width: 390, height: 500 });
+    expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+    await list.press('End');
+    await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await list.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(style).toBeFocused();
+    await expect(style).toContainText('Tanpa gaya');
+    await style.focus();
+    await page.keyboard.press('a');
+    await expect(sheet).toBeVisible();
+    await list.press('Enter');
+    await expect(style).toContainText('Anime');
+    await expect(style).toBeFocused();
+    await style.tap();
+    await list.getByRole('option', { name: 'Product Photo' }).tap();
+    await expect(style).toContainText('Product Photo');
+    await expect(sheet).toBeHidden();
+    expect((await state(page)).calls).toHaveLength(0);
+  });
+});
+
+test('desktop style uses an anchored picker and closes on backdrop without committing', async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('http://127.0.0.1:5173/#/tools/ai-image');
+  await page.locator('.lai-form summary').click();
+  const style = page.getByRole('combobox', { name: 'Gaya', exact: true });
+  const list = await openLunarPicker(style);
+  const dialog = page.getByRole('dialog', { name: 'Gaya', exact: true });
+  await expect(dialog).toBeVisible();
+  const box = await dialog.boundingBox();
+  expect(box?.width).toBeLessThan(450);
+  await page.screenshot({ path: 'artifacts/ai-image/pemilih-gaya-desktop.png' });
+  await list.press('ArrowDown');
+  await page.mouse.click(8, 8);
+  await expect(dialog).toBeHidden();
+  await expect(style).toContainText('Tanpa gaya');
+  await expect(style).toBeFocused();
 });

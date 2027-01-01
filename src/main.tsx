@@ -8,6 +8,7 @@ import './admin/admin.css';
 import './admin/platform.css';
 import './public/launcher.css';
 import './tools/shared/tool-controls.css';
+import './components/lunar-controls.css';
 import './platform/motion/interactions.css';
 import {installInteractionMotion} from './platform/motion/interactions';
 installInteractionMotion();

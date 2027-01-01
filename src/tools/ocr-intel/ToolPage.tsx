@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { useEffect, useRef, useState } from 'react';
 import { Copy, save, Studio, useUrl } from '../shared/Local';
 import { ToolFileInput } from '../shared/tool-file-input';
@@ -187,8 +188,8 @@ export default function OcrIntel() {
       )}
       <label>
         Bahasa teks
-        <select value={language} disabled={busy} onChange={(event) => {
-          const next = event.target.value;
+        <LunarSelect value={language} disabled={busy} onValueChange={selectedValue => {
+          const next = selectedValue;
           if (isOcrLanguage(next)) {
             setLanguage(next);
             clearResult();
@@ -196,9 +197,9 @@ export default function OcrIntel() {
           }
         }}>
           {Object.entries(OCR_LANGUAGE_LABELS).map(([code, label]) => (
-            <option key={code} value={code}>{label}</option>
+            <LunarOption key={code} value={code}>{label}</LunarOption>
           ))}
-        </select>
+        </LunarSelect>
       </label>
       {progress ? (
         <>
@@ -226,9 +227,9 @@ export default function OcrIntel() {
           {document.pages.length > 1 && (
             <label>
               Halaman hasil
-              <select value={selectedPage} onChange={event => setSelectedPage(Number(event.target.value))}>
-                {document.pages.map((entry, index) => <option value={index} key={entry.number}>Halaman {entry.number}</option>)}
-              </select>
+              <LunarSelect value={selectedPage} onValueChange={selectedValue => setSelectedPage(Number(selectedValue))}>
+                {document.pages.map((entry, index) => <LunarOption value={index} key={entry.number}>Halaman {entry.number}</LunarOption>)}
+              </LunarSelect>
             </label>
           )}
           <PagePreview key={page.number} page={page} />

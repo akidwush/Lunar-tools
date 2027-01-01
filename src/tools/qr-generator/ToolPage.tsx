@@ -1,3 +1,5 @@
+import { LunarColor } from '../../components/LunarColor';
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { useState } from 'react';
 import { Studio, Copy, save } from '../shared/Local';
 import { create, toSvg, dimensions } from './engine';
@@ -45,6 +47,7 @@ export default function Generator() {
     [error, fail] = useState(''),
     [copied, copy] = useState(false);
   const svg = qr ? toSvg(qr, size) : '';
+  function invalidate() { set(undefined); fail(''); copy(false); }
   return (
     <Studio title="QR Generator">
       {qr && (
@@ -55,19 +58,19 @@ export default function Generator() {
           </p>
           <label>
             Ukuran ekspor
-            <select
+            <LunarSelect
               value={size}
-              onChange={(e) => {
-                resize(+e.target.value);
+              onValueChange={selectedValue => {
+                resize(+selectedValue);
                 copy(false);
               }}
             >
               {[512, 1024, 2048].map((n) => (
-                <option value={n} key={n}>
+                <LunarOption value={n} key={n}>
                   {n} px
-                </option>
+                </LunarOption>
               ))}
-            </select>
+            </LunarSelect>
           </label>
           <div className="pair">
             <button
@@ -102,11 +105,7 @@ export default function Generator() {
       )}
       <form
         autoComplete="off"
-        onChange={() => {
-          set(undefined);
-          fail('');
-          copy(false);
-        }}
+        onChange={invalidate}
         onSubmit={(e) => {
           e.preventDefault();
           const fields: Record<string, string> = {};
@@ -121,13 +120,13 @@ export default function Generator() {
       >
         <label>
           Jenis
-          <select value={mode} onChange={(e) => setMode(+e.target.value)}>
+          <LunarSelect value={mode} onValueChange={selectedValue => { setMode(+selectedValue); invalidate(); }}>
             {modes.map(([label], i) => (
-              <option key={label} value={i}>
+              <LunarOption key={label} value={i}>
                 {label}
-              </option>
+              </LunarOption>
             ))}
-          </select>
+          </LunarSelect>
         </label>
         <fieldset key={mode}>
           {modes[mode][1].map((key) =>
@@ -135,11 +134,11 @@ export default function Generator() {
               <label key={key} className={key === 'hidden' ? 'check' : ''}>
                 {labels[key]}
                 {key === 'security' ? (
-                  <select name={key} value={security} onChange={(e) => secure(e.target.value)}>
-                    <option value="WPA">WPA/WPA2</option>
-                    <option>WEP</option>
-                    <option value="nopass">Terbuka</option>
-                  </select>
+                  <LunarSelect name={key} value={security} onValueChange={selectedValue => { secure(selectedValue); invalidate(); }}>
+                    <LunarOption value="WPA">WPA/WPA2</LunarOption>
+                    <LunarOption>WEP</LunarOption>
+                    <LunarOption value="nopass">Terbuka</LunarOption>
+                  </LunarSelect>
                 ) : ['text', 'body', 'message'].includes(key) ? (
                   <textarea name={key} maxLength={2000} />
                 ) : (
@@ -156,20 +155,20 @@ export default function Generator() {
         <div className="pair">
           <label>
             Warna QR
-            <input name="foreground" type="color" defaultValue="#111827" />
+            <LunarColor name="foreground" defaultValue="#111827" onValueChange={invalidate} />
           </label>
           <label>
             Latar
-            <input name="background" type="color" defaultValue="#ffffff" />
+            <LunarColor name="background" defaultValue="#ffffff" onValueChange={invalidate} />
           </label>
         </div>
         <label>
           Koreksi kesalahan
-          <select defaultValue="M" name="ecc">
+          <LunarSelect defaultValue="M" name="ecc" onValueChange={invalidate}>
             {['L', 'M', 'Q', 'H'].map((x) => (
-              <option key={x}>{x}</option>
+              <LunarOption key={x}>{x}</LunarOption>
             ))}
-          </select>
+          </LunarSelect>
         </label>
         {error && <p role="alert">{error}</p>}
         <button className="primary">Buat QR</button>

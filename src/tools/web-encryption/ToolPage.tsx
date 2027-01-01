@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { ToolFileInput } from '../shared/tool-file-input';
 import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {Copy,Studio,useUrl} from '../shared/Local';
@@ -78,13 +79,13 @@ export default function WebEncryption(){
     <form onSubmit={submit} aria-busy={busy||loading}>
       <fieldset disabled={busy||loading}>
         <label>Operasi
-          <select value={mode} onChange={event=>{
-            setMode(event.target.value==='decrypt'?'decrypt':'encrypt');
+          <LunarSelect value={mode} onValueChange={selectedValue => {
+            setMode(selectedValue==='decrypt'?'decrypt':'encrypt');
             setSource('');setPassword('');clear();
           }}>
-            <option value="encrypt">Enkripsi HTML</option>
-            <option value="decrypt">Dekripsi arsip</option>
-          </select>
+            <LunarOption value="encrypt">Enkripsi HTML</LunarOption>
+            <LunarOption value="decrypt">Dekripsi arsip</LunarOption>
+          </LunarSelect>
         </label>
         <label>File HTML atau teks
           <ToolFileInput accept=".html,.htm,.json,.txt" onChange={event=>{

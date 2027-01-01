@@ -1,3 +1,5 @@
+import { LunarColor } from '../../components/LunarColor';
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { ToolFileInput } from '../shared/tool-file-input';
 import { useMemo, useState } from 'react';
 import { Studio, save, useUrl } from '../shared/Local';
@@ -59,25 +61,25 @@ export default function AvatarStudio() {
       <fieldset disabled={busy}>
         <div className="pair">
           <label>Gaya
-            <select value={config.style} onChange={(event) => {
-              const style = event.target.value;
+            <LunarSelect value={config.style} onValueChange={selectedValue => {
+              const style = selectedValue;
               if (isStyle(style)) change({ style });
             }}>
-              {Object.entries(STYLE_NAMES).map(([style, name]) => <option key={style} value={style}>{name}</option>)}
-            </select>
+              {Object.entries(STYLE_NAMES).map(([style, name]) => <LunarOption key={style} value={style}>{name}</LunarOption>)}
+            </LunarSelect>
           </label>
           <label>Ukuran
-            <select value={config.size} onChange={(event) => change({ size: Number(event.target.value) })}>
+            <LunarSelect value={config.size} onValueChange={selectedValue => change({ size: Number(selectedValue) })}>
               {[...new Set([128, 256, 512, 1024, config.size])].sort((a, b) => a - b)
-                .map((size) => <option key={size} value={size}>{size} × {size} px</option>)}
-            </select>
+                .map((size) => <LunarOption key={size} value={size}>{size} × {size} px</LunarOption>)}
+            </LunarSelect>
           </label>
           <label>Seed
             <input value={config.seed} maxLength={80} onChange={(event) => change({ seed: event.target.value })} />
           </label>
           <button type="button" onClick={() => change({ seed: crypto.randomUUID().slice(0, 12) })}>Acak seed</button>
           <label>Warna latar
-            <input type="color" value={config.background} disabled={config.transparent} onChange={(event) => change({ background: event.target.value })} />
+            <LunarColor value={config.background} disabled={config.transparent} onValueChange={selectedColor => change({ background: selectedColor })} />
           </label>
           <label className="check">
             <input type="checkbox" checked={config.transparent} onChange={(event) => change({ transparent: event.target.checked })} />Transparan

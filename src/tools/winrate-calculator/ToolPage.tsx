@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { useState } from 'react';
 import { Studio } from '../shared/Local';
 import { calculateWinrate } from './engine';
@@ -28,10 +29,14 @@ export default function WinrateCalculator() {
         }
       }}>
         <label>Data awal
-          <select value={mode} onChange={(event) => setMode(event.target.value === 'rate' ? 'rate' : 'wins')}>
-            <option value="wins">Jumlah kemenangan</option>
-            <option value="rate">Persentase win rate</option>
-          </select>
+          <LunarSelect value={mode} onValueChange={selectedValue => {
+            setMode(selectedValue === 'rate' ? 'rate' : 'wins');
+            setError('');
+            setResult(undefined);
+          }}>
+            <LunarOption value="wins">Jumlah kemenangan</LunarOption>
+            <LunarOption value="rate">Persentase win rate</LunarOption>
+          </LunarSelect>
         </label>
         <div className="pair">
           <label>Jumlah pertandingan

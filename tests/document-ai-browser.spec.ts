@@ -1,3 +1,4 @@
+import { chooseLunarOption } from './lunar-picker';
 import { test, expect, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
 import { readFile } from 'node:fs/promises';
@@ -108,7 +109,7 @@ test('PDF extraction stays local and sends only the reviewed page after consent'
   await page.locator('input[type=file]').setInputFiles({ name: 'internal-file.pdf', mimeType: 'application/pdf', buffer: await pdfFixture() });
   const local = page.getByRole('region', { name: 'Teks lokal' });
   await expect(local.locator('pre')).toHaveText('HALAMAN SATU. JANGAN KIRIM BAGIAN INI.');
-  await page.getByRole('combobox', { name: 'Pratinjau halaman' }).selectOption('2');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Pratinjau halaman' }), '2');
   await expect(local.locator('pre')).toContainText('Anggaran program IDR 4.000.000.');
   await local.getByRole('button', { name: 'Salin' }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Anggaran program');

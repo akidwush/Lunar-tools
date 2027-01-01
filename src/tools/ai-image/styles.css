@@ -78,21 +78,6 @@
 .lai-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .lai-settings > label:first-child, .lai-settings > label:last-child { grid-column: 1 / -1; }
 .lai-select { display: grid; gap: .25rem; min-width: 0; }
-.lai-select-field { position: relative; min-width: 0; }
-.lunar-ai-image .lai-select-field select {
-  display: block;
-  width: 100%;
-  appearance: none;
-  padding: .5rem 2rem .5rem .7rem;
-  text-overflow: ellipsis;
-}
-.lai-select-field svg {
-  position: absolute;
-  inset-inline-end: .7rem;
-  top: calc(50% - 8px);
-  color: var(--launch-muted);
-  pointer-events: none;
-}
 .lai-run { width: 100%; }
 .lai-empty {
   display: grid;

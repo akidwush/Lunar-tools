@@ -1,3 +1,5 @@
+import { LunarColor } from '../../components/LunarColor';
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Studio, save, useUrl } from '../shared/Local';
@@ -74,16 +76,16 @@ export default function TextToVector() {
             onChange={(event) => change({ text: event.target.value })} />
         </label>
         <label>Font lokal
-          <select value={font ? 'custom' : settings.font} onChange={(event) => {
-            const value = event.target.value;
+          <LunarSelect value={font ? 'custom' : settings.font} onValueChange={selectedValue => {
+            const value = selectedValue;
             if (value === 'sans' || value === 'serif') {
               setFont(undefined);
               change({ font: value });
             }
           }}>
-            {Object.entries(FONTS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            {font && <option value="custom">{font.name}</option>}
-          </select>
+            {Object.entries(FONTS).map(([id, name]) => <LunarOption key={id} value={id}>{name}</LunarOption>)}
+            {font && <LunarOption value="custom">{font.name}</LunarOption>}
+          </LunarSelect>
         </label>
         <label>Font TTF atau OTF · 8 MiB
           <ToolFileInput accept=".ttf,.otf,font/ttf,font/otf" onChange={(event) => {
@@ -97,20 +99,20 @@ export default function TextToVector() {
         </label>
         <div className="pair">
           <label>Layer
-            <select value={settings.mode} onChange={(event) => change({ mode: event.target.value === 'word' ? 'word' : 'character' })}>
-              <option value="character">Per karakter</option>
-              <option value="word">Per kata</option>
-            </select>
+            <LunarSelect value={settings.mode} onValueChange={selectedValue => change({ mode: selectedValue === 'word' ? 'word' : 'character' })}>
+              <LunarOption value="character">Per karakter</LunarOption>
+              <LunarOption value="word">Per kata</LunarOption>
+            </LunarSelect>
           </label>
           <label>Gaya vektor
-            <select value={settings.paint} onChange={(event) => {
-              const paint = event.target.value;
+            <LunarSelect value={settings.paint} onValueChange={selectedValue => {
+              const paint = selectedValue;
               if (paint === 'fill' || paint === 'stroke' || paint === 'both') change({ paint });
             }}>
-              <option value="fill">Isi</option>
-              <option value="stroke">Garis</option>
-              <option value="both">Isi dan garis</option>
-            </select>
+              <LunarOption value="fill">Isi</LunarOption>
+              <LunarOption value="stroke">Garis</LunarOption>
+              <LunarOption value="both">Isi dan garis</LunarOption>
+            </LunarSelect>
           </label>
           <label>Ukuran huruf (px)
             <input type="number" min="8" max="900" value={settings.fontSize || ''} onChange={(event) => change({ fontSize: Number(event.target.value) })} />
@@ -125,10 +127,10 @@ export default function TextToVector() {
             <input type="number" min="0.1" max="20" step="0.1" value={settings.strokeWidth || ''} onChange={(event) => change({ strokeWidth: Number(event.target.value) })} />
           </label>}
           {settings.paint !== 'stroke' && <label>Warna isi
-            <input type="color" value={settings.fill} onChange={(event) => change({ fill: event.target.value })} />
+            <LunarColor value={settings.fill} onValueChange={selectedColor => change({ fill: selectedColor })} />
           </label>}
           {settings.paint !== 'fill' && <label>Warna garis
-            <input type="color" value={settings.stroke} onChange={(event) => change({ stroke: event.target.value })} />
+            <LunarColor value={settings.stroke} onValueChange={selectedColor => change({ stroke: selectedColor })} />
           </label>}
           <label>FPS
             <input type="number" min="1" max="240" value={settings.fps || ''} onChange={(event) => change({ fps: Number(event.target.value) })} />

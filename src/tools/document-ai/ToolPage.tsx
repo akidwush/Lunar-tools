@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { useEffect, useRef, useState } from 'react';
 import { Copy, save, Studio } from '../shared/Local';
 import { ToolFileInput } from '../shared/tool-file-input';
@@ -73,9 +74,9 @@ export default function DocumentAi() {
         <h3>Teks lokal</h3>
         <p className="doc-muted doc-name">{source.name} · {source.parts.length} {source.kind === 'pdf' ? 'halaman' : 'bagian'}</p>
         {source.parts.length > 1 && <label>{source.kind === 'pdf' ? 'Pratinjau halaman' : 'Pratinjau bagian'}
-          <select value={current} onChange={event => setCurrent(Number(event.target.value))}>
-            {source.parts.map(part => <option key={part.id} value={part.id}>{partLabel(source.kind, part.id)}</option>)}
-          </select>
+          <LunarSelect value={current} onValueChange={selectedValue => setCurrent(Number(selectedValue))}>
+            {source.parts.map(part => <LunarOption key={part.id} value={part.id}>{partLabel(source.kind, part.id)}</LunarOption>)}
+          </LunarSelect>
         </label>}
         <pre className="doc-text" aria-label="Teks terpilih">{activePart.text || 'Bagian ini tidak memiliki teks.'}</pre>
         <div className="pair">

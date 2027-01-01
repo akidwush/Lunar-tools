@@ -1,3 +1,5 @@
+import { LunarMediaPreview } from '../../components/LunarMediaPreview';
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useRef, useState } from 'react';
 import { exportFixed } from '../motion-2d/video';
@@ -145,7 +147,7 @@ export default function HtmlVideo() {
   return <Studio title="HTML → Video">
     <canvas className="html-video-preview" ref={preview} width={width} height={height}
       hidden={!hasFrame || Boolean(url)} aria-label="Pratinjau animasi" />
-    {url && <video className="html-video-preview" src={url} controls playsInline aria-label="Hasil MP4" />}
+    {url && <LunarMediaPreview key={url} className="html-video-preview" src={url} label="Hasil MP4" />}
     <label>File HTML<ToolFileInput accept=".html,.htm,text/html" disabled={busy}
       onChange={(event) => { void readFile(event.target.files?.[0]); event.target.value = ''; }} /></label>
     <label>Kode HTML<textarea rows={8} spellCheck={false} maxLength={MAX_HTML_BYTES}
@@ -153,26 +155,26 @@ export default function HtmlVideo() {
       onChange={(event) => changeSource(event.target.value)} /></label>
     <button type="button" disabled={busy} onClick={() => { setMode('canvas'); changeSource(example); }}>Muat contoh Canvas</button>
     <div className="pair">
-      <label>Komposisi<select value={mode} disabled={busy} onChange={(event) => {
+      <label>Komposisi<LunarSelect value={mode} disabled={busy} onValueChange={selectedValue => {
         clearOutput();
-        setMode(event.target.value === 'document' ? 'document' : 'canvas');
+        setMode(selectedValue === 'document' ? 'document' : 'canvas');
       }}>
-        <option value="canvas">Canvas / WebGL</option><option value="document">Dokumen HTML</option>
-      </select></label>
-      <label>Ukuran<select value={size} disabled={busy} onChange={(event) => {
-        clearOutput(); setSize(event.target.value as keyof typeof sizes);
+        <LunarOption value="canvas">Canvas / WebGL</LunarOption><LunarOption value="document">Dokumen HTML</LunarOption>
+      </LunarSelect></label>
+      <label>Ukuran<LunarSelect value={size} disabled={busy} onValueChange={selectedValue => {
+        clearOutput(); setSize(selectedValue as keyof typeof sizes);
       }}>
-        {Object.entries(sizes).map(([id, [w, h]]) => <option key={id} value={id}>{w} × {h}</option>)}</select></label>
-      <label>Durasi<select value={seconds} disabled={busy} onChange={(event) => {
-        clearOutput(); setSeconds(Number(event.target.value));
+        {Object.entries(sizes).map(([id, [w, h]]) => <LunarOption key={id} value={id}>{w} × {h}</LunarOption>)}</LunarSelect></label>
+      <label>Durasi<LunarSelect value={seconds} disabled={busy} onValueChange={selectedValue => {
+        clearOutput(); setSeconds(Number(selectedValue));
       }}>
         {Array.from({ length: 12 }, (_, index) => index + 1)
-          .map((value) => <option key={value} value={value}>{value} detik</option>)}</select></label>
-      <label>FPS<select value={fps} disabled={busy} onChange={(event) => {
-        const rate = HTML_VIDEO_FPS.find((value) => value === Number(event.target.value));
+          .map((value) => <LunarOption key={value} value={value}>{value} detik</LunarOption>)}</LunarSelect></label>
+      <label>FPS<LunarSelect value={fps} disabled={busy} onValueChange={selectedValue => {
+        const rate = HTML_VIDEO_FPS.find((value) => value === Number(selectedValue));
         if (rate !== undefined) { clearOutput(); setFps(rate); }
       }}>
-        {HTML_VIDEO_FPS.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+        {HTML_VIDEO_FPS.map((value) => <LunarOption key={value} value={value}>{value}</LunarOption>)}</LunarSelect></label>
     </div>
     {status && <p role="status">{status}</p>}
     {error && <p role="alert">{error}</p>}
