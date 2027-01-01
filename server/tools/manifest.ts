@@ -7,7 +7,7 @@ const registration = (categoryId:string) => ({categoryId,defaultAccess:'member',
 export const implementedTools=[
  {id:'auto-trace',name:'Auto Trace',mode:'hybrid',contractVersion:1,registration:registration('converter')},
  {id:'image-upscale',name:'Perbesar Gambar 4x',mode:'online',contractVersion:1,registration:registration('tools')},
- {id:'prompt-studio',name:'Prompt Studio',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'prompt-studio',name:'Prompt Studio',mode:'browser-online',contractVersion:1,registration:registration('tools')},
  {id:'crypto-market',name:'Crypto Market Scanner',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'qr-generator',name:'QR Generator',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'html-video',name:'HTML → Video',mode:'offline',contractVersion:1,registration:registration('converter')},

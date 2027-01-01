@@ -1,0 +1,12 @@
+.prompt-assist {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.prompt-assist :is(p, dl, dd) { margin: 0; }
+.prompt-assist img { max-height: min(42dvh, 360px); }
+.prompt-assist dl { display: grid; gap: 10px; }
+.prompt-assist dt { color: var(--muted); }
+.prompt-assist dd { white-space: pre-wrap; }
+.prompt-assist .check { align-items: center; }

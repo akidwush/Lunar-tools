@@ -17,7 +17,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:5173 >/dev/null
-          npx playwright test tests/auto-trace-browser.spec.ts tests/admin-dashboard-browser.spec.ts tests/local-browser.spec.ts tests/platform-browser.spec.ts tests/life-codec-browser.spec.ts tests/life-tool-browser.spec.ts tests/ai-image-browser.spec.ts tests/ocr-intel-browser.spec.ts tests/ai-video-browser.spec.ts tests/document-ai-browser.spec.ts tests/ocr-intel-pdf-browser.spec.ts tests/ip-asn-browser.spec.ts
+          npx playwright test tests/auto-trace-browser.spec.ts tests/admin-dashboard-browser.spec.ts tests/local-browser.spec.ts tests/platform-browser.spec.ts tests/life-codec-browser.spec.ts tests/life-tool-browser.spec.ts tests/ai-image-browser.spec.ts tests/ocr-intel-browser.spec.ts tests/ai-video-browser.spec.ts tests/document-ai-browser.spec.ts tests/ocr-intel-pdf-browser.spec.ts tests/ip-asn-browser.spec.ts tests/prompt-studio-browser.spec.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
