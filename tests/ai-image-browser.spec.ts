@@ -10,7 +10,7 @@ const tool = { id: 'ai-image', name: 'Lunar AI Image', category_id: 'tools', acc
 const modelIds = ['gpt-image-2.5-flare', 'gpt-image-2', 'qwen-image', 'leonardo/lucid-origin'];
 const catalog = { categories: [{ id: 'tools', name: 'Tools' }], tools: [tool] };
 type Call = { model: string; prompt: string; count: number; quality?: string; path?: string; ratio: { w: number; h: number } };
-type Fixture = { image: string; models: string[]; signInError?: string; failFirst?: string; unknownUsage?: boolean; failCleanup?: boolean; slow?: boolean; readFromRoute?: boolean };
+type Fixture = { image: string; models: string[]; signInError?: string; failFirst?: string; unknownUsage?: boolean; failCleanup?: boolean; slow?: boolean; hold?: boolean; readFromRoute?: boolean };
 type FixtureState = { calls: Call[]; deletes: string[]; login: number; discovery: number };
 
 const fixtureImage = sharp(Buffer.from([
@@ -52,6 +52,7 @@ function installFixture(config: Fixture) {
           ratio: options.ratio, quality: options.quality, path: options.puter_output_path });
         if (config.failFirst && state.calls.length === 1) throw { code: config.failFirst };
         if (config.slow) await new Promise(resolve => setTimeout(resolve, 500));
+        if (config.hold) await new Promise<void>(resolve => { Reflect.set(window, '__lunarReleaseImage', resolve); });
         return { src: 'https://images.example.com/lunar-ai-fixture.png' };
       },
     },
@@ -97,6 +98,12 @@ async function setup(page: Page, { output, ...config }: Partial<Fixture> & { out
   return { sdkRequests: () => sdkRequests, accessChecks: () => accessChecks };
 }
 
+async function showResultActions(page: Page) {
+  await expect(page.getByRole('link', { name: 'Unduh' })).toBeVisible();
+  const details = page.locator('.lai-reuse');
+  if (await details.getAttribute('open') === null) await details.locator('summary').click();
+}
+
 function state(page: Page): Promise<FixtureState> {
   return page.evaluate(() => Reflect.get(window, '__lunarPuterFixture'));
 }
@@ -129,6 +136,7 @@ test('mobile-to-desktop studio, valid download, inline editing, references and r
   await expect(page.getByText('Model ditemukan di Puter')).toBeVisible();
   expect((await state(page)).discovery).toBe(1);
   await page.getByLabel('Prompt', { exact: true }).fill('Bentang senja');
+  await page.locator('.lai-form summary').click();
   await page.getByLabel('Gaya', { exact: true }).selectOption({ label: 'Illustration' });
   await page.getByLabel('Rasio', { exact: true }).selectOption('3:4');
   await page.getByLabel('Kualitas', { exact: true }).selectOption('medium');
@@ -143,6 +151,7 @@ test('mobile-to-desktop studio, valid download, inline editing, references and r
   expect(observed.calls[0].prompt).toContain('editorial illustration');
   expect(observed.deletes).toEqual([observed.calls[0].path]);
   expect(calls.accessChecks()).toBeGreaterThan(1);
+  await showResultActions(page);
   await page.getByRole('button', { name: 'Salin prompt' }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toEqual(observed.calls[0].prompt);
   await page.getByRole('button', { name: 'Buka pratinjau layar penuh' }).click();
@@ -166,7 +175,7 @@ test('mobile-to-desktop studio, valid download, inline editing, references and r
     await expect(page.getByLabel('Rasio', { exact: true })).toHaveCSS('border-width', '0px');
     await expect(download).toHaveCount(1);
     await expectToolSurface(page.locator('.route-workspace'), 'Lunar AI Image');
-    if (width === 390 || width === 1440) await page.screenshot({ path: `artifacts/ai-image/result-${width}.png`, fullPage: true });
+    if (width !== 768) await page.screenshot({ path: `artifacts/ai-image/result-${width}.png`, fullPage: true });
   }
 
   await page.getByRole('button', { name: 'Edit hasil', exact: true }).click();
@@ -176,20 +185,24 @@ test('mobile-to-desktop studio, valid download, inline editing, references and r
   await page.getByLabel('Instruksi edit').fill('Tambahkan seekor burung');
   await page.getByRole('button', { name: 'Edit gambar', exact: true }).click();
   await expect.poll(async () => (await state(page)).calls[1]?.count).toBe(1);
+  await expect(page.getByText('Puter sedang memproses gambar…')).toBeHidden();
+  await showResultActions(page);
   await expect(page.getByRole('button', { name: 'Buat lagi', exact: true })).toBeEnabled();
 
   await page.getByRole('button', { name: 'Gunakan sebagai referensi', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Referensi', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Mode gambar', { exact: true })).toHaveValue('reference');
   await page.getByRole('button', { name: 'Siapkan variasi', exact: true }).click();
   await expect(page.getByLabel('Prompt', { exact: true })).toHaveValue(/Buat variasi kreatif/);
 
-  await page.getByRole('button', { name: 'Multi-referensi', exact: true }).click();
+  await page.getByLabel('Mode gambar', { exact: true }).selectOption('multi');
   expect(await page.getByLabel('Model', { exact: true }).locator('option').allTextContents()).not.toContain('Qwen Image');
   const jpeg = await sharp(await fixtureImage).jpeg().toBuffer();
   await host.locator('input[type=file]').setInputFiles({ name: 'second.jpg', mimeType: 'image/jpeg', buffer: jpeg });
   await expect(page.getByRole('img', { name: 'Referensi 2', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Buat gambar', exact: true }).click();
   await expect.poll(async () => (await state(page)).calls[2]?.count).toBe(2);
+  await expect(page.getByText('Puter sedang memproses gambar…')).toBeHidden();
+  await showResultActions(page);
   await expect(page.getByRole('button', { name: 'Buat lagi', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Buat lagi', exact: true }).click();
   await expect.poll(async () => (await state(page)).calls[3]?.count).toBe(2);
@@ -220,6 +233,10 @@ test('explicit Puter popup errors are safe and do not trigger inference', async 
   await page.getByRole('button', { name: 'Hubungkan Puter' }).click();
   await expect(page.getByRole('alert')).toHaveText(/Jendela Puter diblokir/);
   expect((await state(page)).calls).toHaveLength(0);
+  for (const width of [360, 390, 412, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.screenshot({ path: `artifacts/ai-image/error-${width}.png`, fullPage: true });
+  }
 });
 
 async function generateFromCatalog(page: Page, output: Buffer) {
@@ -253,10 +270,9 @@ for (const { format, size } of largeRasterCases) {
     expect(observed.calls).toHaveLength(1);
     expect(observed.calls[0].path).toEqual(expect.any(String));
     expect(observed.deletes).toEqual([observed.calls[0].path]);
-    if (format === 'webp') {
-      await page.screenshot({ path: 'artifacts/ai-image/32-mib-webp-390.png', fullPage: true });
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.screenshot({ path: 'artifacts/ai-image/32-mib-webp-1440.png', fullPage: true });
+    for (const width of [360, 390, 412, 1440]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+      await page.screenshot({ path: `artifacts/ai-image/large-${extension}-${width}.png`, fullPage: true });
     }
   });
 }
@@ -270,5 +286,70 @@ test('AI Image still cleans Puter output when dimensions exceed the image budget
   const observed = await state(page);
   expect(observed.calls).toHaveLength(1);
   expect(observed.calls[0].path).toEqual(expect.any(String));
+  expect(observed.deletes).toEqual([observed.calls[0].path]);
+});
+
+test('prompt-first workspace captures responsive states and cancellation waits for Puter cleanup', async ({ page }) => {
+  await setup(page, { hold: true });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('http://127.0.0.1:5173/');
+  await page.getByRole('button', { name: /^Lunar AI Image/ }).click();
+  const prompt = page.getByLabel('Prompt', { exact: true });
+  const result = page.getByRole('region', { name: 'Hasil gambar' });
+  const settings = page.locator('.lai-form summary');
+  const mode = page.getByLabel('Mode gambar', { exact: true });
+  const host = page.locator('.route-workspace');
+
+  async function capture(name: string) {
+    for (const width of [360, 390, 412, 1440]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 960 : 844 });
+      await expectToolSurface(host, 'Lunar AI Image ' + name);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: `artifacts/ai-image/${name}-${width}.png`, fullPage: true });
+    }
+  }
+
+  await expect(page.getByRole('button', { name: 'Hubungkan Puter' })).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 844 });
+  expect((await prompt.boundingBox())!.y).toBeLessThan((await result.boundingBox())!.y);
+  await expect(page.getByLabel('Model', { exact: true })).toBeHidden();
+  await capture('kosong');
+  await page.getByRole('button', { name: 'Hubungkan Puter' }).click();
+
+  await mode.selectOption('reference');
+  await page.locator('input[type=file]').setInputFiles({ name: 'lanskap.jpg', mimeType: 'image/jpeg',
+    buffer: await sharp(await fixtureImage).jpeg().toBuffer() });
+  await expect(page.getByRole('button', { name: 'Hapus referensi 1' })).toBeVisible();
+  await prompt.fill('Pertahankan garis bukit. Tambahkan cahaya pagi.');
+  await settings.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Model', { exact: true })).toBeVisible();
+  await page.getByLabel('Model', { exact: true }).selectOption('openai/gpt-image-2.5-flare');
+  await capture('referensi-pengaturan');
+
+  await page.setViewportSize({ width: 390, height: 400 });
+  await prompt.focus();
+  await page.keyboard.type(' Awan tipis.');
+  await expect(prompt).toBeFocused();
+  await expect(prompt).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const run = page.getByRole('button', { name: 'Buat gambar', exact: true });
+  await run.click();
+  await expect.poll(async () => (await state(page)).calls.length).toBe(1);
+  await capture('memproses');
+  await page.getByRole('button', { name: 'Batalkan hasil' }).click();
+  await expect(run).toBeDisabled();
+  await expect(page.getByText(/Puter mungkin masih memproses/)).toBeVisible();
+  await capture('dibatalkan');
+  await page.evaluate(() => {
+    const release = Reflect.get(window, '__lunarReleaseImage');
+    if (typeof release === 'function') release();
+  });
+  await expect(run).toBeEnabled();
+  await expect(page.getByRole('link', { name: 'Unduh' })).toHaveCount(0);
+  const observed = await state(page);
+  expect(observed.calls).toHaveLength(1);
   expect(observed.deletes).toEqual([observed.calls[0].path]);
 });
