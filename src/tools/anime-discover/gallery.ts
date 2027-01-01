@@ -69,7 +69,11 @@ function media(value: unknown, provider: Provider) {
 }
 
 class GalleryError extends Error {
-  constructor(readonly limited: boolean) { super(limited ? 'GALLERY_RATE_LIMITED' : 'GALLERY_UNAVAILABLE'); }
+  readonly limited: boolean;
+  constructor(limited: boolean) {
+    super(limited ? 'GALLERY_RATE_LIMITED' : 'GALLERY_UNAVAILABLE');
+    this.limited = limited;
+  }
 }
 
 async function readJson(url: URL, signal: AbortSignal) {

@@ -38,10 +38,10 @@ test('NEKOSBEST media stays on its official API path and saved links are revalid
 
 test('gallery uses both providers, rejects unsafe rows and preserves provider attribution', async t => {
   const calls: URL[] = [];
-  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init: RequestInit) => {
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
     calls.push(url);
-    assert.equal(init.credentials, 'omit');
+    assert.equal(init?.credentials, 'omit');
     if (url.origin === 'https://api.waifu.im') return Response.json({
       items: [waifu, { ...waifu, url: 'https://cdn.waifu.im/hidden.png', isNsfw: true }], hasNextPage: true,
     });
