@@ -17,6 +17,7 @@ export const toolPages = {
  'password-generator':lazy(()=>import('./password-generator/ToolPage')),
  'placeholder-studio':lazy(()=>import('./placeholder-studio/ToolPage')),
  'pdf-lab':lazy(()=>import('./pdf-lab/ToolPage')),
+ 'anime-discover':lazy(()=>import('./anime-discover/ToolPage')),
  'anime-layer-splitter':lazy(()=>import('./anime-layer-splitter/ToolPage')),
  'remove-bg-editor':lazy(()=>import('./remove-bg-editor/ToolPage')),
  'remove-bg':lazy(()=>import('./remove-bg/ToolPage')),

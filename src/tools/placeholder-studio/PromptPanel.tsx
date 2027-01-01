@@ -135,7 +135,7 @@ export default function PromptPanel({ input, update }: {
   return <>
     {result && url && <img src={url} alt="Pratinjau placeholder AI" />}
     {access === 'checking' && <p role="status">Memeriksa akses Prompt AI…</p>}
-    {access === 'disabled' && <p role="status">Prompt AI belum diaktifkan.</p>}
+    {access === 'disabled' && <p role="status">Prompt AI dinonaktifkan untuk situs ini.</p>}
     {access === 'error' && job.state !== 'error' && <p role="alert">Akses Prompt AI gagal diperiksa. Buka ulang tool.</p>}
     {job.state === 'sending' && <p role="status">Mengirim prompt ke Placeholdr…</p>}
     {job.state === 'pending' && <p role="status">Placeholdr sedang memproses gambar…</p>}

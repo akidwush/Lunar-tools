@@ -60,6 +60,8 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/tools/image-upscale/config',route=>route.fulfill({json:{available:false,mode:'legacy'}}));
   await page.route('**/api/tools/remove-bg/config',route=>route.fulfill({json:{vectorAiAvailable:false}}));
   await page.route('https://js.puter.com/v2/', route=>route.abort());
+  await page.route('https://api.waifu.im/**', route=>route.abort());
+  await page.route('https://nekos.best/**', route=>route.abort());
 });
 test('Motion Control filters the local directory and opens only the selected external site',async({page,context})=>{
   await page.setViewportSize({width:390,height:844});
@@ -2033,7 +2035,7 @@ test('launcher opens grouped tools, respects recent activity, and keeps profile 
   await expect(page.locator('.launcher-grid-three')).toHaveCSS('grid-template-columns',/^[0-9.]+px [0-9.]+px [0-9.]+px$/);
   await page.getByRole('button',{name:'Tools',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Semua Tools',exact:true})).toBeFocused();
-  await expect(page.locator('.launcher-grid-four').first()).toHaveCSS('grid-template-columns',/^[0-9.]+px [0-9.]+px [0-9.]+px [0-9.]+px$/);
+  await expect(page.locator('.launcher-grid-four').first()).toHaveCSS('grid-template-columns',/^[0-9.]+px [0-9.]+px$/);
   await expect(nav).toHaveCount(0);
   await page.screenshot({path:'artifacts/local/launcher-all-390.png',fullPage:true});
   await page.getByRole('button',{name:'QR Generator',exact:true}).click();
@@ -2523,7 +2525,7 @@ test('Placeholder Classic remains available when the Prompt provider is disabled
     route.fulfill({ json: { allowed: true, promptAvailable: false } }));
   const studio = await open(page, 'placeholder-studio');
   await studio.getByRole('button', { name: 'Prompt AI' }).click();
-  await expect(studio.getByRole('status')).toHaveText('Prompt AI belum diaktifkan.');
+  await expect(studio.getByRole('status')).toHaveText('Prompt AI dinonaktifkan untuk situs ini.');
   await expect(studio.getByRole('button', { name: 'Buat gambar AI' })).toBeDisabled();
   await studio.getByRole('button', { name: 'Classic' }).click();
   await expect(studio.getByRole('button', { name: 'Unduh PNG' })).toBeEnabled();

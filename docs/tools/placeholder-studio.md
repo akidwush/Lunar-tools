@@ -30,19 +30,19 @@ Placeholdr menyimpan prompt dan gambar dalam URL publik. Pesan di dekat input me
 
 ## Mengaktifkan Prompt AI
 
-`GET /api/tools/placeholder-studio` mengembalikan `promptAvailable` setelah pemeriksaan tool, kategori, dan maintenance. Flag server `PLACEHOLDER_PROMPT_PROVIDER_AUTHORIZED` default mati. Placeholdr mendokumentasikan pemakaian gratis untuk pengembangan dan situs kecil. Batas saat ini 30 generasi baru per hari per IP dan per domain, hingga 30 per menit, serta kapasitas antrean bersama. Hasil yang sudah tersimpan tidak memakai jatah generasi lain. Ketentuan dan batas provider dapat berubah.
+`GET /api/tools/placeholder-studio` mengembalikan `promptAvailable` setelah pemeriksaan tool, kategori, dan maintenance. Jika flag server `PLACEHOLDER_PROMPT_PROVIDER_AUTHORIZED` belum diatur, jalur gratis tersedia bagi akun berhak. Nilai eksplisit `false` tetap menonaktifkan Prompt AI. Provider menerima permintaan hanya setelah pengguna menekan Buat gambar AI. Placeholdr mendokumentasikan pemakaian gratis untuk pengembangan dan situs kecil. Batas saat ini 30 generasi baru per hari per IP dan per domain, hingga 30 per menit, serta kapasitas antrean bersama. Hasil yang sudah tersimpan tidak memakai jatah generasi lain. Ketentuan dan batas provider dapat berubah.
 
-1. Untuk Preview Vercel, pemilik proyek dapat menambah `PLACEHOLDER_PROMPT_PROVIDER_AUTHORIZED=true` di **Settings → Environment Variables** untuk **Preview** dengan scope branch `feat/placeholder-ai-prompt`. Buat deployment Preview baru setelah perubahan variabel supaya nilainya terbaca.
-2. Dengan sesi yang memang berhak mengakses Placeholder Studio, buka katalog dan pilih **Prompt AI**. Endpoint tool perlu mengembalikan `promptAvailable: true`. Uji satu prompt sintetis dan pertahankan Classic jika provider sedang membatasi generasi.
-3. Untuk Production, gunakan variabel server yang sama di scope **Production** hanya setelah persetujuan pemilik dan verifikasi Preview, lalu deploy konfigurasi yang disetujui. Untuk VPS, set pada environment proses API dan restart API mengikuti prosedur rilis yang sama.
+1. Di Preview Vercel, buka **Prompt AI** dari sesi yang berhak. Endpoint tool perlu mengembalikan `promptAvailable: true`. Jalankan satu prompt sintetis dan periksa preview serta unduhan.
+2. Jika deployment menyimpan `PLACEHOLDER_PROMPT_PROVIDER_AUTHORIZED=false`, pengaturan tersebut tetap mengalahkan default. Hapus override atau tetapkan `true` hanya jika owner memang ingin menyediakan provider.
+3. Mode Classic tersedia ketika owner menonaktifkan Prompt AI atau provider sedang tidak tersedia.
 
-Tidak perlu Pro, token, atau kredensial tambahan untuk kontrak gratis. PR ini tidak mengubah environment Vercel, status katalog, entitlements, atau database.
+Kontrak gratis tidak membutuhkan token. Perbaikan kode ini tidak mengubah environment Vercel maupun data Supabase.
 
 ## Pengujian
 
 `prompt-api.ts` menjaga validasi dan respons provider. `PromptPanel.tsx` menjaga status, cooldown, preview, berbagi, unduhan, dan cleanup. `ToolPage.tsx` mempertahankan pengaturan Classic saat berganti mode. `server/handler.ts` hanya memberikan info ketersediaan setelah izin akses.
 
-Unit test menguji validasi Unicode, HTTP 202 dengan `Retry-After`, penolakan format, pembatalan, serta cooldown 429/503. Browser CI memakai fixture 360/390/412/1440 px untuk katalog → prompt → preview → unduh, atribusi origin, pesan publik, dan penolakan akses. Tes HTTP memeriksa bahwa flag default mati, Classic tetap tersedia untuk akun yang berhak, dan guest tidak mendapat kemampuan Prompt AI. Bukti provider live dilaporkan terpisah dari fixture dan tidak mewakili latensi produksi.
+Unit test menguji validasi Unicode, HTTP 202 dengan `Retry-After`, penolakan format, pembatalan, serta cooldown 429/503. Browser CI memakai fixture 360/390/412/1440 px untuk katalog → prompt → preview → unduh, atribusi origin, pesan publik, dan penolakan akses. Tes HTTP memeriksa bahwa ketersediaan default untuk Member, Classic tetap tersedia untuk akun yang berhak, dan guest tidak mendapat kemampuan Prompt AI. Bukti provider live dilaporkan terpisah dari fixture dan tidak mewakili latensi produksi.
 
 ### Pemeriksaan provider live
 
