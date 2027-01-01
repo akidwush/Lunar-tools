@@ -14,3 +14,17 @@
   text-align: center;
 }
 .ocr-text { line-height: 1.6; }
+
+.ocr-preview img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 52vh;
+  object-fit: contain;
+  margin-inline: auto;
+}
+
+.ocr-caption {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
