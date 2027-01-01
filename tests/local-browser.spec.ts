@@ -188,7 +188,7 @@ test('local export and text actions', async ({ page }) => {
   await page.getByText('Buat QR').click();
   expect(await download('Unduh PNG')).toBe('qr.png');
   expect(await download('Unduh SVG')).toBe('qr.svg');
-  const color = page.getByLabel('Warna QR', { exact: true });
+  const color = page.getByRole('button', { name: 'Warna QR', exact: true });
   await color.click();
   const palette = page.getByRole('dialog', { name: 'Pilih warna', exact: true });
   await palette.getByRole('textbox', { name: 'Kode HEX' }).fill('#123456');
