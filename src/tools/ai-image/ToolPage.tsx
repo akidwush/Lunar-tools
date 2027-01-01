@@ -44,7 +44,7 @@ function ReferencePreview({ image, index, remove, disabled }: {
   return <li>
     <img src={url} alt={`Referensi ${index + 1}`}/>
     <span>{index + 1}. {image.name}</span>
-    <button type="button" aria-label={`Hapus referensi ${index + 1}`} onClick={remove} disabled={disabled}><X size={18}/></button>
+    <button type="button" aria-label={`Hapus referensi ${index + 1}`} onClick={remove} disabled={disabled}><X size={18} aria-hidden="true"/></button>
   </li>;
 }
 
@@ -403,7 +403,7 @@ export default function ToolPage() {
           <div className="lai-live" role="status">{notice}</div>
           <dialog ref={dialog} className="lai-dialog" aria-label="Pratinjau layar penuh" onClose={() => previewControl.current?.focus()}
             onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
-            <button type="button" autoFocus aria-label="Tutup pratinjau" onClick={() => dialog.current?.close()}><X size={20}/></button>
+            <button type="button" autoFocus aria-label="Tutup pratinjau" onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true"/></button>
             <img src={resultUrl} alt="Hasil Lunar AI Image dalam ukuran penuh"/>
           </dialog>
         </> : <p className="lai-empty">Belum ada hasil</p>}

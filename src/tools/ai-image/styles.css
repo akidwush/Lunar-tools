@@ -36,6 +36,7 @@
 .lai-live:empty { display: none; }
 .lai-account > div, .lai-details summary > span { display: grid; min-width: 0; }
 .lai-account strong { overflow-wrap: anywhere; }
+.lunar-ai-image :is(.lai-actions, .lai-account, .lai-references, .lai-dialog) button { width: auto; }
 .lai-reference-label { justify-content: space-between; }
 .lai-references { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
 .lai-references li {
