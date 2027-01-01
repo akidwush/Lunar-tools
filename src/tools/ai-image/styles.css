@@ -1,71 +1,113 @@
 .lunar-ai-image {
-  display: grid;
-  gap: 1rem;
+  display: block;
   color: var(--launch-text);
   container-type: inline-size;
 }
-.lunar-ai-image :where(button, a[download], select, textarea) {
-  border: 0;
-  border-radius: 12px;
-  color: inherit;
-  background: var(--launch-circle);
-  font: inherit;
-}
-.lunar-ai-image :where(button, a[download]) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  min-width: 44px;
-  padding: .5rem .75rem;
-  gap: .45rem;
-  line-height: 1.25;
-  text-align: center;
-  text-decoration: none;
-  cursor: pointer;
-  transition: transform 140ms ease, background-color 140ms ease;
-}
-.lunar-ai-image :where(button:not(:disabled), a[download]):active { transform: scale(.97); }
-.lunar-ai-image :where(button, select):disabled { opacity: .58; cursor: default; }
-.lunar-ai-image :where(button, a, select, textarea):focus-visible { outline: 2px solid var(--launch-text); outline-offset: 3px; }
-.lunar-ai-image :where(small, .lai-meta, .lai-status, .lai-counter) {
-  color: var(--launch-muted);
-  font-size: .84rem;
-  overflow-wrap: anywhere;
-}
-.lunar-ai-image [role="alert"] { color: var(--launch-text); font-weight: 600; }
-.lai-heading, .lai-account {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: .45rem .7rem;
-}
-.lai-account > div { display: grid; min-width: 0; }
-.lai-account strong { overflow-wrap: anywhere; }
-.lai-modes, .lai-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
-.lai-modes > button { flex: 1 1 auto; }
-.lunar-ai-image :is(.lai-primary, button[aria-pressed="true"]) {
-  color: var(--launch-bg);
-  background: var(--launch-text);
-  font-weight: 700;
-}
-.lai-workspace, .lai-result, .lai-form, .lai-settings, .lai-inputs {
+.lai-workspace, .lai-composer, .lai-result, .lai-form, .lai-settings, .lai-inputs {
   display: grid;
   min-width: 0;
   gap: .75rem;
   align-content: start;
 }
-.lai-form { margin: 0; padding: 0; border: 0; }
-.lai-result { padding-block-end: .5rem; }
-.lai-empty, .lunar-ai-image .lai-preview { background: var(--launch-panel); border-radius: 14px; }
+.lai-workspace { gap: 1rem; }
+.lai-composer > p, .lai-result > p, .lai-inputs > p { margin: 0; }
+.lai-form { margin: 0; }
+.lai-prompt-heading, .lai-prompt-tools, .lai-account, .lai-reference-label, .lai-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem .65rem;
+}
+.lai-prompt-heading, .lai-prompt-tools, .lai-account { justify-content: space-between; }
+.lai-prompt-heading > label { color: var(--launch-text); font-weight: 700; }
+.lai-prompt-heading .lai-select { min-width: min(9rem, 100%); }
+.lunar-ai-image #lai-prompt {
+  width: 100%;
+  min-height: 8rem;
+  padding: .75rem;
+  line-height: 1.55;
+}
+.lunar-ai-image :where(small, .lai-meta, .lai-counter, .lai-live) {
+  color: var(--launch-muted);
+  overflow-wrap: anywhere;
+}
+.lunar-ai-image small { line-height: 1.4; }
+.lai-counter { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.lai-live:empty { display: none; }
+.lai-account > div, .lai-details summary > span { display: grid; min-width: 0; }
+.lai-account strong { overflow-wrap: anywhere; }
+.lunar-ai-image :is(.lai-actions, .lai-account, .lai-references, .lai-dialog) button { width: auto; }
+.lai-reference-label { justify-content: space-between; }
+.lai-references { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.lai-references li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: .55rem;
+}
+.lai-references img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  background: var(--launch-panel);
+  border-radius: var(--launch-control-radius);
+}
+.lai-references span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lunar-ai-image .lai-upload, .lunar-ai-image .lai-download {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+}
+.lunar-ai-image .lai-upload[data-dragging] {
+  background: var(--launch-text);
+  color: var(--launch-on-primary);
+}
+.lunar-ai-image .lai-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  list-style: none;
+  padding-block: .65rem;
+}
+.lai-details summary::-webkit-details-marker { display: none; }
+.lai-details summary svg { flex: none; }
+.lai-details[open] summary svg { transform: rotate(180deg); }
+.lai-details[open] > div { margin-block-start: .6rem; }
+.lai-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lai-settings > label:first-child, .lai-settings > label:last-child { grid-column: 1 / -1; }
+.lai-select { display: grid; gap: .25rem; min-width: 0; }
+.lai-select-field { position: relative; min-width: 0; }
+.lunar-ai-image .lai-select-field select {
+  display: block;
+  width: 100%;
+  appearance: none;
+  padding: .5rem 2rem .5rem .7rem;
+  text-overflow: ellipsis;
+}
+.lai-select-field svg {
+  position: absolute;
+  inset-inline-end: .7rem;
+  top: calc(50% - 8px);
+  color: var(--launch-muted);
+  pointer-events: none;
+}
+.lai-run { width: 100%; }
 .lai-empty {
   display: grid;
   place-items: center;
-  min-height: clamp(110px, 26dvh, 240px);
+  min-height: 56px;
   color: var(--launch-muted);
+  text-align: center;
 }
-.lunar-ai-image .lai-preview { display: grid; position: relative; width: 100%; padding: 0; }
+.lunar-ai-image .lai-preview {
+  display: grid;
+  position: relative;
+  width: 100%;
+  padding: 0;
+  background: var(--launch-panel);
+}
 .lai-preview img {
   display: block;
   width: 100%;
@@ -73,27 +115,16 @@
   object-fit: contain;
   border-radius: inherit;
 }
-.lai-preview span { position: absolute; inset: auto .6rem .6rem auto; padding: .55rem; border-radius: 10px; background: var(--launch-circle); }
-.lai-status:empty { display: none; }
-.lai-upload[data-dragging] { background: var(--launch-text); color: var(--launch-bg); }
-.lai-references { display: grid; gap: .35rem; padding: 0; list-style: none; }
-.lai-references li {
+.lai-preview span {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) 44px;
-  align-items: center;
-  gap: .55rem;
+  place-items: center;
+  position: absolute;
+  inset: auto .5rem .5rem auto;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--launch-control-radius);
+  background: var(--launch-circle);
 }
-.lai-references img { width: 48px; height: 48px; object-fit: contain; background: var(--launch-bg); border-radius: 8px; }
-.lai-references span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lunar-ai-image textarea { width: 100%; min-height: 100px; padding: .65rem .75rem; resize: vertical; }
-.lai-counter { text-align: end; }
-.lai-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.lai-settings > label:first-child { grid-column: 1 / -1; }
-.lai-select { display: grid; gap: .25rem; min-width: 0; }
-.lai-select span { position: relative; min-width: 0; }
-.lai-select select { min-height: 44px; width: 100%; appearance: none; padding: .5rem 2rem .5rem .7rem; text-overflow: ellipsis; }
-.lai-select svg { position: absolute; inset-inline-end: .7rem; top: calc(50% - 8px); pointer-events: none; }
-.lai-run { width: 100%; }
 .lai-dialog {
   box-sizing: border-box;
   position: fixed;
@@ -112,9 +143,14 @@
 .lai-dialog button { justify-self: end; min-width: 44px; }
 .lai-dialog img { width: 100%; height: 100%; object-fit: contain; }
 @container (min-width: 760px) {
-  .lai-workspace { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 1.2rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .lunar-ai-image :where(button, a[download]) { transition: none; }
-  .lunar-ai-image :where(button:not(:disabled), a[download]):active { transform: none; }
+  .lai-workspace {
+    grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
+    align-items: start;
+    gap: clamp(1.2rem, 3cqi, 2rem);
+  }
+  .lai-empty {
+    min-height: clamp(160px, 32dvh, 340px);
+    background: var(--launch-panel);
+    border-radius: var(--launch-control-radius);
+  }
 }
