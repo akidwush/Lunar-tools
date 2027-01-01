@@ -1,13 +1,13 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import type {Layer,Project,Rig,Role} from './types';
 
-const labels:Record<Role,string>={
+export const labels:Record<Role,string>={
  static:'Statis',backHair:'Rambut belakang',frontHair:'Rambut depan',face:'Wajah',eye:'Mata',
  mouth:'Mulut',cloth:'Kain',body:'Tubuh',headwear:'Aksesori kepala',arm:'Lengan',ear:'Telinga',
  ribbon:'Pita',earring:'Anting',necklace:'Kalung',ornament:'Ornamen',
 };
 
-function Thumbnail({layer}:{layer:Layer}){
+export function Thumbnail({layer}:{layer:Layer}){
  const canvas=useRef<HTMLCanvasElement>(null);
  const image=layer.image;
  useEffect(()=>{

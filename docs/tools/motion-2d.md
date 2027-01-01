@@ -78,3 +78,45 @@ empat detik dari arsip 1120 × 1260. Ponsel fisik, Safari/Firefox, pengukuran
 performa perangkat, dan impor langsung di editor pihak ketiga belum diuji.
 
 Preset Head Pop tidak ditemukan pada engine rujukan.
+
+## Revisi workspace mengikuti Asu
+
+**A. Cakupan.** Workspace Motion 2D diselaraskan dengan aplikasi Asu pada
+[commit `b4b14f4`](https://github.com/akidwush/Asu-memek-work-bangsat/tree/b4b14f40693d3d6e1a02d3061e033a40b8c98e2f/assets/apps/nexora-motion-2d).
+Baseline Lunar `aa28044` menampilkan formulir panjang di bawah kanvas, sehingga
+pengaturan dan tampilan tidak bisa dilihat bersamaan di HP.
+
+**B. Implementasi.** Header memuat ganti file dan ekspor. Mode Otomatis, Per
+bagian, serta Manual berada di atas kanvas. Kontrol waktu, play/pause dan
+latar berada di bawahnya. Panel Gerak, Layer, Rig dan Video duduk di kanan
+pada desktop dan landscape lebar. Pada HP portrait, panel dapat diciutkan,
+dibuka, atau diperbesar dengan drag, tap, dan tombol panah. Tinggi panel
+sedang menyesuaikan viewport pendek. Susunan, label, dan kontrol memakai warna
+serta ikon Lunar. Default ekspor, ukuran target sentuh, navigasi kembali,
+kolom aksesibel, dan pesan pembatalan mengikuti Lunar. Pengaturan transparansi
+ekspor memiliki satu kontrol pada tab Video, sedangkan dialog Latar mengatur
+tampilan kanvas serta warna yang digunakan untuk video berlatar solid.
+
+**C–D. Struktur.** `WorkspacePanel.tsx` menangani panel dan navigasi.
+`MotionStage.tsx` memisahkan viewport, batas fit gambar, zoom, dan koordinat
+pointer serta menampilkan panduan rig. `ToolPage.tsx` menghubungkan kontrol
+Asu dengan model rig, history, dan engine Lunar. `LayerPicker.tsx` memakai
+thumbnail yang sama dengan panel layer. `styles.css` hanya menerapkan layout
+dan tema pada rute ini. `tests/local-browser.spec.ts` memeriksa workspace
+dan menjalankan regresi engine lewat alur UI baru. Engine render, muxer, dan
+kontrak ZIP/rig tetap digunakan dari port TypeScript Lunar.
+
+**E. Data.** Tidak ada perubahan database, SQL, registry, akses Member/VIP
+atau provider. Pemeriksaan akses tetap dijalankan melalui katalog Lunar.
+
+**F–G. Verifikasi.** Tes mencakup layout pada 320/360/390/412 px, landscape
+844 px, desktop 1440 px, panel yang digeser atau dioperasikan lewat keyboard,
+latar, pola gerak, pin bahu, drag titik, pinch/pan, impor ZIP/rig, ekspor
+transparan, media kompatibel, dan pembatalan pemeriksaan akses. Chromium
+menggunakan fixture PNG berlayer dan respons akses uji. Hasil foto workspace
+390 dan 1440 px tersedia sebagai `motion-2d-asu-workspace-*.png` pada
+artefak `lunar-browser-screenshots` dari workflow PR. HP fisik dan
+Safari belum diuji.
+
+**H. Rilis.** Perubahan diajukan melalui branch
+`fix/motion-2d-asu-workspace`; tautan build dan screenshot ada pada PR.
