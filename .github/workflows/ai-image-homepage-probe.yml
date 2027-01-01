@@ -1,0 +1,19 @@
+name: AI Image production homepage probe
+on:
+  push:
+    branches: [evidence/ai-image-layout-before]
+    paths: [.github/workflows/ai-image-homepage-probe.yml]
+permissions: {}
+jobs:
+  check-homepage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read the public Lunar homepage
+        shell: bash
+        run: |
+          set -euo pipefail
+          status="$(curl -sS --max-time 20 -o "$RUNNER_TEMP/lunar-home.html" -w '%{http_code}' 'https://lunar-tools-coral.vercel.app/')"
+          printf 'Lunar public homepage HTTP %s\n' "$status"
+          test "$status" = 200
+          grep -qi '<html' "$RUNNER_TEMP/lunar-home.html"
