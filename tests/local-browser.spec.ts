@@ -2525,7 +2525,7 @@ test('Placeholder Classic remains available when the Prompt provider is disabled
     route.fulfill({ json: { allowed: true, promptAvailable: false } }));
   const studio = await open(page, 'placeholder-studio');
   await studio.getByRole('button', { name: 'Prompt AI' }).click();
-  await expect(studio.getByRole('status')).toHaveText('Prompt AI belum diaktifkan.');
+  await expect(studio.getByRole('status')).toHaveText('Prompt AI dinonaktifkan untuk situs ini.');
   await expect(studio.getByRole('button', { name: 'Buat gambar AI' })).toBeDisabled();
   await studio.getByRole('button', { name: 'Classic' }).click();
   await expect(studio.getByRole('button', { name: 'Unduh PNG' })).toBeEnabled();
