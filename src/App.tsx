@@ -11,7 +11,7 @@ import Dashboard, { type CatalogView } from './public/Dashboard';
 import ToolPage from './public/ToolPage';
 import { useCatalog } from './public/useCatalog';
 import { useLauncherSwipe } from './platform/motion/useLauncherSwipe';
-import { useBottomNavigationTap } from './platform/motion/useBottomNavigationTap';
+import { useDeliberateButtonTap } from './platform/motion/useDeliberateButtonTap';
 
 const menuItems = [
   ['login', 'Masuk', LogIn],
@@ -63,7 +63,7 @@ export default function App({ videoUrl = null }: { videoUrl?: string | null }) {
     else window.location.hash = '/' + page;
   }, []);
   useLauncherSwipe(path,navigate);
-  const navTap=useBottomNavigationTap();
+  const navTap=useDeliberateButtonTap();
   async function logout() {
     try {
       await api('auth/logout', {});

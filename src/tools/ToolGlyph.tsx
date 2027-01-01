@@ -1,8 +1,8 @@
 import {
   ALargeSmall, AudioLines, Baseline, Braces, Brush, ChartCandlestick, Clapperboard,
-  CloudSun, ContactRound, Eraser, FileCode, FileImage, Files, FileText, Film,
-  ImagePlus, ImageUpscale, KeyRound, Layers, Orbit, PanelsTopLeft, Percent, PersonStanding,
-  QrCode, Quote, ScanLine, Scissors, Spline, SquarePen, type LucideIcon,
+  CloudSun, ContactRound, Eraser, FileCode, FileImage, Files, FileSearch, FileText, Film,
+  ImagePlus, ImageUpscale, KeyRound, Layers, Network, Orbit, PanelsTopLeft, Percent, PersonStanding,
+  QrCode, Quote, ScanLine, ScanText, Scissors, Spline, SquarePen, type LucideIcon,
 } from 'lucide-react';
 import { isImplementedTool, type ToolId } from '../../server/tools/manifest';
 
@@ -14,7 +14,10 @@ const icons = {
   'qr-generator': QrCode,
   'html-video': Clapperboard,
   'image-to-png': FileImage,
+  'ocr-intel': ScanText,
   'ai-image': ImagePlus,
+  'ai-video': Clapperboard,
+  'document-ai': FileSearch,
   'ai-image-detector': FileImage,
   morse: AudioLines,
   'password-generator': KeyRound,
@@ -36,6 +39,7 @@ const icons = {
   'virus-scan': ScanLine,
   'web-encryption': Braces,
   'space-explorer': Orbit,
+  'ip-asn-intelligence': Network,
   bmkg: CloudSun,
 } satisfies Record<ToolId, LucideIcon>;
 

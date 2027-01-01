@@ -1,6 +1,6 @@
 import { chromium, test, expect, type FileChooser, type Locator, type Page } from '@playwright/test';
 import { psdFixture, psd16Fixture } from '../src/tools/anime-layer-splitter/fixture';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, rgb } from 'pdf-lib';
 import sharp from 'sharp';
 import { expectToolSurface } from './tool-ui-assertions';
 import { implementedTools } from '../server/tools/manifest';
@@ -1151,51 +1151,90 @@ test('Kalkulator Win Rate handles the FF and ML input variants offline', async (
   await expect(page.getByRole('status')).toContainText('Target 100% tidak dapat dicapai');
 });
 
-test('Smart Cutout uses MagicTouch WASM to select and export a transparent object', async ({ page, context }) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: 390, height: 844 });
-  const outgoing: string[] = [];
-  context.on('request', (request) => {
-    if (/^https?:/.test(request.url()) && (!request.url().startsWith('http://127.0.0.1:5173/') || request.method() === 'POST')) outgoing.push(request.url());
+test.describe('Smart Cutout on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('Smart Cutout uses MagicTouch WASM to select and export a transparent object', async ({ page, context }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const outgoing: string[] = [];
+    context.on('request', (request) => {
+      if (/^https?:/.test(request.url()) && (!request.url().startsWith('http://127.0.0.1:5173/') || request.method() === 'POST')) outgoing.push(request.url());
+    });
+    await open(page, 'smart-cutout');
+    const image = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="288" height="216">
+      <defs><radialGradient id="fruit" cx=".33" cy=".22"><stop stop-color="#ff8c58"/><stop offset="1" stop-color="#b92719"/></radialGradient></defs>
+      <rect width="288" height="216" fill="#9bcce1"/>
+      <ellipse cx="144" cy="181" rx="71" ry="12" fill="#75b7d4"/>
+      <path d="M144 89 Q140 57 154 48" stroke="#5c3625" stroke-width="6" fill="none"/>
+      <path d="M149 69 Q168 49 190 60 Q183 85 149 69" fill="#49884a"/>
+      <path d="M144 94 C100 62 64 107 90 158 C104 194 128 188 144 178 C161 188 183 194 199 153 C222 104 181 67 144 94Z" fill="url(#fruit)"/>
+    </svg>`)).png().toBuffer();
+    const input = page.locator('input[type=file]');
+    await input.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('bad') });
+    await expect(page.getByRole('alert')).toContainText('Pilih JPG');
+    await input.setInputFiles({ name: 'apple.png', mimeType: 'image/png', buffer: image });
+    const stage = page.getByRole('button', { name: 'Pilih objek pada gambar' });
+    await expect(stage).toBeEnabled({ timeout: 55_000 });
+    const zoom = page.getByRole('slider', { name: /^Zoom/ });
+    const viewport = stage.locator('..');
+    await stage.scrollIntoViewIfNeeded();
+    const bounds = await stage.boundingBox();
+    if (!bounds) throw Error('Kanvas Smart Cutout tidak tampil.');
+    const cdp = await page.context().newCDPSession(page);
+    const x = Math.round(bounds.x + bounds.width / 2);
+    const y = Math.round(bounds.y + bounds.height / 2);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: x - 35, y }, { id: 2, x: x + 35, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 1, x: x - 85, y }, { id: 2, x: x + 85, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(async () => Number(await zoom.inputValue())).toBeCloseTo(170 / 70, 2);
+    await expect.poll(() => viewport.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+    await expect(page.getByRole('button', { name: 'Urungkan titik' })).toBeDisabled();
+    const scrollTop = () => viewport.evaluate((node) => node.scrollTop);
+    const before = await scrollTop();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 45 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 90 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(scrollTop).toBeLessThan(before);
+    await expect(page.getByRole('button', { name: 'Urungkan titik' })).toBeDisabled();
+    await page.screenshot({ path: 'artifacts/local/smart-cutout-gesture-390.png', fullPage: true });
+    await zoom.press('Home');
+    await expect(zoom).toHaveValue('1');
+    const make = page.getByRole('button', { name: 'Buat PNG' });
+    await stage.tap();
+    await expect(make).toBeEnabled({ timeout: 25_000 });
+    await page.getByRole('button', { name: 'Urungkan titik' }).tap();
+    await expect(make).toBeDisabled();
+    await expect(stage).toBeEnabled();
+    await stage.press('Enter');
+    await expect(make).toBeEnabled({ timeout: 25_000 });
+    await make.click();
+    await expect(page.getByAltText('Hasil potong objek')).toBeVisible({ timeout: 25_000 });
+    const png = await Promise.all([
+      page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh PNG' }).click(),
+    ]).then(([file]) => file);
+    const { data, info } = await sharp(await png.path()).raw().toBuffer({ resolveWithObject: true });
+    expect([info.width, info.height, info.channels]).toEqual([288, 216, 4]);
+    expect(data[3]).toBe(0);
+    expect(data[(120 * info.width + 144) * 4 + 3]).toBeGreaterThan(200);
+    const mask = await Promise.all([
+      page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh mask' }).click(),
+    ]).then(([file]) => file);
+    expect(mask.suggestedFilename()).toBe('apple-mask.png');
+    expect((await sharp(await mask.path()).metadata()).width).toBe(288);
+    expect(outgoing).toEqual([]);
+    for (const width of [360, 390, 412, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expectToolSurface(page.locator('.route-workspace'), 'Smart Cutout');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      if (width === 390 || width === 1440) {
+        await page.screenshot({ path: 'artifacts/local/smart-cutout-result-' + width + '.png', fullPage: true });
+      }
+    }
+    await page.getByRole('button', { name: 'Urungkan titik' }).click();
+    await expect(make).toBeDisabled();
   });
-  await open(page, 'smart-cutout');
-  const image = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="288" height="216">
-    <defs><radialGradient id="fruit" cx=".33" cy=".22"><stop stop-color="#ff8c58"/><stop offset="1" stop-color="#b92719"/></radialGradient></defs>
-    <rect width="288" height="216" fill="#9bcce1"/>
-    <ellipse cx="144" cy="181" rx="71" ry="12" fill="#75b7d4"/>
-    <path d="M144 89 Q140 57 154 48" stroke="#5c3625" stroke-width="6" fill="none"/>
-    <path d="M149 69 Q168 49 190 60 Q183 85 149 69" fill="#49884a"/>
-    <path d="M144 94 C100 62 64 107 90 158 C104 194 128 188 144 178 C161 188 183 194 199 153 C222 104 181 67 144 94Z" fill="url(#fruit)"/>
-  </svg>`)).png().toBuffer();
-  const input = page.locator('input[type=file]');
-  await input.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('bad') });
-  await expect(page.getByRole('alert')).toContainText('Pilih JPG');
-  await input.setInputFiles({ name: 'apple.png', mimeType: 'image/png', buffer: image });
-  const stage = page.getByRole('button', { name: 'Pilih objek pada gambar' });
-  await expect(stage).toBeEnabled({ timeout: 55_000 });
-  await stage.press('Enter');
-  const make = page.getByRole('button', { name: 'Buat PNG' });
-  await expect(make).toBeEnabled({ timeout: 25_000 });
-  await make.click();
-  await expect(page.getByAltText('Hasil potong objek')).toBeVisible({ timeout: 25_000 });
-  const png = await Promise.all([
-    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh PNG' }).click(),
-  ]).then(([file]) => file);
-  const { data, info } = await sharp(await png.path()).raw().toBuffer({ resolveWithObject: true });
-  expect([info.width, info.height, info.channels]).toEqual([288, 216, 4]);
-  expect(data[3]).toBe(0);
-  expect(data[(120 * info.width + 144) * 4 + 3]).toBeGreaterThan(200);
-  const mask = await Promise.all([
-    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh mask' }).click(),
-  ]).then(([file]) => file);
-  expect(mask.suggestedFilename()).toBe('apple-mask.png');
-  expect((await sharp(await mask.path()).metadata()).width).toBe(288);
-  expect(outgoing).toEqual([]);
-  await page.screenshot({ path: 'artifacts/local/smart-cutout-result-390.png', fullPage: true });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.screenshot({ path: 'artifacts/local/smart-cutout-result-1440.png', fullPage: true });
-  await page.getByRole('button', { name: 'Urungkan titik' }).click();
-  await expect(make).toBeDisabled();
 });
 
 test('Avatar Studio renders and downloads local avatars and round-trips settings', async ({ page, context }) => {
@@ -2353,4 +2392,386 @@ test('access check exposes reduced motion, retry, and explicit denial', async ({
   await expect(page.getByText('Akses tidak diizinkan untuk akun ini.')).toBeVisible();
   await expect(page.getByRole('button',{name:'Buat QR'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Coba lagi'})).toHaveCount(0);
+});
+
+
+for (const width of [360, 390, 412, 1440]) {
+  test('Placeholder Prompt generates and downloads through catalog at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    if (width === 390) await page.clock.install();
+    await page.route('**/api/tools/placeholder-studio', route =>
+      route.fulfill({ json: { allowed: true, promptAvailable: true } }));
+    const body = await sharp({ create: { width: 256, height: 128, channels: 3, background: '#507b64' } })
+      .png().toBuffer();
+    const requests: URL[] = [];
+    await page.route('https://placeholdr.dev/**', async route => {
+      requests.push(new URL(route.request().url()));
+      expect(await route.request().headerValue('referer')).toBe('http://127.0.0.1:5173/');
+      const headers = { 'access-control-allow-origin': '*' };
+      if (width === 390 && requests.length === 1) {
+        await route.fulfill({
+          status: 202,
+          contentType: 'image/svg+xml',
+          body: '<svg><text>Generating…</text></svg>',
+          headers: { ...headers, 'retry-after': '6', 'access-control-expose-headers': 'Retry-After' },
+        });
+        return;
+      }
+      await route.fulfill({ contentType: 'image/png', body, headers });
+    });
+
+    await page.goto('http://127.0.0.1:5173/');
+    await page.getByRole('searchbox', { name: 'Cari tools' }).fill('Placeholder Studio');
+    await page.getByRole('button', { name: 'Placeholder Studio', exact: true }).click();
+    await expect(page).toHaveURL(/#\/tools\/placeholder-studio$/);
+    const studio = page.locator('.local-tool');
+    await studio.getByRole('textbox', { name: 'Teks', exact: true }).fill('Classic tetap lokal');
+    await studio.getByRole('button', { name: 'Prompt AI', exact: true }).click();
+    const prompt = studio.getByRole('textbox', { name: 'Prompt', exact: true });
+    if (width === 360) {
+      await prompt.fill('a' + '🌳'.repeat(120));
+      await expect(prompt).toHaveAttribute('aria-invalid', 'true');
+      await expect(studio.getByRole('button', { name: 'Buat gambar AI' })).toBeDisabled();
+      await expect(studio.getByText('121 / 120 karakter')).toBeVisible();
+    }
+    await expect(studio.getByText(/Jangan masukkan data pribadi atau rahasia/)).toBeVisible();
+    await prompt.fill('Hutan pinus / kabut');
+    await studio.getByLabel('Lebar (px)').fill('256');
+    await studio.getByLabel('Tinggi (px)').fill('128');
+    await studio.getByLabel('Gaya').selectOption('anime');
+    await studio.getByRole('combobox', { name: /^Seed/ }).selectOption('3');
+    expect(requests).toHaveLength(0);
+
+    await studio.getByRole('button', { name: 'Buat gambar AI' }).click();
+    if (width === 390) {
+      await expect(studio.getByRole('status')).toHaveText('Placeholdr sedang memproses gambar…');
+      await expect(studio.getByRole('button', { name: 'Unduh hasil AI' })).toHaveCount(0);
+      expect(requests).toHaveLength(1);
+      await page.clock.fastForward(6500);
+    }
+    const preview = studio.getByRole('img', { name: 'Pratinjau placeholder AI' });
+    await expect(preview).toHaveJSProperty('naturalWidth', 256);
+    await expect(preview).toHaveJSProperty('naturalHeight', 128);
+    expect(requests).toHaveLength(width === 390 ? 2 : 1);
+    expect(requests.every(url => url.href === requests[0].href)).toBe(true);
+    expect(decodeURIComponent(requests[0].pathname)).toBe('/256x128/hutan pinus / kabut');
+    expect(requests[0].searchParams.get('style')).toBe('anime');
+    expect(requests[0].searchParams.get('seed')).toBe('3');
+
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      studio.getByRole('button', { name: 'Unduh hasil AI' }).click(),
+    ]);
+    expect(await file.failure()).toBeNull();
+    expect(file.suggestedFilename()).toBe('placeholder-ai-256x128.png');
+    const downloaded = await file.path();
+    expect(downloaded).not.toBeNull();
+    const raster = await sharp(downloaded ?? '').metadata();
+    expect([raster.format, raster.width, raster.height]).toEqual(['png', 256, 128]);
+
+    await studio.getByText('Bagikan hasil', { exact: true }).click();
+    await expect(studio.getByRole('link', { name: 'Buka sumber' })).toHaveAttribute('href', requests[0].href);
+    await expectToolSurface(page.locator('.route-workspace'), 'Placeholder Prompt ' + width);
+    expect(await studio.evaluate(element => element.scrollWidth <= element.clientWidth + 1 &&
+      document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: 'artifacts/local/placeholder-ai-' + width + '.png', fullPage: true });
+    await studio.getByRole('button', { name: 'Classic' }).click();
+    await expect(studio.getByRole('textbox', { name: 'Teks', exact: true })).toHaveValue('Classic tetap lokal');
+    expect(requests).toHaveLength(width === 390 ? 2 : 1);
+  });
+}
+
+test('Placeholder Prompt cancels pending polling and rechecks access before each submission', async ({ page }) => {
+  await page.clock.install();
+  let authorised = true;
+  let requests = 0;
+  await page.route('**/api/tools/placeholder-studio', route => authorised
+    ? route.fulfill({ json: { allowed: true, promptAvailable: true } })
+    : route.fulfill({ status: 403, json: { error: 'TOOL_ACCESS_DENIED' } }));
+  await page.route('https://placeholdr.dev/**', route => {
+    requests += 1;
+    return route.fulfill({
+      status: 202,
+      contentType: 'image/svg+xml',
+      headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'Retry-After', 'retry-after': '5' },
+      body: '<svg><text>Generating…</text></svg>',
+    });
+  });
+  const studio = await open(page, 'placeholder-studio');
+  await studio.getByRole('button', { name: 'Prompt AI' }).click();
+  await studio.getByRole('textbox', { name: 'Prompt', exact: true }).fill('Bambu');
+  const generate = studio.getByRole('button', { name: 'Buat gambar AI' });
+  await generate.click();
+  await expect(studio.getByRole('status')).toHaveText('Placeholdr sedang memproses gambar…');
+  await studio.getByRole('button', { name: 'Batalkan' }).click();
+  await expect(studio.getByText(/Penantian dihentikan/)).toBeVisible();
+  await expect(generate).toBeDisabled();
+  await page.clock.fastForward(5500);
+  await expect(generate).toBeEnabled();
+  await expect(page.waitForRequest('https://placeholdr.dev/**', { timeout: 950 })).rejects.toThrow();
+  expect(requests).toBe(1);
+
+  authorised = false;
+  await generate.click();
+  await expect(studio.getByRole('alert')).toContainText('Akses Prompt AI tidak tersedia.');
+  await expect(studio.getByRole('button', { name: 'Unduh hasil AI' })).toHaveCount(0);
+  expect(requests).toBe(1);
+});
+
+test('Placeholder Classic remains available when the Prompt provider is disabled', async ({ page }) => {
+  await page.route('**/api/tools/placeholder-studio', route =>
+    route.fulfill({ json: { allowed: true, promptAvailable: false } }));
+  const studio = await open(page, 'placeholder-studio');
+  await studio.getByRole('button', { name: 'Prompt AI' }).click();
+  await expect(studio.getByRole('status')).toHaveText('Prompt AI belum diaktifkan.');
+  await expect(studio.getByRole('button', { name: 'Buat gambar AI' })).toBeDisabled();
+  await studio.getByRole('button', { name: 'Classic' }).click();
+  await expect(studio.getByRole('button', { name: 'Unduh PNG' })).toBeEnabled();
+});
+
+
+test('Placeholder respects provider cooldowns without automatic retry, including across mode changes', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-31T12:00:00Z') });
+  await page.route('**/api/tools/placeholder-studio', route =>
+    route.fulfill({ json: { allowed: true, promptAvailable: true } }));
+  let requests = 0;
+  await page.route('https://placeholdr.dev/**', route => {
+    requests += 1;
+    return route.fulfill({
+      status: requests === 1 ? 503 : 429,
+      contentType: 'image/svg+xml',
+      headers: {
+        'access-control-allow-origin': '*',
+        'access-control-expose-headers': 'Retry-After, X-Placeholder-Limit',
+        'retry-after': '12',
+        ...(requests === 1 ? {} : { 'x-placeholder-limit': 'day' }),
+      },
+      body: '<svg><text>Unavailable</text></svg>',
+    });
+  });
+
+  const studio = await open(page, 'placeholder-studio');
+  const generate = studio.getByRole('button', { name: 'Buat gambar AI' });
+  await studio.getByRole('button', { name: 'Prompt AI' }).click();
+  await studio.getByRole('textbox', { name: 'Prompt', exact: true }).fill('Lingkaran kertas biru');
+  await generate.click();
+  await expect(studio.getByRole('alert')).toHaveText('Placeholdr sedang tidak tersedia.');
+  await expect(generate).toBeDisabled();
+
+  await studio.getByRole('button', { name: 'Classic', exact: true }).click();
+  await studio.getByRole('button', { name: 'Prompt AI' }).click();
+  await expect(generate).toBeDisabled();
+  await page.clock.fastForward(13_000);
+  await expect(generate).toBeEnabled();
+  expect(requests).toBe(1);
+
+  await generate.click();
+  await expect(studio.getByRole('alert')).toHaveText('Kuota harian Placeholdr tercapai.');
+  await page.clock.fastForward(13_000);
+  await expect(generate).toBeDisabled();
+  expect(requests).toBe(2);
+});
+
+test.describe('Anime layer source recovery on touch devices', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('exports full and trimmed layers after the picked file is removed and selection is restored', async ({ page }) => {
+    const fs = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { unzip } = await import('../src/tools/motion-2d/core');
+    const temp = await fs.mkdtemp(join(tmpdir(), 'lunar-psd-source-'));
+    try {
+      const path = join(temp, 'android-document-provider.psd');
+      await fs.writeFile(path, psdFixture(undefined, 22));
+      await page.goto('http://127.0.0.1:5173/');
+      await page.getByRole('searchbox', { name: 'Cari tools' }).fill('Anime Layer Splitter');
+      await page.getByRole('button', { name: 'Anime Layer Splitter', exact: true }).tap();
+      await page.locator('input[type=file]').setInputFiles(path);
+      await expect(page.getByRole('button', { name: 'Ekspor layer' })).toBeEnabled();
+      await expect(page.getByText('22 / 22 layer')).toBeVisible();
+      await fs.unlink(path);
+
+      const composite = page.getByRole('img', { name: 'Komposit layer PSD' });
+      const alpha = () => composite.evaluate((canvas: HTMLCanvasElement) =>
+        canvas.getContext('2d')?.getImageData(1, 0, 1, 1).data[3]);
+      await expect.poll(alpha).toBe(128);
+      const visibility = page.getByRole('button', { name: /^Visibilitas layer 1 / });
+      await visibility.tap();
+      await expect.poll(alpha).toBe(0);
+      await expect(page.getByText('22 / 22 layer')).toBeVisible();
+      await visibility.tap();
+      await expect.poll(alpha).toBe(128);
+      await page.getByRole('button', { name: 'Perbesar zoom' }).tap();
+      await expect(page.getByLabel('Tingkat zoom')).toHaveText('125%');
+      const stage = composite.locator('..');
+      await stage.scrollIntoViewIfNeeded();
+      const bounds = await stage.boundingBox();
+      if (!bounds) throw new Error('Kanvas PSD tidak tampil.');
+      const cdp = await page.context().newCDPSession(page);
+      const x = Math.round(bounds.x + bounds.width / 2);
+      const y = Math.round(bounds.y + bounds.height / 2);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 30, y: y + 20 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect(composite).toHaveCSS('transform', 'matrix(1.25, 0, 0, 1.25, 30, 20)');
+      await page.getByRole('button', { name: 'Sesuaikan canvas' }).tap();
+      await expect(page.getByLabel('Tingkat zoom')).toHaveText('100%');
+
+      for (const [mode, exportMode, pngWidth] of [['1', 'original-canvas', 32], ['0', 'trimmed', 2]] as const) {
+        await page.getByRole('button', { name: 'Hapus pilihan' }).tap();
+        await expect(page.getByRole('link', { name: 'Unduh ZIP' })).toHaveCount(0);
+        await expect(page.getByText('0 / 22 layer')).toBeVisible();
+        await expect.poll(alpha).toBe(128);
+        const restore = page.getByRole('button', { name: 'Pilih semua layer (22)', exact: true });
+        await expect(restore).toHaveCount(1);
+        await restore.tap();
+        await expect(page.getByText('22 / 22 layer')).toBeVisible();
+        await page.getByLabel('Ukuran PNG').selectOption(mode);
+        await page.getByRole('button', { name: 'Ekspor layer' }).tap();
+        const [download] = await Promise.all([
+          page.waitForEvent('download'),
+          page.getByRole('link', { name: 'Unduh ZIP' }).tap(),
+        ]);
+        const bytes = await fs.readFile(await download.path());
+        const entries = await unzip(new Blob([new Uint8Array(bytes)]));
+        const manifest = JSON.parse(new TextDecoder().decode(entries.get('manifest.json')));
+        expect(manifest.exportMode).toBe(exportMode);
+        expect(manifest.layers).toHaveLength(22);
+        const sample = entries.get(manifest.layers[21].file);
+        expect(await sharp(sample).metadata()).toMatchObject({ width: pngWidth, hasAlpha: true });
+      }
+      for (const width of [360, 390, 412, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expectToolSurface(page.locator('.route-workspace'), 'Anime Layer Splitter');
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        if (width === 390 || width === 1440) {
+          await page.screenshot({ path: 'artifacts/local/psd-snapshot-' + width + '.png', fullPage: true });
+        }
+      }
+      await page.getByRole('button', { name: 'Hapus file', exact: true }).tap();
+      await expect(page.getByRole('link', { name: 'Unduh ZIP' })).toHaveCount(0);
+      await expect(page.getByText('22 / 22 layer')).toHaveCount(0);
+    } finally {
+      await fs.rm(temp, { force: true, recursive: true });
+    }
+  });
+});
+
+for (const width of [360, 390, 412, 1440]) {
+  test('PDF Lab organizes, rotates, removes and restores pages from catalog at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    const pdf = await PDFDocument.create();
+    pdf.addPage([120, 200]);
+    pdf.addPage([160, 200]);
+    pdf.addPage([200, 200]);
+    await page.goto('http://127.0.0.1:5173/');
+    await page.getByRole('searchbox', { name: 'Cari tools' }).fill('PDF Lab');
+    await page.getByRole('button', { name: 'PDF Lab', exact: true }).click();
+    await page.getByLabel('Operasi').selectOption('organize');
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'organize.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+    });
+    const number = page.getByLabel('Nomor halaman');
+    const order = page.getByLabel('Urutan halaman (3,1,2)', { exact: true });
+    await number.fill('3');
+    await page.getByRole('button', { name: 'Naik satu posisi' }).click();
+    await page.getByRole('button', { name: 'Naik satu posisi' }).click();
+    await page.getByRole('button', { name: 'Putar halaman 90°' }).click();
+    await expect(order).toHaveValue('3,1-2');
+    await number.fill('2');
+    await page.getByRole('button', { name: 'Keluarkan halaman' }).click();
+    await expect(order).toHaveValue('3,1');
+
+    async function exportedPdf() {
+      const { readFile } = await import('node:fs/promises');
+      await page.getByRole('button', { name: 'Proses PDF' }).click();
+      const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: 'Unduh lunar-organize.pdf' }).click(),
+      ]);
+      const document = await PDFDocument.load(await readFile(await file.path()));
+      return document.getPages().map((item) => [item.getWidth(), item.getRotation().angle]);
+    }
+    expect(await exportedPdf()).toEqual([[200, 90], [120, 0]]);
+    await page.getByRole('button', { name: 'Pulihkan halaman' }).click();
+    await expect(page.getByRole('button', { name: 'Unduh lunar-organize.pdf' })).toHaveCount(0);
+    await page.getByLabel('Rotasi semua').selectOption('90');
+    expect(await exportedPdf()).toEqual([[200, 180], [120, 90], [160, 90]]);
+
+    await expectToolSurface(page.locator('.route-workspace'), 'PDF Lab page organizer');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width === 390 || width === 1440) {
+      await page.screenshot({ path: 'artifacts/local/pdf-organizer-' + width + '.png', fullPage: true });
+    }
+    await page.getByRole('button', { name: 'Reset susunan' }).click();
+    await expect(order).toHaveValue('1-3');
+    await expect(page.getByLabel('Rotasi semua')).toHaveValue('0');
+  });
+}
+
+for (const width of [360, 390, 412, 1440]) {
+  test('PDF Lab draws and rotates the selected page locally at ' + width, async ({ page }) => {
+    const origin = 'http://127.0.0.1:5173';
+    const external: string[] = [];
+    page.on('request', (request) => {
+      if (/^https?:/.test(request.url()) && new URL(request.url()).origin !== origin) external.push(request.url());
+    });
+    await page.setViewportSize({ width, height: 860 });
+    const pdf = await PDFDocument.create();
+    pdf.addPage([100, 200]).drawRectangle({ x: 0, y: 0, width: 100, height: 200, color: rgb(1, 0, 0) });
+    pdf.addPage([160, 120]).drawRectangle({ x: 0, y: 0, width: 160, height: 120, color: rgb(0, 0, 1) });
+    await page.goto(origin);
+    await page.getByRole('searchbox', { name: 'Cari tools' }).fill('PDF Lab');
+    await page.getByRole('button', { name: 'PDF Lab', exact: true }).click();
+    await page.getByLabel('Operasi').selectOption('organize');
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'preview.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+    });
+    await expect(page.getByRole('img', { name: /^Pratinjau halaman/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Lihat pratinjau' }).click();
+    const first = page.getByRole('img', { name: 'Pratinjau halaman 1' });
+    const pixel = (canvas: Locator) => canvas.evaluate((node: HTMLCanvasElement) =>
+      Array.from(node.getContext('2d')!.getImageData(10, 10, 1, 1).data));
+    await expect(first).toHaveJSProperty('width', 150);
+    expect(await pixel(first)).toEqual([255, 0, 0, 255]);
+    await page.getByLabel('Nomor halaman').fill('2');
+    const second = page.getByRole('img', { name: 'Pratinjau halaman 2' });
+    await expect(second).toHaveJSProperty('width', 240);
+    expect(await pixel(second)).toEqual([0, 0, 255, 255]);
+    await page.getByRole('button', { name: 'Putar halaman 90°' }).click();
+    await expect(second).toHaveJSProperty('width', 180);
+    await expect(second).toHaveJSProperty('height', 240);
+    await expectToolSurface(page.locator('.route-workspace'), 'PDF Lab page preview');
+    if (width === 390 || width === 1440) {
+      await page.screenshot({ path: 'artifacts/local/pdf-page-preview-' + width + '.png', fullPage: true });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.getByRole('button', { name: 'Tutup pratinjau' }).click();
+    await expect(second).toHaveCount(0);
+    await page.getByRole('button', { name: 'Proses PDF' }).click();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Unduh lunar-organize.pdf' }).click(),
+    ]);
+    const { readFile } = await import('node:fs/promises');
+    const result = await PDFDocument.load(await readFile(await download.path()));
+    expect(result.getPages().map((item) => item.getRotation().angle)).toEqual([0, 90]);
+    expect(external).toEqual([]);
+  });
+}
+
+test('PDF Lab still exports if the local preview renderer cannot load', async ({ page }) => {
+  await page.route(/\/pdf\.worker\.min[^/?]*\.mjs(?:\?|$)/, (route) => route.abort());
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  await open(page, 'pdf-lab');
+  await page.getByLabel('Operasi').selectOption('organize');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'preview-unavailable.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+  });
+  await page.getByRole('button', { name: 'Lihat pratinjau' }).click();
+  await expect(page.getByText('Pratinjau PDF tidak dapat dibuka.')).toBeVisible();
+  await page.getByRole('button', { name: 'Proses PDF' }).click();
+  await expect(page.getByRole('button', { name: 'Unduh lunar-organize.pdf' })).toBeVisible();
 });

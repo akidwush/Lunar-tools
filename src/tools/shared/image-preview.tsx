@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Maximize, Minus, Plus } from 'lucide-react';
+import { useDeliberateButtonTap } from '../../platform/motion/useDeliberateButtonTap';
 
 type Point = { x: number; y: number };
 type View = Point & { scale: number };
@@ -86,14 +87,15 @@ export function useImagePreview(enabled: boolean) {
 }
 
 export function ImageZoom({ preview }: { preview: ReturnType<typeof useImagePreview> }) {
+  const tap = useDeliberateButtonTap();
   return <div className="image-workspace-zoom" role="group" aria-label="Zoom pratinjau">
-    <button type="button" className="tool-quiet" aria-label="Perkecil zoom" disabled={preview.view.scale <= 1} onClick={() => preview.zoom(1 / 1.25)}>
+    <button type="button" className="tool-quiet" aria-label="Perkecil zoom" disabled={preview.view.scale <= 1} {...tap(() => preview.zoom(1 / 1.25))}>
       <Minus size={18} aria-hidden="true"/>
     </button>
     <output aria-label="Tingkat zoom">{Math.round(preview.view.scale * 100)}%</output>
-    <button type="button" className="tool-quiet" aria-label="Perbesar zoom" disabled={preview.view.scale >= MAX_ZOOM} onClick={() => preview.zoom(1.25)}>
+    <button type="button" className="tool-quiet" aria-label="Perbesar zoom" disabled={preview.view.scale >= MAX_ZOOM} {...tap(() => preview.zoom(1.25))}>
       <Plus size={18} aria-hidden="true"/>
     </button>
-    <button type="button" className="tool-quiet" aria-label="Sesuaikan canvas" onClick={preview.fit}><Maximize size={18} aria-hidden="true"/></button>
+    <button type="button" className="tool-quiet" aria-label="Sesuaikan canvas" {...tap(preview.fit)}><Maximize size={18} aria-hidden="true"/></button>
   </div>;
 }

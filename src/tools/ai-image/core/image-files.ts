@@ -69,8 +69,8 @@ async function inspect(blob: Blob, limit: number) {
     }
     if (!found) throw new ImageToolError('Dimensi AVIF atau HEIC tidak dapat diperiksa dengan aman.');
   } else {
-    // Reuse Lunar's audited PNG, JPEG and WebP header and dimension parser.
-    const data = parseMetadata(new Uint8Array(await blob.arrayBuffer()));
+    // Use this caller's validated file cap and keep LIFE's default limit for its own analysis.
+    const data = parseMetadata(new Uint8Array(await blob.arrayBuffer()), limit);
     if (!data.dimensions || data.state === 'malformed') throw new ImageToolError(INVALID_IMAGE);
     checkDimensions(data.dimensions.width, data.dimensions.height, blob.size);
   }

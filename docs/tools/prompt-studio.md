@@ -1,20 +1,23 @@
 # Prompt Studio
 
-`prompt-studio` · Tools · offline · kontrak v1 · default Member, nonaktif
+Prompt Studio · Tools · Compiler offline dan bantuan AI opsional · kontrak v1 · default Member nonaktif. Branch feat/prompt-studio-puter berbasis main cf6edcc91adb2924f7d9363051a970b983fc223e.
 
-Isi subjek dan blueprint visual untuk menyusun prompt gambar atau video.
-Compiler gambar mencakup Universal, Midjourney, FLUX, Stable Diffusion, dan
-Ideogram. Profil video menyusun instruksi gerak, kamera, lingkungan,
-kontinuitas, serta hingga empat baris timeline. Prompt dan parameter bisa
-diunduh sebagai JSON atau disalin dari pratinjau.
+## Compiler lokal
 
-Port TypeScript dari
-[compiler Asu d7ebeee](https://github.com/akidwush/Asu-memek-work-bangsat/blob/d7ebeeed21e9c205fb3105ed5adc3af15cd0ee6f/lib/prompt-studio-core.js#L246).
-Tata letak prompt, instruksi teks persis, profil, prompt negatif, dan rencana
-gerak mengikuti jalur compiler asli. Subjek dibatasi 4.000 karakter, teks
-persis 500, dan masukan per bidang 800. Browser memproses dan mengekspor hasil
-secara sinkron. Tidak ada SDK, aset sumber tambahan, atau koneksi provider.
+Subjek dan kolom visual menyusun prompt gambar atau video melalui engine TypeScript existing. Profil gambar mencakup Universal, Midjourney, FLUX, Stable Diffusion dan Ideogram. Profil video memakai gerak, kamera, lingkungan, kontinuitas dan hingga empat baris timeline. Hasil bisa disalin serta diunduh bersama parameter sebagai JSON. Teks persis, prompt negatif, rasio, durasi dan kekuatan gerak mengikuti compiler yang sama. Mode lokal bekerja tanpa SDK atau akun Puter. [Sumber compiler Asu](https://github.com/akidwush/Asu-memek-work-bangsat/blob/d7ebeeed21e9c205fb3105ed5adc3af15cd0ee6f/lib/prompt-studio-core.js#L246)
 
-Alur Gemini yang membaca gambar, menghasilkan blueprint, menyarankan
-varian, dan merevisi prompt masih membutuhkan konfigurasi provider.
-Pengguna mengisi blueprint secara langsung pada port ini.
+## Pemetaan subset Asu
+
+Asu b4b14f40693d3d6e1a02d3061e033a40b8c98e2f memakai Gemini dengan kredensial server dan schema blueprint sendiri. Port mengambil kemampuan menyusun blueprint dari ide teks serta membaca satu referensi untuk profil gambar atau video. Lunar meminta JSON sesuai kolom editor existing. Peran banyak referensi, variasi, revisi AI beruntun, style transfer dua gambar, dan analisis first-last-frame berada di luar subset ini. [Backend Asu](https://github.com/akidwush/Asu-memek-work-bangsat/blob/b4b14f40693d3d6e1a02d3061e033a40b8c98e2f/lib/prompt-generator.js) · [UI Asu](https://github.com/akidwush/Asu-memek-work-bangsat/blob/b4b14f40693d3d6e1a02d3061e033a40b8c98e2f/assets/js/features/prompt-generator.js)
+
+- Pengguna membuka **Bantuan AI**, menghubungkan akun Puter sendiri, menyetujui pengiriman, lalu menekan **Minta usulan blueprint**. SDK resmi baru dimuat setelah panel dibuka. Puter menerima subjek, profil, serta gambar yang dipilih setelah submit. Kolom lain, nama file, riwayat dan teks persis tidak disertakan. Provider dapat memakai kuota atau saldo akun Puter pengguna.
+- Adapter memakai Puter ai.chat dengan Gemini 3.5 Flash-Lite. Puter mendokumentasikan model, opsi normalisasi respons, batas output dan overload visi. Google mendokumentasikan input teks/gambar dan output teks. Pemeriksaan bundle SDK resmi mengonfirmasi jalur media URL membentuk blok image_url. Permintaan memakai media JPEG inline sehingga tidak perlu menyimpan objek ke Puter Drive atau menjalankan pembersihan file remote. Pemanggilan model berbayar tidak dilakukan dalam tes. [Kontrak Puter Chat](https://docs.puter.com/AI/chat/) · [Model Google](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite)
+- Input gambar JPG, PNG atau WebP diperiksa dari signature dan dimensi asli sebelum decode. Batas 8 MiB, 8 MP, 4096 px per sisi. Browser merender salinan dengan sisi panjang maksimal 1024 px, lalu membuat ulang JPEG maksimal 900.000 byte, tanpa menyalin EXIF dari sumber. Bitmap, kanvas dan object URL dilepas. Hanya salinan yang disiapkan tersebut dikirim.
+- Adapter memeriksa JSON maksimal 20.000 karakter, profil dan nama kolom yang diizinkan, tipe string, batas karakter, serta respons yang terpotong. Respons dirender dengan teks React dan nilai form. Tidak ada eksekusi instruksi gambar maupun HTML model. **Isi kolom kosong** menggabungkan usulan hanya ke kolom kosong yang masih tersedia pada saat pengguna menekan tombol. Setelah itu hasil dapat diedit dan disusun secara lokal.
+- Pembatalan, penutupan panel dan tenggat 45 detik menghentikan tampilan hasil. SDK chat non-stream yang digunakan tidak memiliki kontrak penghentian job provider. Slot permintaan lokal tetap mengunci pengiriman ulang hingga promise SDK selesai, sekalipun panel ditutup dan dibuka lagi. Retry otomatis dan fallback model saat penolakan dinonaktifkan. Permintaan yang sudah terkirim masih dapat memakai kuota. Muat ulang seluruh tab membuat sesi lokal baru.
+
+## Struktur dan verifikasi
+
+ToolPage.tsx mempertahankan editor dan ekspor existing. BlueprintAssistant.tsx menangani consent, akun, progress dan review. blueprint-assist.ts menangani kontrak serta satu permintaan aktif, dan assist-reference.ts menangani validasi serta salinan browser. Registry memperbarui mode menjadi browser-online pada ID yang sama. Kebijakan Member nonaktif, route, data katalog, database dan dependensi npm tidak berubah.
+
+Unit test memeriksa bentuk JSON, kunci, batas, penjagaan edit, overload SDK dan slot pembatalan. Chromium membuka Prompt Studio dari katalog, memeriksa pembatasan akses, compile lokal, consent, ide teks, gambar referensi dengan penghapusan metadata, respons rusak, cancel, timeout, dan isi unduhan. Viewport yang diuji 360/390/412/1440 px. Artefak Chromium berisi screenshot local/prompt-studio-ai-390.png dan local/prompt-studio-ai-1440.png. Sesi dan respons Puter menggunakan fixture deterministik. Kualitas model, kuota akun Puter nyata, serta HP fisik belum diuji. Commit, hasil CI dan preview tercatat pada draft PR.

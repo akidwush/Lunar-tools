@@ -27,10 +27,11 @@ type Layer = {
   problem?: string;
 };
 export type Metadata = ReturnType<typeof layerMetadata>;
-export type Options = { preview: boolean; indices: number[]; full: boolean; fallback?: boolean };
+export type Options = { preview: boolean; indices: number[]; full: boolean; fallback?: boolean; snapshot?: boolean };
 export type Update =
   | { type: 'info'; width: number; height: number; depth: Depth; layers: Metadata[] }
   | { type: 'thumbnail'; index: number; blob: Blob }
+  | { type: 'snapshot'; bytes: ArrayBuffer }
   | { type: 'layer-error'; failure: LayerFailure }
   | { type: 'progress'; done: number; total: number }
   | { type: 'done'; blob?: Blob }
@@ -735,7 +736,14 @@ export async function runJob(
     if (!active()) throw Error('Dibatalkan.');
   }
   if (file.size > MAX_FILE) throw Error('PSD melebihi batas 64 MiB.');
-  const psd = parsePSD(await file.arrayBuffer());
+  let bytes: ArrayBuffer;
+  try {
+    bytes = await file.arrayBuffer();
+  } catch {
+    throw Error('File PSD tidak dapat dibaca. Pilih ulang file dari penyimpanan perangkat.');
+  }
+  check();
+  const psd = parsePSD(bytes);
   const sampleBytes = psd.depth / 8;
   if (
     options.fallback &&
@@ -848,7 +856,11 @@ export async function runJob(
     report({ type: 'progress', done: i + 1, total: layers.length });
   }
   if (errors.length === layers.length) throw Error('Tidak ada layer yang berhasil dipulihkan.');
-  if (options.preview) return;
+  if (options.preview) {
+    // No raster views are used after this point, so the worker can transfer the source.
+    if (options.snapshot) report({ type: 'snapshot', bytes });
+    return;
+  }
   const failed = new Set(errors.map(({ index }) => index));
   const exported = new Map(manifest.layers.map(({ index, file }) => [index, file]));
   const records = psd.records.map((layer) => {
