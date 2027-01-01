@@ -1,5 +1,43 @@
 # Status port Asu ke Lunar Tools
 
+## Audit batch workspace offline
+
+Asu `b4b14f40693d3d6e1a02d3061e033a40b8c98e2f` memiliki 53 ID tool di konfigurasi sumber. Baseline Lunar `cf6edcc91adb2924f7d9363051a970b983fc223e` memiliki 30 entri manifest dan 26 pemetaan langsung dari Asu. Manifest menunjukkan kemampuan aplikasi, sedangkan status produksi tetap mengikuti katalog. [Konfigurasi Asu](https://github.com/akidwush/Asu-memek-work-bangsat/blob/b4b14f40693d3d6e1a02d3061e033a40b8c98e2f/assets/config.js) · [Manifest Lunar](https://github.com/akidwush/Lunar-tools/blob/cf6edcc91adb2924f7d9363051a970b983fc223e/server/tools/manifest.ts)
+
+| Status | ID Asu | Hasil audit |
+| --- | --- | --- |
+| Sudah tersedia untuk fungsi utama | `avatarstudio`, `bmkg`, `spaceexplorer`, `autopdf`, `svgalight`, `imagevectorizer`, `smartcutout`, `textvector`, `pwgen`, `morse`, `quotegenerator`, `qrgen`, `motioncontrol`, `webencryption` | Registry dan implementasi sudah ada. Tidak ada port ulang di batch ini. |
+| Sudah tersedia, verifikasi provider terpisah | `aiimage`, `removebg`, `bigjpg-nexora` | AI Image Puter ada dari PR #57. PR #59 untuk validasi output besar masih terpisah. Remove BG dan Perbesar Gambar 4x sudah punya route. Tidak ada perubahan provider atau entitlement dalam batch ini. |
+| Parsial atau masih ditinjau | `motion2d`, `htmlvideo`, `virusscan`, `placeholderstudio`, `text2d`, `promptgenerate`, `cryptomarket` | Workspace lokal sudah ada. Sisa subset HTML/runtime, konten Style FX, lookup dan provider dijelaskan di bawah. Mode Prompt Placeholder sedang di PR #58. |
+| Parsial, diperluas di batch ini | `animelayers`, `pdflab` | Snapshot, pemulihan pilihan, dan pratinjau komposit PSD dengan zoom/pan. PDF Lab memperlihatkan pengurutan, pengeluaran/pemulihan dan rotasi per halaman yang sudah didukung worker. Renderer thumbnail PDF dan editor HD PSD donor di luar subset. |
+| Parsial lewat Win Rate | `fftools`, `mltools` | Kalkulator yang berjalan lokal sudah ada. Panel lookup dan pencarian script masih di luar batch. |
+| Belum ada, menunggu sumber dan hak distribusi | `comicreader`, `socialdownloader`, `textfxanimation`, `trimpath`, `logoanimate`, `text3d`, `winquotes`, `nokiamsg`, `animegallery` | Hak materi, desain atau template belum terverifikasi. Implementasi lokal tanpa pasangan aset itu juga belum membuktikan paritas. |
+| Belum ada, menunggu provider atau persetujuan penggunaan | `aivideo`, `elevenlabs`, `presetfinder`, `documentai`, `ocrintel`, `ipintel`, `webintel`, `alightpremium`, `fotolink`, `getcode` | Sesi, kuota, biaya, penggunaan data, entitlement atau batas target belum dikonfirmasi untuk route baru. |
+| Di luar cakupan | `sertifikat`, `ektp`, `fakelobby`, `fakeovo`, `safelinku`, `ttquote` | Materi tiruan atau akses yang memerlukan izin. |
+
+Delta Asu dari `d7ebeee` ke `b4b14f4` menyentuh Anime Layer Splitter. Lunar mempertahankan snapshot bytes yang sama dengan preview dengan transfer buffer setelah worker selesai membaca layer. Folder fixture memeriksa file PSD 22 layer yang sumbernya hilang setelah preview. PDF Lab memakai kontrak organizer yang sudah ada untuk menyalurkan pilihan halaman ke engine. [Delta Asu](https://github.com/akidwush/Asu-memek-work-bangsat/compare/d7ebeeed21e9c205fb3105ed5adc3af15cd0ee6f...b4b14f40693d3d6e1a02d3061e033a40b8c98e2f) · [UI PDF Lab Asu](https://github.com/akidwush/Asu-memek-work-bangsat/blob/b4b14f40693d3d6e1a02d3061e033a40b8c98e2f/pdf-lab/src/workspace.js)
+
+PR #58 dan #59 tetap terpisah. Batch ini tidak menambah ID, tidak mengubah default Member/nonaktif, dan memakai katalog, registry, worker serta file picker Lunar yang sudah ada. Ringkasan berikut menyimpan konteks historis port sebelumnya.
+
+### Laporan implementasi batch
+
+| Area | Berkas | Alasan |
+| --- | --- | --- |
+| PSD | `src/tools/anime-layer-splitter/{ToolPage,CompositePreview}.tsx`, `engine.ts`, `worker.ts`, `fixture.ts` | Pisahkan snapshot ekspor, pemulihan pilihan, dan komposit dengan data thumbnail tersendiri. Fixture multi-layer memeriksa ekspor ketika sumber hilang. |
+| PDF | `src/tools/pdf-lab/{ToolPage,PageOrganizer}.tsx` | Sambungkan aksi per halaman ke kontrak worker lama. Engine PDF dan format ekspornya tetap sama. |
+| Interaksi | `src/tools/shared/image-preview.tsx`, `src/platform/motion/useDeliberateButtonTap.ts`, `src/App.tsx` | Gunakan satu pengenal tap untuk toolbar zoom dan navigasi Lunar. Chromium dapat mengirim pointer release tanpa click setelah geser. Klik mouse, keyboard dan pembaca layar mengikuti handler yang sama. |
+| Pengujian | `src/tools/local-engines.test.ts`, `tests/local-browser.spec.ts` | Periksa byte PSD/ZIP dan hasil PDF sesudah aksi katalog, bukan hanya state komponen. |
+| Dokumentasi | `docs/tools/{anime-layer-splitter,pdf-lab}.md`, laporan ini | Catat batas port, cakupan pengujian, dan inventaris donor. |
+
+Validasi lokal lulus untuk TypeScript frontend dan server, build produksi Vite, 15 uji engine, 16 uji integrasi server, dan 11 uji Chromium. Percobaan pertama mendapati tombol fit kehilangan click sesudah geser. Uji regresi akhir mereproduksi gestur dan memeriksa kanvas kembali ke 100%. Satu run desktop sempat terinterupsi reload Vite ketika laporan diedit. Run ulang tanpa edit lulus.
+
+Pratinjau memakai stage, token dan toolbar Lunar yang sudah tersedia. Tidak ada dependency baru. Tidak ada perubahan skema, SQL, hak akses, konfigurasi provider, katalog, atau produksi. Pembaca PSD dan encoder PNG menggunakan algoritma lama.
+
+Skenario lokal memakai file fixture sintetis dan sesi katalog mock yang sama dengan suite Lunar. Bukti browser disimpan oleh workflow **Auto Trace browser checks** sebagai artifact `lunar-browser-screenshots`. Berkas baru meliputi `local/psd-snapshot-{390,1440}.png` dan `local/pdf-organizer-{390,1440}.png`. Uji layout memeriksa 360, 390, 412, dan 1440 px. Android fisik dan rendering thumbnail halaman PDF berada di luar verifikasi ini.
+
+Branch `feat/offline-psd-pdf-workspaces` ditinjau terpisah terhadap `main`. SHA head, status CI, artifact dan Preview dicatat di PR agar hasilnya terkait dengan revisi yang diuji.
+
+## Riwayat port sebelumnya
 Katalog Asu `d7ebeeed21e9c205fb3105ed5adc3af15cd0ee6f` memuat **53 ID** di `assets/config.js`. Sepuluh ID di daftar pensiun berada di luar hitungan dan cakupan port. Baseline Lunar `5de00854f2dc1367bce035d282ddec4507a6e519` memuat **22 ID**.
 
 ## Sudah tersedia di baseline

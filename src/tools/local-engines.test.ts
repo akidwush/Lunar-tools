@@ -403,3 +403,31 @@ test('Placeholder rejects oversized or active content and aborts polling', async
   }), { name: 'AbortError' });
   assert.equal(calls, 1);
 });
+
+test('PSD preview snapshots the original bytes and can export after the source is revoked', async () => {
+  const original = Uint8Array.from(psdFixture(undefined, 22));
+  const file = new File([original], 'mobile.psd');
+  let snapshot: ArrayBuffer | undefined;
+  let thumbs = 0;
+  await runJob(file, { preview: true, snapshot: true, indices: [], full: false }, (event) => {
+    if (event.type === 'thumbnail') thumbs++;
+    if (event.type === 'snapshot') {
+      assert.equal(thumbs, 22);
+      snapshot = event.bytes;
+    }
+  });
+  assert.ok(snapshot);
+  assert.deepEqual(new Uint8Array(snapshot), original);
+
+  Object.defineProperty(file, 'arrayBuffer', {
+    value: async () => { throw new DOMException('Document provider unavailable', 'NotReadableError'); },
+  });
+  const options = { preview: false, indices: [0, 21], full: true };
+  await assert.rejects(runJob(file, options, () => {}), /Pilih ulang file dari penyimpanan perangkat/);
+  const archive = await runJob(new File([snapshot], file.name), options, () => {});
+  assert.ok(archive);
+  const entries = await (await import('./motion-2d/core.ts')).unzip(archive);
+  const manifest = JSON.parse(new TextDecoder().decode(entries.get('manifest.json')));
+  assert.deepEqual(manifest.layers.map((layer: { index: number }) => layer.index), [0, 21]);
+  assert.deepEqual(manifest.layers.map((layer: { exportWidth: number }) => layer.exportWidth), [32, 32]);
+});
