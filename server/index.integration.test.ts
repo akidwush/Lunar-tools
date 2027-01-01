@@ -161,6 +161,31 @@ test('Space Explorer uses the same HTTP entitlement and validates before NASA re
  }finally{tool=original;}
 });
 
+test('IP and ASN Intelligence uses Member policy and rejects nonpublic input before upstream',async()=>{
+ const original=tool;
+ const path='/api/tools/ip-asn-intelligence';
+ const send=(query:string,member=true)=>fetch('http://127.0.0.1:'+port+path+'/execute',{
+  method:'POST',headers:{origin:'http://127.0.0.1:'+port,'content-type':'application/json',
+   ...(member?{cookie:'__Host-lunar=session-member'}:{})},body:JSON.stringify({query})
+ });
+ try{
+  tool={...tool,id:'ip-asn-intelligence',active:true,access_policy:'member',maintenance:false};
+  assert.equal((await send('AS1205',false)).status,403);
+  assert.equal((await call(path+'/config',{member:true})).status,200);
+  tool.active=false;
+  assert.equal((await send('AS1205')).status,403);
+  tool.active=true;tool.maintenance=true;
+  assert.equal((await send('AS1205')).status,503);
+  tool.maintenance=false;
+  for(let attempt=0;attempt<3;attempt++){
+   const rejected=await send('169.254.169.254');
+   assert.equal(rejected.status,400);
+   assert.equal((await rejected.json()).error,'INVALID_PUBLIC_NETWORK_RESOURCE');
+  }
+  assert.equal((await send('169.254.169.254')).status,429);
+ }finally{tool=original;}
+});
+
 test('registry rejects unknown tools and exposes implemented IDs to admin',async()=>{
  const original=tool;
  tool={...tool,id:'missing-engine',active:true};

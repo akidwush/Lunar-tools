@@ -33,5 +33,6 @@ export const toolPages = {
  'virus-scan':lazy(()=>import('./virus-scan/ToolPage')),
  'web-encryption':lazy(()=>import('./web-encryption/ToolPage')),
  'space-explorer':lazy(()=>import('./space-explorer/ToolPage')),
+ 'ip-asn-intelligence':lazy(()=>import('./ip-asn-intelligence/ToolPage')),
  'bmkg':lazy(()=>import('./bmkg/ToolPage')),
 } satisfies Record<ToolId,React.LazyExoticComponent<React.ComponentType>>;
