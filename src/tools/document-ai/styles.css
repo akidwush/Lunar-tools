@@ -1,0 +1,37 @@
+.doc-layout, .doc-local, .doc-analysis, .doc-analysis-result { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.doc-layout h3 { font-size: 1.1rem; font-weight: 700; }
+.doc-layout h4 { font-weight: 680; }
+.doc-muted { color: var(--muted); }
+.doc-name, .doc-account { overflow-wrap: anywhere; }
+.doc-text {
+  margin: 0;
+  max-height: min(52dvh, 520px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: inherit;
+  line-height: 1.58;
+  background: var(--canvas);
+  border-radius: var(--launch-control-radius);
+  padding: 12px;
+}
+.doc-account {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--surface);
+  border-radius: var(--launch-control-radius);
+  padding: 12px;
+}
+.doc-account small { display: block; color: var(--muted); }
+.doc-account button { width: auto; }
+.doc-review summary { display: list-item; list-style-position: inside; }
+.doc-review section { margin-block: 10px; }
+.doc-citation { margin: 10px 0 0; }
+.doc-citation figcaption { color: var(--muted); }
+.doc-citation blockquote { margin: 4px 0 0; overflow-wrap: anywhere; }
+@media (min-width: 960px) {
+  .doc-layout[data-analysis=true] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; }
+}
