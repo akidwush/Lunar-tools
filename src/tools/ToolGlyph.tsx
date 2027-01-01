@@ -16,6 +16,7 @@ const icons = {
   'image-to-png': FileImage,
   'ocr-intel': ScanText,
   'ai-image': ImagePlus,
+  'ai-video': Clapperboard,
   'ai-image-detector': FileImage,
   morse: AudioLines,
   'password-generator': KeyRound,

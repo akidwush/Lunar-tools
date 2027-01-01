@@ -367,6 +367,7 @@ for(const {id,name} of [
  {id:'prompt-studio',name:'Prompt Studio'},
  {id:'ai-image',name:'Lunar AI Image'},
  {id:'ocr-intel',name:'OCR Intel'},
+ {id:'ai-video',name:'Lunar AI Video'},
 ]){
  test(id+' catalog entry follows registration and owner activation',async()=>{
   const originalCategory=category;

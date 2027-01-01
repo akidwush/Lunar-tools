@@ -1,0 +1,34 @@
+.lav-account {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: var(--surface);
+  border-radius: var(--launch-control-radius);
+  padding: 12px;
+}
+.lav-account small { display: block; color: var(--muted); }
+.lav-account button, .lav-playback button { width: auto; }
+.lav-layout, .lav-form, .lav-result, .lav-status { display: grid; gap: 14px; min-width: 0; }
+.lav-form textarea { resize: vertical; }
+.lav-preview:empty { display: none; }
+.lav-reference { display: flex; gap: 12px; align-items: center; overflow-wrap: anywhere; }
+.local-tool .lav-reference img { width: 58px; height: 58px; margin: 0; }
+.lav-meta { color: var(--muted); }
+.lav-usage { display: grid; place-items: center; }
+.lav-stage {
+  display: grid;
+  place-items: center;
+  background: var(--canvas);
+  border-radius: var(--launch-control-radius);
+  overflow: hidden;
+}
+.lav-stage video { width: 100%; max-height: 65dvh; object-fit: contain; display: block; }
+.lav-playback { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 10px; }
+.lav-playback button { display: grid; place-items: center; padding: 0; }
+.lav-playback input[type=range] { min-height: 44px; }
+.lav-download { display: grid; place-items: center; }
+@media (min-width: 900px) {
+  .lav-layout[data-result=true] { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: start; gap: 24px; }
+}

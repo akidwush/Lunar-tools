@@ -14,6 +14,7 @@ export const implementedTools=[
  {id:'image-to-png',name:'Image to PNG',mode:'offline',contractVersion:1,registration:registration('converter')},
  {id:'ocr-intel',name:'OCR Intel',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'ai-image',name:'Lunar AI Image',mode:'browser-online',contractVersion:1,registration:registration('tools')},
+ {id:'ai-video',name:'Lunar AI Video',mode:'browser-online',contractVersion:1,registration:registration('tools')},
  {id:'ai-image-detector',name:'LIFE',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'morse',name:'Morse Code',mode:'offline',contractVersion:1,registration:registration('converter')},
  {id:'password-generator',name:'Password Generator',mode:'offline',contractVersion:1,registration:registration('tools')},

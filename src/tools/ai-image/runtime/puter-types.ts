@@ -11,8 +11,19 @@ export interface PuterImageOptions {
   puter_output_path?: string;
 }
 
+export interface PuterVideoOptions {
+  model: string;
+  seconds: number;
+  size?: string;
+  input_reference?: Blob;
+  puter_output_path: string;
+}
+
 export interface PuterSdk {
-  ai: { txt2img(prompt: string, options: PuterImageOptions | true): Promise<unknown> };
+  ai: {
+    txt2img(prompt: string, options: PuterImageOptions | true): Promise<unknown>;
+    txt2vid?(prompt: string, options: PuterVideoOptions): Promise<unknown>;
+  };
   auth: {
     isSignedIn(): boolean;
     signIn(options?: { request_auth: boolean }): Promise<unknown>;
@@ -20,7 +31,11 @@ export interface PuterSdk {
     getMonthlyUsage?(): Promise<unknown>;
   };
   drivers?: { call(interfaceName: string, method: string, args: Record<string, never>): Promise<unknown> };
-  fs?: { read(path: string): Promise<unknown>; delete(path: string): Promise<unknown> };
+  fs?: {
+    read(path: string, options?: { offset: number; byte_count: number }): Promise<unknown>;
+    stat?(path: string, options: { returnSize: true }): Promise<unknown>;
+    delete(path: string, options?: { recursive: false }): Promise<unknown>;
+  };
   net?: { fetch(url: string, init: { signal: AbortSignal; redirect: 'error' }): Promise<unknown> };
 }
 
