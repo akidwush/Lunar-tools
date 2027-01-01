@@ -1151,51 +1151,90 @@ test('Kalkulator Win Rate handles the FF and ML input variants offline', async (
   await expect(page.getByRole('status')).toContainText('Target 100% tidak dapat dicapai');
 });
 
-test('Smart Cutout uses MagicTouch WASM to select and export a transparent object', async ({ page, context }) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: 390, height: 844 });
-  const outgoing: string[] = [];
-  context.on('request', (request) => {
-    if (/^https?:/.test(request.url()) && (!request.url().startsWith('http://127.0.0.1:5173/') || request.method() === 'POST')) outgoing.push(request.url());
+test.describe('Smart Cutout on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('Smart Cutout uses MagicTouch WASM to select and export a transparent object', async ({ page, context }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const outgoing: string[] = [];
+    context.on('request', (request) => {
+      if (/^https?:/.test(request.url()) && (!request.url().startsWith('http://127.0.0.1:5173/') || request.method() === 'POST')) outgoing.push(request.url());
+    });
+    await open(page, 'smart-cutout');
+    const image = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="288" height="216">
+      <defs><radialGradient id="fruit" cx=".33" cy=".22"><stop stop-color="#ff8c58"/><stop offset="1" stop-color="#b92719"/></radialGradient></defs>
+      <rect width="288" height="216" fill="#9bcce1"/>
+      <ellipse cx="144" cy="181" rx="71" ry="12" fill="#75b7d4"/>
+      <path d="M144 89 Q140 57 154 48" stroke="#5c3625" stroke-width="6" fill="none"/>
+      <path d="M149 69 Q168 49 190 60 Q183 85 149 69" fill="#49884a"/>
+      <path d="M144 94 C100 62 64 107 90 158 C104 194 128 188 144 178 C161 188 183 194 199 153 C222 104 181 67 144 94Z" fill="url(#fruit)"/>
+    </svg>`)).png().toBuffer();
+    const input = page.locator('input[type=file]');
+    await input.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('bad') });
+    await expect(page.getByRole('alert')).toContainText('Pilih JPG');
+    await input.setInputFiles({ name: 'apple.png', mimeType: 'image/png', buffer: image });
+    const stage = page.getByRole('button', { name: 'Pilih objek pada gambar' });
+    await expect(stage).toBeEnabled({ timeout: 55_000 });
+    const zoom = page.getByRole('slider', { name: /^Zoom/ });
+    const viewport = stage.locator('..');
+    await stage.scrollIntoViewIfNeeded();
+    const bounds = await stage.boundingBox();
+    if (!bounds) throw Error('Kanvas Smart Cutout tidak tampil.');
+    const cdp = await page.context().newCDPSession(page);
+    const x = Math.round(bounds.x + bounds.width / 2);
+    const y = Math.round(bounds.y + bounds.height / 2);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: x - 35, y }, { id: 2, x: x + 35, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 1, x: x - 85, y }, { id: 2, x: x + 85, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(async () => Number(await zoom.inputValue())).toBeCloseTo(170 / 70, 2);
+    await expect.poll(() => viewport.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+    await expect(page.getByRole('button', { name: 'Urungkan titik' })).toBeDisabled();
+    const scrollTop = () => viewport.evaluate((node) => node.scrollTop);
+    const before = await scrollTop();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 45 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 90 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(scrollTop).toBeLessThan(before);
+    await expect(page.getByRole('button', { name: 'Urungkan titik' })).toBeDisabled();
+    await page.screenshot({ path: 'artifacts/local/smart-cutout-gesture-390.png', fullPage: true });
+    await zoom.press('Home');
+    await expect(zoom).toHaveValue('1');
+    const make = page.getByRole('button', { name: 'Buat PNG' });
+    await stage.tap();
+    await expect(make).toBeEnabled({ timeout: 25_000 });
+    await page.getByRole('button', { name: 'Urungkan titik' }).tap();
+    await expect(make).toBeDisabled();
+    await expect(stage).toBeEnabled();
+    await stage.press('Enter');
+    await expect(make).toBeEnabled({ timeout: 25_000 });
+    await make.click();
+    await expect(page.getByAltText('Hasil potong objek')).toBeVisible({ timeout: 25_000 });
+    const png = await Promise.all([
+      page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh PNG' }).click(),
+    ]).then(([file]) => file);
+    const { data, info } = await sharp(await png.path()).raw().toBuffer({ resolveWithObject: true });
+    expect([info.width, info.height, info.channels]).toEqual([288, 216, 4]);
+    expect(data[3]).toBe(0);
+    expect(data[(120 * info.width + 144) * 4 + 3]).toBeGreaterThan(200);
+    const mask = await Promise.all([
+      page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh mask' }).click(),
+    ]).then(([file]) => file);
+    expect(mask.suggestedFilename()).toBe('apple-mask.png');
+    expect((await sharp(await mask.path()).metadata()).width).toBe(288);
+    expect(outgoing).toEqual([]);
+    for (const width of [360, 390, 412, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expectToolSurface(page.locator('.route-workspace'), 'Smart Cutout');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      if (width === 390 || width === 1440) {
+        await page.screenshot({ path: 'artifacts/local/smart-cutout-result-' + width + '.png', fullPage: true });
+      }
+    }
+    await page.getByRole('button', { name: 'Urungkan titik' }).click();
+    await expect(make).toBeDisabled();
   });
-  await open(page, 'smart-cutout');
-  const image = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="288" height="216">
-    <defs><radialGradient id="fruit" cx=".33" cy=".22"><stop stop-color="#ff8c58"/><stop offset="1" stop-color="#b92719"/></radialGradient></defs>
-    <rect width="288" height="216" fill="#9bcce1"/>
-    <ellipse cx="144" cy="181" rx="71" ry="12" fill="#75b7d4"/>
-    <path d="M144 89 Q140 57 154 48" stroke="#5c3625" stroke-width="6" fill="none"/>
-    <path d="M149 69 Q168 49 190 60 Q183 85 149 69" fill="#49884a"/>
-    <path d="M144 94 C100 62 64 107 90 158 C104 194 128 188 144 178 C161 188 183 194 199 153 C222 104 181 67 144 94Z" fill="url(#fruit)"/>
-  </svg>`)).png().toBuffer();
-  const input = page.locator('input[type=file]');
-  await input.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('bad') });
-  await expect(page.getByRole('alert')).toContainText('Pilih JPG');
-  await input.setInputFiles({ name: 'apple.png', mimeType: 'image/png', buffer: image });
-  const stage = page.getByRole('button', { name: 'Pilih objek pada gambar' });
-  await expect(stage).toBeEnabled({ timeout: 55_000 });
-  await stage.press('Enter');
-  const make = page.getByRole('button', { name: 'Buat PNG' });
-  await expect(make).toBeEnabled({ timeout: 25_000 });
-  await make.click();
-  await expect(page.getByAltText('Hasil potong objek')).toBeVisible({ timeout: 25_000 });
-  const png = await Promise.all([
-    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh PNG' }).click(),
-  ]).then(([file]) => file);
-  const { data, info } = await sharp(await png.path()).raw().toBuffer({ resolveWithObject: true });
-  expect([info.width, info.height, info.channels]).toEqual([288, 216, 4]);
-  expect(data[3]).toBe(0);
-  expect(data[(120 * info.width + 144) * 4 + 3]).toBeGreaterThan(200);
-  const mask = await Promise.all([
-    page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh mask' }).click(),
-  ]).then(([file]) => file);
-  expect(mask.suggestedFilename()).toBe('apple-mask.png');
-  expect((await sharp(await mask.path()).metadata()).width).toBe(288);
-  expect(outgoing).toEqual([]);
-  await page.screenshot({ path: 'artifacts/local/smart-cutout-result-390.png', fullPage: true });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.screenshot({ path: 'artifacts/local/smart-cutout-result-1440.png', fullPage: true });
-  await page.getByRole('button', { name: 'Urungkan titik' }).click();
-  await expect(make).toBeDisabled();
 });
 
 test('Avatar Studio renders and downloads local avatars and round-trips settings', async ({ page, context }) => {

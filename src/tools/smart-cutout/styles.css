@@ -1,4 +1,4 @@
-.smart-cutout-viewport { --cutout-height: min(68dvh, 760px); max-height: var(--cutout-height); overflow: auto; border-radius: var(--launch-control-radius); background: var(--canvas); }
+.smart-cutout-viewport { --cutout-height: min(68dvh, 760px); max-height: var(--cutout-height); overflow: auto; touch-action: pan-x pan-y; border-radius: var(--launch-control-radius); background: var(--canvas); }
 .local-tool .smart-cutout-stage { display: block; max-width: none; position: relative; margin-inline: auto; padding: 0; border-radius: 0; line-height: 0; }
 .local-tool .smart-cutout-stage img, .smart-cutout-stage canvas {
   position: absolute;
@@ -10,6 +10,7 @@
   object-fit: fill;
   pointer-events: none;
 }
+.smart-cutout-stage canvas { mix-blend-mode: difference; }
 .smart-cutout-stage span {
   position: absolute;
   transform: translate(-50%, -50%);

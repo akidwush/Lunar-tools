@@ -5,6 +5,7 @@ import { checkImage, IMAGE_ERROR } from './image';
 import type { Mask, Point } from './mask';
 import type { Command, Reply } from './worker';
 import workerUrl from './worker.ts?worker&url';
+import { usePinchZoom } from './usePinchZoom';
 import './styles.css';
 
 type Size = { width: number; height: number };
@@ -26,9 +27,9 @@ function MaskPreview({ mask }: { mask?: Mask }) {
     for (let i = 0; i < mask.alpha.length; i++) {
       if (!mask.alpha[i]) continue;
       const offset = i * 4;
-      frame.data[offset] = 168;
-      frame.data[offset + 1] = 85;
-      frame.data[offset + 2] = 247;
+      frame.data[offset] = 255;
+      frame.data[offset + 1] = 255;
+      frame.data[offset + 2] = 255;
       frame.data[offset + 3] = 118;
     }
     ctx.putImageData(frame, 0, 0);
@@ -46,11 +47,11 @@ export default function SmartCutout() {
   const [kind, setKind] = useState<Point['kind']>('add');
   const [crop, setCrop] = useState(false);
   const [soft, setSoft] = useState(true);
-  const [zoom, setZoom] = useState(1);
   const [cursor, setCursor] = useState(center);
   const [error, setError] = useState('');
   const sourceUrl = useUrl(file);
   const resultUrl = useUrl(result?.cutout);
+  const { viewport, stage, zoom, setZoom } = usePinchZoom(Boolean(size && sourceUrl));
   const actor = useRef<Worker | null>(null);
   const entry = useRef<string | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -175,8 +176,8 @@ export default function SmartCutout() {
         }} />
       </label>
       {size && sourceUrl && <>
-        <div className="smart-cutout-viewport">
-          <button type="button" className="smart-cutout-stage" data-no-interaction-motion aria-label="Pilih objek pada gambar" disabled={Boolean(busy)}
+        <div className="smart-cutout-viewport" ref={viewport}>
+          <button type="button" ref={stage} className="smart-cutout-stage" data-no-interaction-motion aria-label="Pilih objek pada gambar" disabled={Boolean(busy)}
             style={{ width: 'min(' + zoom * 100 + '%, calc(var(--cutout-height) * ' + zoom * size.width / size.height + '))', aspectRatio: size.width + '/' + size.height }}
             onClick={(event) => {
               if (!event.detail) return choose(cursor);
@@ -198,7 +199,7 @@ export default function SmartCutout() {
           </button>
         </div>
         <label>Zoom {Math.round(zoom * 100)}%
-          <input type="range" min="1" max="4" step="0.25" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
+          <input type="range" min="1" max="4" step="any" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
         </label>
         <div className="pair">
           <button type="button" aria-pressed={kind === 'add'} onClick={() => setKind('add')}>Tambah titik</button>
