@@ -157,7 +157,29 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
  }
   finally{req.removeListener('aborted',disconnect);res.removeListener('close',closed);}
  }
- if(path.startsWith('/api/tools/')&&method==='GET'){const id=path.slice(11);if(!idOk(id))throw err(400,'INVALID_ID');if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');const tool=await one<Tool>('tools?id=eq.'+eq(id));if(!tool&&previewOwnerEnabled(process.env,ctx)){const categories=await db<Category[]>('categories?active=eq.true');const entry=previewEntries(await db<Tool[]>('tools?select=id'),categories).find(t=>t.id===id);if(entry){if(await checkWebsiteMaintenance(db))throw err(503,'SITE_MAINTENANCE');return send(200,{allowed:true,tool:entry});}}if(!tool)throw err(404,'TOOL_NOT_FOUND');const category=await one<Category>('categories?id=eq.'+eq(tool.category_id));if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');if(await checkWebsiteMaintenance(db))throw err(503,'SITE_MAINTENANCE');return send(200,{allowed:true,tool});}
+ if(path.startsWith('/api/tools/')&&method==='GET'){
+  const id=path.slice(11);
+  if(!idOk(id))throw err(400,'INVALID_ID');
+  if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');
+  const tool=await one<Tool>('tools?id=eq.'+eq(id));
+  const capability=id==='placeholder-studio'
+   ? {promptAvailable:process.env.PLACEHOLDER_PROMPT_PROVIDER_AUTHORIZED?.trim()==='true'}
+   : {};
+  if(!tool&&previewOwnerEnabled(process.env,ctx)){
+   const categories=await db<Category[]>('categories?active=eq.true');
+   const entry=previewEntries(await db<Tool[]>('tools?select=id'),categories).find(t=>t.id===id);
+   if(entry){
+    if(await checkWebsiteMaintenance(db))throw err(503,'SITE_MAINTENANCE');
+    return send(200,{allowed:true,tool:entry,...capability});
+   }
+  }
+  if(!tool)throw err(404,'TOOL_NOT_FOUND');
+  const category=await one<Category>('categories?id=eq.'+eq(tool.category_id));
+  if(tool.active&&category?.active&&tool.maintenance)throw err(503,'TOOL_MAINTENANCE');
+  if(!canUse(ctx.role,tool,category))throw err(403,'TOOL_ACCESS_DENIED');
+  if(await checkWebsiteMaintenance(db))throw err(503,'SITE_MAINTENANCE');
+  return send(200,{allowed:true,tool,...capability});
+ }
  if(path.startsWith('/api/admin/')){
  requireAdmin(ctx);
  if(/^\/api\/admin\/(overview|website|announcements|feedback|audit)$/.test(path)){

@@ -2354,3 +2354,181 @@ test('access check exposes reduced motion, retry, and explicit denial', async ({
   await expect(page.getByRole('button',{name:'Buat QR'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Coba lagi'})).toHaveCount(0);
 });
+
+
+for (const width of [360, 390, 412, 1440]) {
+  test('Placeholder Prompt generates and downloads through catalog at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    if (width === 390) await page.clock.install();
+    await page.route('**/api/tools/placeholder-studio', route =>
+      route.fulfill({ json: { allowed: true, promptAvailable: true } }));
+    const body = await sharp({ create: { width: 256, height: 128, channels: 3, background: '#507b64' } })
+      .png().toBuffer();
+    const requests: URL[] = [];
+    await page.route('https://placeholdr.dev/**', async route => {
+      requests.push(new URL(route.request().url()));
+      expect(await route.request().headerValue('referer')).toBe('http://127.0.0.1:5173/');
+      const headers = { 'access-control-allow-origin': '*' };
+      if (width === 390 && requests.length === 1) {
+        await route.fulfill({
+          status: 202,
+          contentType: 'image/svg+xml',
+          body: '<svg><text>Generating…</text></svg>',
+          headers: { ...headers, 'retry-after': '6', 'access-control-expose-headers': 'Retry-After' },
+        });
+        return;
+      }
+      await route.fulfill({ contentType: 'image/png', body, headers });
+    });
+
+    await page.goto('http://127.0.0.1:5173/');
+    await page.getByRole('searchbox', { name: 'Cari tools' }).fill('Placeholder Studio');
+    await page.getByRole('button', { name: 'Placeholder Studio', exact: true }).click();
+    await expect(page).toHaveURL(/#\/tools\/placeholder-studio$/);
+    const studio = page.locator('.local-tool');
+    await studio.getByRole('textbox', { name: 'Teks', exact: true }).fill('Classic tetap lokal');
+    await studio.getByRole('button', { name: 'Prompt AI', exact: true }).click();
+    const prompt = studio.getByRole('textbox', { name: 'Prompt', exact: true });
+    if (width === 360) {
+      await prompt.fill('a' + '🌳'.repeat(120));
+      await expect(prompt).toHaveAttribute('aria-invalid', 'true');
+      await expect(studio.getByRole('button', { name: 'Buat gambar AI' })).toBeDisabled();
+      await expect(studio.getByText('121 / 120 karakter')).toBeVisible();
+    }
+    await expect(studio.getByText(/Jangan masukkan data pribadi atau rahasia/)).toBeVisible();
+    await prompt.fill('Hutan pinus / kabut');
+    await studio.getByLabel('Lebar (px)').fill('256');
+    await studio.getByLabel('Tinggi (px)').fill('128');
+    await studio.getByLabel('Gaya').selectOption('anime');
+    await studio.getByRole('combobox', { name: /^Seed/ }).selectOption('3');
+    expect(requests).toHaveLength(0);
+
+    await studio.getByRole('button', { name: 'Buat gambar AI' }).click();
+    if (width === 390) {
+      await expect(studio.getByRole('status')).toHaveText('Placeholdr sedang memproses gambar…');
+      await expect(studio.getByRole('button', { name: 'Unduh hasil AI' })).toHaveCount(0);
+      expect(requests).toHaveLength(1);
+      await page.clock.fastForward(6500);
+    }
+    const preview = studio.getByRole('img', { name: 'Pratinjau placeholder AI' });
+    await expect(preview).toHaveJSProperty('naturalWidth', 256);
+    await expect(preview).toHaveJSProperty('naturalHeight', 128);
+    expect(requests).toHaveLength(width === 390 ? 2 : 1);
+    expect(requests.every(url => url.href === requests[0].href)).toBe(true);
+    expect(decodeURIComponent(requests[0].pathname)).toBe('/256x128/hutan pinus / kabut');
+    expect(requests[0].searchParams.get('style')).toBe('anime');
+    expect(requests[0].searchParams.get('seed')).toBe('3');
+
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      studio.getByRole('button', { name: 'Unduh hasil AI' }).click(),
+    ]);
+    expect(await file.failure()).toBeNull();
+    expect(file.suggestedFilename()).toBe('placeholder-ai-256x128.png');
+    const downloaded = await file.path();
+    expect(downloaded).not.toBeNull();
+    const raster = await sharp(downloaded ?? '').metadata();
+    expect([raster.format, raster.width, raster.height]).toEqual(['png', 256, 128]);
+
+    await studio.getByText('Bagikan hasil', { exact: true }).click();
+    await expect(studio.getByRole('link', { name: 'Buka sumber' })).toHaveAttribute('href', requests[0].href);
+    await expectToolSurface(page.locator('.route-workspace'), 'Placeholder Prompt ' + width);
+    expect(await studio.evaluate(element => element.scrollWidth <= element.clientWidth + 1 &&
+      document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: 'artifacts/local/placeholder-ai-' + width + '.png', fullPage: true });
+    await studio.getByRole('button', { name: 'Classic' }).click();
+    await expect(studio.getByRole('textbox', { name: 'Teks', exact: true })).toHaveValue('Classic tetap lokal');
+    expect(requests).toHaveLength(width === 390 ? 2 : 1);
+  });
+}
+
+test('Placeholder Prompt cancels pending polling and rechecks access before each submission', async ({ page }) => {
+  await page.clock.install();
+  let authorised = true;
+  let requests = 0;
+  await page.route('**/api/tools/placeholder-studio', route => authorised
+    ? route.fulfill({ json: { allowed: true, promptAvailable: true } })
+    : route.fulfill({ status: 403, json: { error: 'TOOL_ACCESS_DENIED' } }));
+  await page.route('https://placeholdr.dev/**', route => {
+    requests += 1;
+    return route.fulfill({
+      status: 202,
+      contentType: 'image/svg+xml',
+      headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'Retry-After', 'retry-after': '5' },
+      body: '<svg><text>Generating…</text></svg>',
+    });
+  });
+  const studio = await open(page, 'placeholder-studio');
+  await studio.getByRole('button', { name: 'Prompt AI' }).click();
+  await studio.getByRole('textbox', { name: 'Prompt', exact: true }).fill('Bambu');
+  const generate = studio.getByRole('button', { name: 'Buat gambar AI' });
+  await generate.click();
+  await expect(studio.getByRole('status')).toHaveText('Placeholdr sedang memproses gambar…');
+  await studio.getByRole('button', { name: 'Batalkan' }).click();
+  await expect(studio.getByText(/Penantian dihentikan/)).toBeVisible();
+  await expect(generate).toBeDisabled();
+  await page.clock.fastForward(5500);
+  await expect(generate).toBeEnabled();
+  await expect(page.waitForRequest('https://placeholdr.dev/**', { timeout: 950 })).rejects.toThrow();
+  expect(requests).toBe(1);
+
+  authorised = false;
+  await generate.click();
+  await expect(studio.getByRole('alert')).toContainText('Akses Prompt AI tidak tersedia.');
+  await expect(studio.getByRole('button', { name: 'Unduh hasil AI' })).toHaveCount(0);
+  expect(requests).toBe(1);
+});
+
+test('Placeholder Classic remains available when the Prompt provider is disabled', async ({ page }) => {
+  await page.route('**/api/tools/placeholder-studio', route =>
+    route.fulfill({ json: { allowed: true, promptAvailable: false } }));
+  const studio = await open(page, 'placeholder-studio');
+  await studio.getByRole('button', { name: 'Prompt AI' }).click();
+  await expect(studio.getByRole('status')).toHaveText('Prompt AI belum diaktifkan.');
+  await expect(studio.getByRole('button', { name: 'Buat gambar AI' })).toBeDisabled();
+  await studio.getByRole('button', { name: 'Classic' }).click();
+  await expect(studio.getByRole('button', { name: 'Unduh PNG' })).toBeEnabled();
+});
+
+
+test('Placeholder respects provider cooldowns without automatic retry, including across mode changes', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-31T12:00:00Z') });
+  await page.route('**/api/tools/placeholder-studio', route =>
+    route.fulfill({ json: { allowed: true, promptAvailable: true } }));
+  let requests = 0;
+  await page.route('https://placeholdr.dev/**', route => {
+    requests += 1;
+    return route.fulfill({
+      status: requests === 1 ? 503 : 429,
+      contentType: 'image/svg+xml',
+      headers: {
+        'access-control-allow-origin': '*',
+        'access-control-expose-headers': 'Retry-After, X-Placeholder-Limit',
+        'retry-after': '12',
+        ...(requests === 1 ? {} : { 'x-placeholder-limit': 'day' }),
+      },
+      body: '<svg><text>Unavailable</text></svg>',
+    });
+  });
+
+  const studio = await open(page, 'placeholder-studio');
+  const generate = studio.getByRole('button', { name: 'Buat gambar AI' });
+  await studio.getByRole('button', { name: 'Prompt AI' }).click();
+  await studio.getByRole('textbox', { name: 'Prompt', exact: true }).fill('Lingkaran kertas biru');
+  await generate.click();
+  await expect(studio.getByRole('alert')).toHaveText('Placeholdr sedang tidak tersedia.');
+  await expect(generate).toBeDisabled();
+
+  await studio.getByRole('button', { name: 'Classic', exact: true }).click();
+  await studio.getByRole('button', { name: 'Prompt AI' }).click();
+  await expect(generate).toBeDisabled();
+  await page.clock.fastForward(13_000);
+  await expect(generate).toBeEnabled();
+  expect(requests).toBe(1);
+
+  await generate.click();
+  await expect(studio.getByRole('alert')).toHaveText('Kuota harian Placeholdr tercapai.');
+  await page.clock.fastForward(13_000);
+  await expect(generate).toBeDisabled();
+  expect(requests).toBe(2);
+});
