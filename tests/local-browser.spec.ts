@@ -7,7 +7,7 @@ import { implementedTools } from '../server/tools/manifest';
 test.use({ reducedMotion: 'reduce' });
 async function open(page: Page, id: string) {
   await page.goto('http://127.0.0.1:5173/#/tools/' + id, {waitUntil:'domcontentloaded'});
-  const selector = id === 'auto-trace' ? '.lt-trace' : id === 'image-upscale' ? '.upscale-page' : '.local-tool';
+  const selector = id === 'auto-trace' ? '.lt-trace' : id === 'image-upscale' ? '.upscale-page' : id === 'motion-2d' ? '.motion-studio' : '.local-tool';
   const section = page.locator(selector);
   await expect(section).toBeVisible();
   return section;
@@ -142,6 +142,7 @@ for (const [width,height] of [[320,640],[360,800],[390,844],[412,915],[430,932],
         await page.keyboard.press('Tab');
         if (t.id === 'auto-trace') await expect(section.getByRole('button', { name: t.name })).toBeVisible();
         else if (t.id === 'image-upscale') await expect(section.getByRole('button', { name: 'Perbesar gambar 4×' })).toBeVisible();
+        else if (t.id === 'motion-2d') await expect(section.getByRole('heading', { name: 'Impor karakter' })).toBeVisible();
         else await expect(section.locator('h2')).toHaveText(t.name);
         if (t.id === 'qr-generator') {
           await page.locator('input[name=url]').fill('lunar.tools');
@@ -1293,6 +1294,70 @@ test('Avatar Studio renders and downloads local avatars and round-trips settings
   await page.screenshot({ path: 'artifacts/local/avatar-studio-result-1440.png', fullPage: true });
 });
 
+test('Motion 2D keeps its Asu workspace docked on portrait, landscape and desktop', async ({ page }) => {
+  const { motionFixture } = await import('./motion-2d-fixture');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'motion-2d');
+  const editor = page.getByRole('navigation', { name: 'Editor' });
+  const work = page.locator('.motion-viewport');
+  const drawer = page.getByRole('complementary', { name: 'Panel editor' });
+  const fullBox = async (element: Locator) => {
+    const box = await element.boundingBox();
+    if (!box) throw new Error('Workspace tidak terlihat.');
+    return box;
+  };
+  await expect(page.getByRole('button', { name: 'Buat ekspor' })).toBeDisabled();
+  await page.locator('input[name=assets]').setInputFiles({
+    name: 'character.zip', mimeType: 'application/zip', buffer: await motionFixture(),
+  });
+  const canvas = page.getByLabel('Pratinjau Motion 2D');
+  await expect(canvas).toBeVisible();
+  const handle = page.getByRole('button', { name: 'Perbesar panel' });
+  const before = await fullBox(drawer);
+  const grip = await fullBox(handle);
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y - 210, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'Ciutkan panel' })).toBeVisible();
+  expect((await fullBox(drawer)).height).toBeGreaterThan(before.height);
+  await page.getByRole('button', { name: 'Ciutkan panel' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Buka panel' })).toHaveAttribute('aria-expanded', 'false');
+  await editor.getByRole('button', { name: 'Gerak' }).click();
+  await page.getByRole('button', { name: 'Angin', exact: true }).click();
+  await expect(page.getByRole('slider', { name: 'Intensitas angin', exact: true })).toHaveValue('1.7');
+  await page.getByRole('button', { name: 'Per bagian' }).click();
+  await page.getByRole('group', { name: 'Bagian karakter' }).getByRole('button', { name: 'Lengan' }).click();
+  await page.getByRole('button', { name: 'Lentur' }).click();
+  await expect(page.getByRole('button', { name: 'Lentur' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /Atur titik/ }).click();
+  await page.getByRole('button', { name: 'Kunci bahu' }).click();
+  await expect(page.getByRole('button', { name: 'Kunci bahu' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Latar', exact: true }).click();
+  await page.getByRole('button', { name: 'Pratinjau transparan' }).click();
+  await expect(work).toHaveAttribute('data-transparent', 'false');
+  await page.getByRole('button', { name: 'Pratinjau transparan' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Tutup' }).click();
+  await page.getByRole('button', { name: 'Per bagian' }).click();
+  await page.getByRole('button', { name: 'Hapus gerak per bagian' }).click();
+  await page.getByRole('button', { name: 'Otomatis' }).click();
+  await page.getByRole('button', { name: 'Santai', exact: true }).click();
+  for (const [width, height] of [[320, 640], [360, 800], [390, 844], [412, 915], [844, 390], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => (await fullBox(work)).height, { message: `Tinggi kanvas pada ${width} px` }).toBeGreaterThan(height * 0.35);
+    const [stageBox, artBox, navBox] = await Promise.all([fullBox(work), fullBox(canvas), fullBox(editor)]);
+    expect(Math.abs(artBox.width / artBox.height - 160 / 180)).toBeLessThan(0.015);
+    expect(navBox.y + navBox.height).toBeLessThanOrEqual(height + 1);
+    expect(width < 580 ? navBox.y >= stageBox.y + stageBox.height : navBox.x >= stageBox.x + stageBox.width - 1).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expectToolSurface(page.locator('.route-workspace'), 'Motion 2D editor ' + width);
+    if (width === 390 || width === 1440) await page.screenshot({
+      path: 'artifacts/local/motion-2d-asu-workspace-' + width + '.png',
+    });
+  }
+});
+
 test('Motion 2D imports a sparse PNG ZIP, edits the rig and exports a transparent loop', async ({ page, context }) => {
   test.setTimeout(90_000);
   const { motionFixture } = await import('./motion-2d-fixture');
@@ -1321,7 +1386,7 @@ test('Motion 2D imports a sparse PNG ZIP, edits the rig and exports a transparen
   const stage = page.getByLabel('Pratinjau Motion 2D');
   const snapshot = () => stage.evaluate((node: HTMLCanvasElement) => node.toDataURL());
   const initial = await snapshot();
-  await page.getByRole('button', { name: 'Rig manual' }).click();
+  await page.getByRole('button', { name: 'Manual', exact: true }).click();
   await chooseMotionLayer(page,'arm');
   await page.getByRole('combobox', { name: 'Titik rig' }).selectOption('target');
   const x = page.getByRole('slider', { name: /^Posisi X/ });
@@ -1330,7 +1395,7 @@ test('Motion 2D imports a sparse PNG ZIP, edits the rig and exports a transparen
   await page.getByRole('slider', { name: /^Posisi Y/ }).fill('143');
   await page.getByRole('slider', { name: 'Posisi putar' }).fill('0.54');
   await expect.poll(snapshot).not.toBe(initial);
-  await page.getByText('Ekspor', { exact: true }).click();
+  await page.getByRole('button', { name: 'Video', exact: true }).click();
   await page.getByRole('combobox', { name: 'Durasi' }).selectOption('4');
   await page.getByRole('combobox', { name: 'Format' }).selectOption('png');
   const make = page.getByRole('button', { name: 'Buat ekspor' });
@@ -1501,8 +1566,14 @@ test.describe('Motion 2D on a touch screen', () => {
       pendingImport.respond();
     }
 
-    await page.getByRole('checkbox', { name: 'Tampilkan layer' }).check();
-    await page.getByText('Ekspor', { exact: true }).tap();
+    await page.getByRole('button', { name: 'Layer', exact: true }).tap();
+    const layerToggles = page.getByRole('button', { name: /^Tampilkan layer/ });
+    await expect(layerToggles).toHaveCount(2);
+    for (const toggle of await layerToggles.all()) {
+      if (await toggle.getAttribute('aria-pressed') === 'false') await toggle.tap();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    }
+    await page.getByRole('button', { name: 'Video', exact: true }).tap();
     await page.getByRole('combobox', { name: 'Durasi' }).selectOption('4');
     await page.getByRole('combobox', { name: 'Format' }).selectOption('png');
     const make = page.getByRole('button', { name: 'Buat ekspor' });
@@ -1642,8 +1713,12 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
     name: 'character.zip', mimeType: 'application/zip', buffer: await motionFixture(),
   });
   await expect(page.getByText('160 × 180 px · 7 layer')).toBeVisible();
+  await page.getByRole('button', { name: 'Manual', exact: true }).click();
   await page.getByText('File rig', { exact: true }).click();
   const saveRig = async () => {
+    await page.getByRole('button', { name: 'Rig', exact: true }).click();
+    const details = page.locator('details').filter({ has: page.getByText('File rig', { exact: true }) });
+    if (await details.getAttribute('open') === null) await details.locator('summary').click();
     const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Simpan rig' }).click()]);
     expect(file.suggestedFilename()).toBe('rig.json');
     return readFile(await file.path());
@@ -1657,7 +1732,9 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   const redo = page.getByRole('button', { name: 'Ulangi', exact: true });
   await expect(undo).toBeDisabled();
   await chooseMotionLayer(page,'arm');
-  await page.getByRole('button', { name: 'Majukan layer' }).click();
+  await page.getByRole('button', { name: 'Layer', exact: true }).click();
+  await page.getByRole('button', { name: 'Ke depan arm' }).click();
+  await page.getByRole('button', { name: 'Rig', exact: true }).click();
   const order = async () => {
     await page.getByRole('button',{name:/^Layer aktif/}).click();
     const names=await page.getByRole('list',{name:'Hasil layer'}).locator('strong').allTextContents();
@@ -1670,7 +1747,7 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   await redo.click();
   expect((await order()).indexOf('arm')).toBeLessThan((await order()).indexOf('face'));
 
-  await page.getByRole('button', { name: 'Rig manual' }).click();
+  await page.getByRole('button', { name: 'Manual', exact: true }).click();
   await page.getByText('Asisten rig', { exact: true }).click();
   await page.getByRole('combobox', { name: 'Tipe layer' }).selectOption('static');
   await page.getByRole('button', { name: 'Terapkan saran rig' }).click();
@@ -1727,7 +1804,7 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   await page.getByRole('button', { name: 'Pasang ulang lengan' }).click();
   await stage.scrollIntoViewIfNeeded();
   await expect(stage).toHaveAttribute('data-zoom', '100');
-  const placementBox = await stage.boundingBox();
+  const placementBox = await stage.locator('.motion-canvas-fit').boundingBox();
   if (!placementBox) throw Error('Area penempatan sendi tidak terlihat.');
   const projectedJoints = [];
   for (const [i, joint] of ['bahu', 'siku', 'pergelangan'].entries()) {
@@ -1768,7 +1845,7 @@ test('Motion 2D edits, saves and restores rig history with pinch, pan and compat
   await expect(page.getByRole('alert')).toContainText('Konfigurasi rig rusak');
   expect((await order()).indexOf('arm')).toBeLessThan((await order()).indexOf('face'));
 
-  await page.getByText('Ekspor', { exact: true }).click();
+  await page.getByRole('button', { name: 'Video', exact: true }).click();
   await page.getByRole('combobox', { name: 'Format' }).selectOption('compatible');
   await page.getByRole('combobox', { name: 'Durasi' }).selectOption('4');
   await page.getByRole('button', { name: 'Buat ekspor' }).click();
@@ -1792,6 +1869,7 @@ test('Motion 2D measures actual preview frames and downloads the Asu benchmark',
     name: 'character.zip', mimeType: 'application/zip', buffer: await motionFixture(),
   });
   await expect(page.getByText('160 × 180 px · 7 layer')).toBeVisible();
+  await page.getByRole('button', { name: 'Video', exact: true }).click();
   await page.getByText('Kinerja pratinjau', { exact: true }).click();
   const start = page.getByRole('button', { name: 'Uji 10 detik' });
   await start.click();
@@ -1825,6 +1903,7 @@ test('Motion 2D searches imported layers by name and part and uses the selection
     name:'character.zip', mimeType:'application/zip', buffer:await motionFixture(),
   });
   await expect(page.getByText('160 × 180 px · 7 layer')).toBeVisible();
+  await page.getByRole('button', { name: 'Manual', exact: true }).click();
   const trigger=page.getByRole('button',{name:/^Layer aktif/});
   await trigger.focus();
   await page.keyboard.press('Enter');
@@ -1845,7 +1924,9 @@ test('Motion 2D searches imported layers by name and part and uses the selection
   await expect(list.getByRole('listitem')).toHaveCount(1);
   await list.getByRole('button',{name:/^arm /}).click();
   await expect(trigger).toHaveText('Layer aktif · arm');
-  await page.getByRole('checkbox',{name:'Tampilkan layer'}).uncheck();
+  await page.getByRole('button', { name: 'Layer', exact: true }).click();
+  await page.getByRole('button', { name: 'Tampilkan layer arm', exact: true }).click();
+  await page.getByRole('button', { name: 'Rig', exact: true }).click();
   await trigger.click();
   await expect(list.getByRole('button',{name:/^arm .*Tersembunyi/})).toHaveAttribute('aria-current','true');
   await page.setViewportSize({width:1440,height:900});
