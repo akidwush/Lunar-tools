@@ -269,7 +269,8 @@ export default function ToolPage() {
   const reuseEdit = compatibleModels(pool.models, 'edit').length > 0;
   const reuseReference = compatibleModels(pool.models, 'reference').length > 0;
 
-  return <section className="local-tool lunar-ai-image" aria-label="Studio Lunar AI Image">
+  return <section className="local-tool lunar-ai-image" aria-labelledby="lai-workspace-title">
+    <h2 id="lai-workspace-title" className="sr-only">Lunar AI Image</h2>
     <div className="lai-workspace">
       <div className="lai-composer">
         <fieldset className="lai-form" disabled={locked || connecting} aria-label="Pengaturan permintaan">
