@@ -1,0 +1,16 @@
+.ocr-preview {
+  background: var(--canvas);
+  border-radius: var(--launch-control-radius);
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 10px;
+}
+.ocr-preview figcaption {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.ocr-text { line-height: 1.6; }
