@@ -6,7 +6,7 @@ import { expectToolSurface } from './tool-ui-assertions';
 const origin = 'http://127.0.0.1:5173';
 const sdkUrl = 'https://js.puter.com/v2/';
 const tool = { id: 'prompt-studio', name: 'Prompt Studio', category_id: 'tools', access_policy: 'member', maintenance: false };
-type ChatCall = { prompt: string; media: string | null; options: { model: string; max_tokens: number; normalize: boolean; stream: boolean } };
+type ChatCall = { prompt: string; media: string | null; options: { model: string; max_tokens: number; normalize: boolean; stream: boolean; refusalFallback: boolean } };
 type Fixture = { calls: ChatCall[]; login: number; finish?: (content: string) => void };
 
 function installSdk() {
@@ -104,7 +104,7 @@ test('member compiles offline, then explicitly applies a Puter draft without ove
   expect(first.media).toBeNull();
   expect(first.prompt).toContain('Pasar pagi');
   expect(first.prompt).not.toContain('PAGI CERAH');
-  expect(first.options).toEqual({ model: 'gemini-3.5-flash-lite', max_tokens: 2400, normalize: true, stream: false });
+  expect(first.options).toEqual({ model: 'gemini-3.5-flash-lite', max_tokens: 2400, normalize: true, stream: false, refusalFallback: false });
 
   const style = page.getByRole('textbox', { name: 'Gaya', exact: true });
   await style.fill('Cat air milik saya');

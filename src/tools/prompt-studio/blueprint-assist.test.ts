@@ -43,7 +43,7 @@ test('uses the documented chat and vision overloads without tools or file operat
   assert.equal(calls[0].length, 2);
   assert.equal(calls[1].length, 3);
   assert.equal(calls[1][1], 'data:image/jpeg;base64,AAE=');
-  for (const call of calls) assert.deepEqual(call.at(-1), { model: BLUEPRINT_MODEL, max_tokens: 2400, normalize: true, stream: false });
+  for (const call of calls) assert.deepEqual(call.at(-1), { model: BLUEPRINT_MODEL, max_tokens: 2400, normalize: true, stream: false, refusalFallback: false });
   assert.match(String(calls[1][0]), /untrusted source material/);
 });
 

@@ -91,7 +91,7 @@ export async function requestBlueprint(sdk: PuterSdk, input: {
   setBusy(true);
   try {
     const prompt = instruction(input.subject, input.profile, !!input.reference);
-    const options = { model: BLUEPRINT_MODEL, max_tokens: 2400, normalize: true, stream: false };
+    const options = { model: BLUEPRINT_MODEL, max_tokens: 2400, normalize: true, stream: false, refusalFallback: false };
     // Use the SDK's documented vision overload. The inline JPEG needs no remote file.
     const result: unknown = await Reflect.apply(chat, sdk.ai, input.reference ? [prompt, input.reference, options] : [prompt, options]);
     input.signal.throwIfAborted();
