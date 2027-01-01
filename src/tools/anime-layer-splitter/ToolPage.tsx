@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
@@ -226,17 +227,17 @@ export default function Layers() {
           </div>
           <label>
             Ukuran PNG
-            <select
+            <LunarSelect
               value={Number(full)}
-              onChange={(e) => {
-                canvas(e.target.value === '1');
+              onValueChange={selectedValue => {
+                canvas(selectedValue === '1');
                 output(undefined);
                 fail('');
               }}
             >
-              <option value="0">Batas layer</option>
-              <option value="1">Kanvas asli</option>
-            </select>
+              <LunarOption value="0">Batas layer</LunarOption>
+              <LunarOption value="1">Kanvas asli</LunarOption>
+            </LunarSelect>
           </label>
           {!busy && !url && file && available.length > 0 && (
             <button type="button" className="primary" onClick={() => {

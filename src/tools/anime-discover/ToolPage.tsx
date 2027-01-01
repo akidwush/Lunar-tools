@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { Bookmark, Link2, Search } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -172,43 +173,43 @@ export default function AnimeDiscover() {
           <div>
             {filters.mode === 'illustrations' ? <>
               <label>Sumber
-                <select aria-label="Sumber" value={filters.provider} onChange={event => {
-                  const provider = event.target.value;
+                <LunarSelect aria-label="Sumber" value={filters.provider} onValueChange={selectedValue => {
+                  const provider = selectedValue;
                   if (provider === 'all' || provider === 'waifu-im' || provider === 'nekosbest') {
                     apply({ ...filters, provider, tag: '', orientation: 'All' });
                   }
                 }}>
-                  <option value="all">Semua sumber</option>
-                  <option value="waifu-im">Waifu.im</option>
-                  <option value="nekosbest">NEKOSBEST</option>
-                </select>
+                  <LunarOption value="all">Semua sumber</LunarOption>
+                  <LunarOption value="waifu-im">Waifu.im</LunarOption>
+                  <LunarOption value="nekosbest">NEKOSBEST</LunarOption>
+                </LunarSelect>
               </label>
               {filters.provider !== 'nekosbest' && <>
                 <label>Tag Waifu.im
-                  <select aria-label="Tag Waifu.im" value={filters.tag} onChange={event => apply({ ...filters, tag: event.target.value })}>
-                    <option value="">Semua tag</option>
-                    {(metadata?.tags ?? []).map(tag => <option key={tag}>{tag}</option>)}
-                  </select>
+                  <LunarSelect aria-label="Tag Waifu.im" value={filters.tag} onValueChange={selectedValue => apply({ ...filters, tag: selectedValue })}>
+                    <LunarOption value="">Semua tag</LunarOption>
+                    {(metadata?.tags ?? []).map(tag => <LunarOption key={tag}>{tag}</LunarOption>)}
+                  </LunarSelect>
                 </label>
                 <label>Orientasi Waifu.im
-                  <select aria-label="Orientasi Waifu.im" value={filters.orientation} onChange={event => {
-                    const orientation = event.target.value;
+                  <LunarSelect aria-label="Orientasi Waifu.im" value={filters.orientation} onValueChange={selectedValue => {
+                    const orientation = selectedValue;
                     if (orientation === 'All' || orientation === 'Portrait' || orientation === 'Landscape' || orientation === 'Square') {
                       apply({ ...filters, orientation });
                     }
                   }}>
-                    <option value="All">Semua orientasi</option>
-                    <option value="Portrait">Potret</option>
-                    <option value="Landscape">Lanskap</option>
-                    <option value="Square">Persegi</option>
-                  </select>
+                    <LunarOption value="All">Semua orientasi</LunarOption>
+                    <LunarOption value="Portrait">Potret</LunarOption>
+                    <LunarOption value="Landscape">Lanskap</LunarOption>
+                    <LunarOption value="Square">Persegi</LunarOption>
+                  </LunarSelect>
                 </label>
               </>}
             </> : <label>Kategori reaksi
-              <select aria-label="Kategori reaksi" value={reactions.some(item => item.name === filters.reaction) ? filters.reaction : reactions[0]?.name ?? 'hug'}
-                onChange={event => apply({ ...filters, reaction: event.target.value })}>
-                {reactions.length ? reactions.map(item => <option key={item.name}>{item.name}</option>) : <option value="hug">Hug</option>}
-              </select>
+              <LunarSelect aria-label="Kategori reaksi" value={reactions.some(item => item.name === filters.reaction) ? filters.reaction : reactions[0]?.name ?? 'hug'}
+                onValueChange={selectedValue => apply({ ...filters, reaction: selectedValue })}>
+                {reactions.length ? reactions.map(item => <LunarOption key={item.name}>{item.name}</LunarOption>) : <LunarOption value="hug">Hug</LunarOption>}
+              </LunarSelect>
             </label>}
           </div>
         </details>

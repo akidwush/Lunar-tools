@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { useMemo, useState } from 'react';
 import { ranges } from './ranges';
 
@@ -65,9 +66,9 @@ export default function PageOrganizer({ count, file, invalidate }: { count: numb
       </label>
       <label>
         Rotasi semua
-        <select name="rotation" value={rotation} onChange={(event) => setRotation(Number(event.target.value))}>
-          {[0, 90, 180, 270].map((angle) => <option key={angle} value={angle}>{angle}°</option>)}
-        </select>
+        <LunarSelect name="rotation" value={rotation} onValueChange={selectedValue => setRotation(Number(selectedValue))}>
+          {[0, 90, 180, 270].map((angle) => <LunarOption key={angle} value={angle}>{angle}°</LunarOption>)}
+        </LunarSelect>
       </label>
       <label>
         Nomor halaman

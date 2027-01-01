@@ -1,3 +1,6 @@
+import { LunarDateTime } from '../components/LunarDateTime';
+import { LunarMediaPreview } from '../components/LunarMediaPreview';
+import { LunarSelect, LunarOption } from '../components/LunarSelect';
 import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
 import {api} from '../auth/client';
 import {dateText} from '../platform/client';
@@ -41,7 +44,7 @@ function Preview({config}:{config:SiteSettings}){
   <h2>Pratinjau website</h2>
   <div className="platform-brand">{config.logo&&<img src={config.logo} width={40} height={40} referrerPolicy="no-referrer" alt=""/>}<strong>{config.name||'Lunartools.my.id'}</strong></div>
   {config.favicon&&<div className="platform-brand"><img src={config.favicon} width={24} height={24} referrerPolicy="no-referrer" alt="Pratinjau favicon"/>Favicon</div>}
-  {config.video?<video src={config.video} poster={config.banner||undefined} controls preload="none"/>:config.banner&&<img src={config.banner} referrerPolicy="no-referrer" alt="Banner"/>}
+  {config.video?<LunarMediaPreview key={config.video} src={config.video} poster={config.banner||undefined} label="Banner video" preload="none"/>:config.banner&&<img src={config.banner} referrerPolicy="no-referrer" alt="Banner"/>}
   {config.maintenance&&<p role="status">{config.maintenanceMessage||'Website sedang maintenance.'}</p>}
   {config.about&&<section><h3>About Developer</h3><p className="platform-copy">{config.about}</p></section>}
   {config.support&&<section><h3>Support Developer</h3><p className="platform-copy">{config.support}</p></section>}
@@ -152,9 +155,9 @@ function Announcements(){
   {editing!==undefined&&<form key={editing?.id??'new'} onSubmit={save} className="platform-stack platform-preview">
    <label>Judul<input name="title" required maxLength={120} defaultValue={editing?.title}/></label>
    <label>Isi pengumuman<textarea name="body" required maxLength={3000} rows={4} defaultValue={editing?.body}/></label>
-   <label>Status<select name="status" defaultValue={editing?.status??'draft'}>{Object.entries(announcementStatus).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-   <div className="admin-form-grid"><label>Mulai (waktu lokal)<input name="start" type="datetime-local" required defaultValue={localTime(editing?.starts_at??new Date().toISOString())}/></label>
-    <label>Berakhir (opsional)<input name="end" type="datetime-local" defaultValue={editing?.ends_at?localTime(editing.ends_at):undefined}/></label></div>
+   <label>Status<LunarSelect name="status" defaultValue={editing?.status??'draft'}>{Object.entries(announcementStatus).map(([key,label])=><LunarOption key={key} value={key}>{label}</LunarOption>)}</LunarSelect></label>
+   <div className="admin-form-grid"><label>Mulai (waktu lokal)<LunarDateTime name="start" required defaultValue={localTime(editing?.starts_at??new Date().toISOString())}/></label>
+    <label>Berakhir (opsional)<LunarDateTime name="end" defaultValue={editing?.ends_at?localTime(editing.ends_at):undefined}/></label></div>
    <div className="admin-form-actions"><button disabled={busy}>Simpan pengumuman</button><button type="button" className="admin-button-secondary" disabled={busy} onClick={()=>edit(undefined)}>Batal</button></div>
   </form>}
   {notice&&<p role="status">{notice}</p>}
@@ -184,16 +187,16 @@ function FeedbackPanel(){
   finally{setBusy(false)}
  }
  return <Card>
-  <label>Filter status<select value={filter} onChange={event=>{setFilter(event.target.value);setPage(1)}}>
-   <option value="">Semua status</option>{Object.entries(feedbackStatus).map(([key,label])=><option key={key} value={key}>{label}</option>)}
-  </select></label>
+  <label>Filter status<LunarSelect value={filter} onValueChange={selectedValue => {setFilter(selectedValue);setPage(1)}}>
+   <LunarOption value="">Semua status</LunarOption>{Object.entries(feedbackStatus).map(([key,label])=><LunarOption key={key} value={key}>{label}</LunarOption>)}
+  </LunarSelect></label>
   {notice&&<p role="status">{notice}</p>}{failure&&<p role="alert" className="admin-error">{failure}</p>}
   {!data?<Load error={error} reload={reload}/>:<>
    {data.items.length?<ul className="platform-list">{data.items.map(item=><li key={item.id}>
     <strong>{item.kind==='bug'?'Laporan bug':'Masukan'}</strong><time dateTime={item.created_at}>{dateText(item.created_at)}</time>
     <p className="platform-copy">{item.message}</p>
     <form className="platform-inline" key={item.version} onSubmit={event=>void review(item.id,item.version,event)}>
-     <label>Status laporan<select name="status" defaultValue={item.status}>{Object.entries(feedbackStatus).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+     <label>Status laporan<LunarSelect name="status" defaultValue={item.status}>{Object.entries(feedbackStatus).map(([key,label])=><LunarOption key={key} value={key}>{label}</LunarOption>)}</LunarSelect></label>
      <button disabled={busy}>Simpan status</button>
     </form>
    </li>)}</ul>:<p>Belum ada laporan.</p>}
@@ -208,9 +211,9 @@ function Audit(){
  const [filter,setFilter]=useState('');
  const {data,error,reload}=useResource<Listing<AuditEntry>&{actions:string[]}>('admin/audit?page='+page+(filter?'&action='+encodeURIComponent(filter):''));
  return <Card>
-  <label>Filter aktivitas<select value={filter} onChange={event=>{setFilter(event.target.value);setPage(1)}}>
-   <option value="">Semua aktivitas</option>{Object.entries(auditLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
-  </select></label>
+  <label>Filter aktivitas<LunarSelect value={filter} onValueChange={selectedValue => {setFilter(selectedValue);setPage(1)}}>
+   <LunarOption value="">Semua aktivitas</LunarOption>{Object.entries(auditLabels).map(([key,label])=><LunarOption key={key} value={key}>{label}</LunarOption>)}
+  </LunarSelect></label>
   {!data?<Load error={error} reload={reload}/>:<>
    {data.items.length?<ul className="platform-list">{data.items.map(item=><li key={item.id}>
     <strong>{auditLabels[item.action]??'Aktivitas lain'}</strong><time dateTime={item.created_at}>{dateText(item.created_at)}</time>

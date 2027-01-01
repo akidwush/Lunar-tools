@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { useState, useRef, useEffect } from 'react';
 import { save, Studio, useUrl } from '../shared/Local';
 import { MAX_SECTIONS, MAX_SECTION_CHARS, type Section, type Payload } from './layout';
@@ -106,17 +107,17 @@ export default function AutoPdf() {
           <div className="pair">
             <label>
               Kertas
-              <select name="paperSize">
-                <option>A5</option>
-                <option>A4</option>
-              </select>
+              <LunarSelect name="paperSize" onValueChange={() => show(undefined)}>
+                <LunarOption>A5</LunarOption>
+                <LunarOption>A4</LunarOption>
+              </LunarSelect>
             </label>
             <label>
               Font
-              <select name="fontFamily">
-                <option>Helvetica</option>
-                <option>Times-Roman</option>
-              </select>
+              <LunarSelect name="fontFamily" onValueChange={() => show(undefined)}>
+                <LunarOption>Helvetica</LunarOption>
+                <LunarOption>Times-Roman</LunarOption>
+              </LunarSelect>
             </label>
             <label>
               Ukuran (pt)

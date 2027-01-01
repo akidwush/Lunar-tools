@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { ImagePlus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { save, useUrl } from '../shared/Local';
@@ -135,12 +136,12 @@ export default function SvgToAlightXml() {
             </label>
             <label>
               Mode konversi
-              <select value={options.mode} onChange={(event) => {
-                const mode = MODE_OPTIONS.find((key) => key === event.target.value);
+              <LunarSelect value={options.mode} onValueChange={selectedValue => {
+                const mode = MODE_OPTIONS.find((key) => key === selectedValue);
                 if (mode) edit({ mode });
               }}>
-                {MODE_OPTIONS.map((id) => <option key={id} value={id}>{MODES[id]}</option>)}
-              </select>
+                {MODE_OPTIONS.map((id) => <LunarOption key={id} value={id}>{MODES[id]}</LunarOption>)}
+              </LunarSelect>
             </label>
             {options.mode === 'small-patch-cleanup' && <label>
               Ambang patch (% luas kanvas)

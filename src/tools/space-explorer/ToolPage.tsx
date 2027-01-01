@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { useEffect, useRef, useState } from 'react';
 import { Studio } from '../shared/Local';
 import './styles.css';
@@ -70,12 +71,12 @@ export default function SpaceExplorer() {
     <Studio title="Space Explorer">
       <form onSubmit={(event) => { event.preventDefault(); void load(1); }}>
         <label>Misi Mars
-          <select value={mission} onChange={(event) => {
-            const value = event.target.value;
+          <LunarSelect value={mission} onValueChange={selectedValue => {
+            const value = selectedValue;
             if (isMission(value)) { cancel(); setMission(value); setGallery(undefined); setError(''); }
           }}>
-            {Object.entries(missions).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-          </select>
+            {Object.entries(missions).map(([value, name]) => <LunarOption key={value} value={value}>{name}</LunarOption>)}
+          </LunarSelect>
         </label>
         {pending ? <button type="button" onClick={cancel}>Batalkan</button> : <button className="primary" type="submit">Buka arsip NASA</button>}
       </form>

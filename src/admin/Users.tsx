@@ -1,5 +1,6 @@
+import { LunarSearch } from '../components/LunarSearch';
+import { LunarDateTime } from '../components/LunarDateTime';
 import {useEffect,useState,type FormEvent} from 'react';
-import {Search} from 'lucide-react';
 import {api} from '../auth/client';
 
 type User={
@@ -67,17 +68,13 @@ export default function Users(){
    </div>
    <p className="admin-membership">Membership: {membership(edit)}</p>
    <label className="admin-toggle"><input type="checkbox" checked={edit.suspended} onChange={event=>setEdit({...edit,suspended:event.target.checked})}/>Suspend pengguna</label>
-   <label>VIP sampai (UTC)<input type="datetime-local" value={edit.vvip_until?new Date(edit.vvip_until).toISOString().slice(0,16):''} onChange={event=>setEdit({...edit,vvip_until:event.target.value?new Date(event.target.value+'Z').toISOString():null})}/></label>
+   <label>VIP sampai (UTC)<LunarDateTime value={edit.vvip_until?new Date(edit.vvip_until).toISOString().slice(0,16):''} onValueChange={value=>setEdit({...edit,vvip_until:value?new Date(value+'Z').toISOString():null})}/></label>
    <div className="admin-form-actions">
     <button type="submit" disabled={busy}>{busy?'Menyimpan...':'Simpan perubahan'}</button>
     <button type="button" className="admin-button-secondary" onClick={()=>setEdit(null)} disabled={busy}>Batal</button>
    </div>
   </form>:<>
-   <label className="admin-search">
-    <Search size={18} aria-hidden="true"/>
-    <span className="admin-visually-hidden">Cari pengguna</span>
-    <input type="search" placeholder="Cari email atau ID Supabase" value={query} onChange={event=>{setLoading(true);setQuery(event.target.value);setPage(1)}}/>
-   </label>
+   <LunarSearch label="Cari pengguna" placeholder="Cari email atau ID Supabase" value={query} onValueChange={value=>{setLoading(true);setQuery(value);setPage(1)}}/>
    <div className="admin-user-list" aria-busy={loading}>
     {loading?<p className="admin-empty">Memuat pengguna...</p>:users.length===0?<p className="admin-empty">{query?'Pengguna tidak ditemukan':'Belum ada pengguna'}</p>:users.map(user=>{
      const protectedAccount=user.id===actor?.user.id||Boolean(user.authority);

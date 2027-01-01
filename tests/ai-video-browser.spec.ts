@@ -1,3 +1,4 @@
+import { chooseLunarOption, lunarOptionLabels } from './lunar-picker';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
@@ -170,7 +171,7 @@ test('image-to-video passes a real first-frame File and only exposes valid Veo o
   const png = await sharp({ create: { width: 120, height: 200, channels: 3, background: '#b8d5c7' } }).png().toBuffer();
   await page.locator('input[type=file]').setInputFiles({ name: 'first.png', mimeType: 'image/png', buffer: png });
   await expect(page.getByAltText('Frame pertama')).toBeVisible();
-  await page.getByLabel('Resolusi').selectOption('1080p');
+  await chooseLunarOption(page.getByLabel('Resolusi'), '1080p');
   await consent(page).check();
   await submit(page).click();
   await expect(page.getByRole('link', { name: 'Unduh video asli' })).toBeVisible();
@@ -178,10 +179,10 @@ test('image-to-video passes a real first-frame File and only exposes valid Veo o
     model: 'togetherai:wan-ai/wan2.7-i2v', size: '1080x1920', reference: { size: png.length, type: 'image/png' },
   });
 
-  await page.getByRole('combobox', { name: 'Model', exact: true }).selectOption('veo-lite');
+  await chooseLunarOption(page.getByRole('combobox', { name: 'Model', exact: true }), 'veo-lite');
   await expect(page.getByRole('combobox', { name: 'Rasio', exact: true })).toHaveCount(0);
   await expect(page.getByRole('combobox', { name: 'Resolusi', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('combobox', { name: 'Durasi', exact: true }).locator('option')).toHaveText(['4 detik', '6 detik', '8 detik']);
+  expect(await lunarOptionLabels(page.getByRole('combobox', { name: 'Durasi', exact: true }))).toEqual(['4 detik', '6 detik', '8 detik']);
   await expect(consent(page)).not.toBeChecked();
   await consent(page).check();
   await submit(page).click();

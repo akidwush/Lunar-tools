@@ -1,3 +1,5 @@
+import { LunarColor } from '../../components/LunarColor';
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { ToolFileInput } from '../shared/tool-file-input';
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
 import { checkTool } from '../../public/catalog';
@@ -808,8 +810,8 @@ export default function Motion2D() {
           <button type="button" aria-pressed={previewTransparent} onClick={() => setPreviewTransparent(!previewTransparent)}>
             <Grid2X2 size={17} aria-hidden="true" />Pratinjau transparan
           </button>
-          <label>Warna latar video<input type="color" value={color} disabled={busy} onChange={(event) => {
-            setColor(event.target.value); setPreviewTransparent(false); setResult(undefined);
+          <label>Warna latar video<LunarColor value={color} disabled={busy} onValueChange={selectedColor => {
+            setColor(selectedColor); setPreviewTransparent(false); setResult(undefined);
           }} /></label>
           <form method="dialog"><button type="submit" className="primary">Tutup</button></form>
         </dialog>
@@ -831,11 +833,11 @@ export default function Motion2D() {
             </div></details>
             <details open><summary>Tubuh, kain &amp; aksesori</summary><div className="motion-fields">{sliders(controls[2])}</div></details>
             <details open><summary>Wajah &amp; mata</summary><div className="motion-fields">
-              <label>Ekspresi<select value={options.expression ?? 'neutral'}
-                onChange={(event) => changeOptions({ expression: event.target.value })}>
-                <option value="neutral">Netral</option><option value="happy">Gembira</option>
-                <option value="surprised">Terkejut</option><option value="sleepy">Mengantuk</option>
-              </select></label>
+              <label>Ekspresi<LunarSelect value={options.expression ?? 'neutral'}
+                onValueChange={selectedValue => changeOptions({ expression: selectedValue })}>
+                <LunarOption value="neutral">Netral</LunarOption><LunarOption value="happy">Gembira</LunarOption>
+                <LunarOption value="surprised">Terkejut</LunarOption><LunarOption value="sleepy">Mengantuk</LunarOption>
+              </LunarSelect></label>
               {sliders(controls[3])}
               <label className="motion-check"><input type="checkbox" checked={options.blink ?? true}
                 onChange={(event) => changeOptions({ blink: event.target.checked })} />Kedip mata</label>
@@ -865,13 +867,13 @@ export default function Motion2D() {
                       onClick={() => moveLayer(item.id, -1)}><ArrowUp size={16} aria-hidden="true" /></button>
                     <button type="button" disabled={busy || index === rig.layers.length - 1} aria-label={'Ke depan ' + asset.name}
                       onClick={() => moveLayer(item.id, 1)}><ArrowDown size={16} aria-hidden="true" /></button>
-                    <select disabled={busy} aria-label={'Jenis ' + asset.name} value={item.role}
-                      onChange={(event) => {
-                        const role = event.target.value;
+                    <LunarSelect disabled={busy} aria-label={'Jenis ' + asset.name} value={item.role}
+                      onValueChange={selectedValue => {
+                        const role = selectedValue;
                         if (isRole(role) && role !== item.role) changeRole(item.id, role);
                       }}>
-                      {roles.map((role) => <option key={role} value={role}>{roleLabels[role]}</option>)}
-                    </select>
+                      {roles.map((role) => <LunarOption key={role} value={role}>{roleLabels[role]}</LunarOption>)}
+                    </LunarSelect>
                   </li>;
                 })}
               </ol>
@@ -956,21 +958,21 @@ export default function Motion2D() {
                 </div>
                 <div className="motion-fields">
                   <label>Tipe layer
-                    <select value={layer.role} onChange={(event) => {
-                      const role = event.target.value;
+                    <LunarSelect value={layer.role} onValueChange={selectedValue => {
+                      const role = selectedValue;
                       if (!isRole(role)) return;
                       if (role !== layer.role) changeRole(selected, role);
                     }}>
-                      {roles.map((role) => <option key={role}>{role}</option>)}
-                    </select>
+                      {roles.map((role) => <LunarOption key={role}>{role}</LunarOption>)}
+                    </LunarSelect>
                   </label>
                   <label>Ikatan tulang
-                    <select value={layer.bind} onChange={(event) => {
-                      const bind = Number(event.target.value); editLayer((item) => ({ ...item, bind }));
+                    <LunarSelect value={layer.bind} onValueChange={selectedValue => {
+                      const bind = Number(selectedValue); editLayer((item) => ({ ...item, bind }));
                     }}>
-                      <option value="-1">Bobot tubuh</option>
-                      {rig.bones.map((b, i) => <option key={i} value={i}>{b.name}</option>)}
-                    </select>
+                      <LunarOption value="-1">Bobot tubuh</LunarOption>
+                      {rig.bones.map((b, i) => <LunarOption key={i} value={i}>{b.name}</LunarOption>)}
+                    </LunarSelect>
                   </label>
                   <label>Pengaruh mesh
                     <input type="range" min="0" max="1" step="0.01" value={layer.influence} {...editRange('influence')}
@@ -997,34 +999,34 @@ export default function Motion2D() {
                     </label>;
                   })}
                   <label>Titik rig
-                    <select value={pointTrack} onChange={(event) => {
-                      const value = event.target.value;
+                    <LunarSelect value={pointTrack} onValueChange={selectedValue => {
+                      const value = selectedValue;
                       if (value === 'pivot' || value === 'bone' || value === 'joint' || value === 'target' || value === 'eye' || value === 'cloth') setTrack(value);
                     }}>
-                      <option value="pivot">Pivot layer</option><option value="bone">Tulang</option>
-                      <option value="joint" disabled={!layer.chains.length}>Sendi rantai</option>
-                      <option value="target" disabled={layer.role !== 'arm' || !chain}>Pergelangan IK</option>
-                      <option value="eye" disabled={!rig.eyes.length}>Titik mata</option>
-                      {layer.role === 'cloth' && <option value="cloth">Batas kain</option>}
-                    </select>
+                      <LunarOption value="pivot">Pivot layer</LunarOption><LunarOption value="bone">Tulang</LunarOption>
+                      <LunarOption value="joint" disabled={!layer.chains.length}>Sendi rantai</LunarOption>
+                      <LunarOption value="target" disabled={layer.role !== 'arm' || !chain}>Pergelangan IK</LunarOption>
+                      <LunarOption value="eye" disabled={!rig.eyes.length}>Titik mata</LunarOption>
+                      {layer.role === 'cloth' && <LunarOption value="cloth">Batas kain</LunarOption>}
+                    </LunarSelect>
                   </label>
                 </div>
                 {pointTrack === 'bone' && <div className="motion-fields">
                   <label>Tulang aktif
-                    <select value={boneIndex} onChange={(event) => setBoneId(Number(event.target.value))}>
-                      {rig.bones.map((b, i) => <option key={i} value={i}>{b.name}</option>)}
-                    </select>
+                    <LunarSelect value={boneIndex} onValueChange={selectedValue => setBoneId(Number(selectedValue))}>
+                      {rig.bones.map((b, i) => <LunarOption key={i} value={i}>{b.name}</LunarOption>)}
+                    </LunarSelect>
                   </label>
                   {bone && boneIndex > 0 && <label>Tulang induk
-                    <select value={bone.parent} onChange={(event) => {
-                      const parent = Number(event.target.value);
+                    <LunarSelect value={bone.parent} onValueChange={selectedValue => {
+                      const parent = Number(selectedValue);
                       if (!canParent(rig, boneIndex, parent)) return;
                       updateRig((old) => ({ ...old, bones: old.bones.map((item, i) =>
                         i === boneIndex ? { ...item, parent } : item) }));
                     }}>
                       {rig.bones.map((item, i) => canParent(rig, boneIndex, i)
-                        ? <option key={i} value={i}>{item.name}</option> : null)}
-                    </select>
+                        ? <LunarOption key={i} value={i}>{item.name}</LunarOption> : null)}
+                    </LunarSelect>
                   </label>}
                   {bone && boneIndex >= 5 && <button type="button" onClick={() => {
                     const reindex = (i: number) => {
@@ -1047,14 +1049,14 @@ export default function Motion2D() {
                 </div>}
                 {(pointTrack === 'joint' || pointTrack === 'target') && !!layer.chains.length && <div className="motion-fields">
                   <label>Rantai
-                    <select value={chainIndex} onChange={(event) => { setChainId(Number(event.target.value)); setJointId(track === 'target' ? 2 : 0); }}>
-                      {layer.chains.map((_, i) => <option key={i} value={i}>{i + 1}</option>)}
-                    </select>
+                    <LunarSelect value={chainIndex} onValueChange={selectedValue => { setChainId(Number(selectedValue)); setJointId(track === 'target' ? 2 : 0); }}>
+                      {layer.chains.map((_, i) => <LunarOption key={i} value={i}>{i + 1}</LunarOption>)}
+                    </LunarSelect>
                   </label>
                   {pointTrack === 'joint' && <label>Sendi
-                    <select value={jointIndex} onChange={(event) => setJointId(Number(event.target.value))}>
-                      {chain?.map((_, i) => <option key={i} value={i}>{layer.role === 'arm' ? ['Bahu', 'Siku', 'Pergelangan'][i] : i + 1}</option>)}
-                    </select>
+                    <LunarSelect value={jointIndex} onValueChange={selectedValue => setJointId(Number(selectedValue))}>
+                      {chain?.map((_, i) => <LunarOption key={i} value={i}>{layer.role === 'arm' ? ['Bahu', 'Siku', 'Pergelangan'][i] : i + 1}</LunarOption>)}
+                    </LunarSelect>
                   </label>}
                 </div>}
                 {layer.role === 'eye' && activeBox && rig.eyes.length < 2 && <button type="button" onClick={() => {
@@ -1083,9 +1085,9 @@ export default function Motion2D() {
                   </div>
                 </details>}
                 {pointTrack === 'eye' && <label>Mata
-                  <select value={eyeIndex} onChange={(event) => setEyeId(Number(event.target.value))}>
-                    {rig.eyes.map((_, i) => <option key={i} value={i}>{i + 1}</option>)}
-                  </select>
+                  <LunarSelect value={eyeIndex} onValueChange={selectedValue => setEyeId(Number(selectedValue))}>
+                    {rig.eyes.map((_, i) => <LunarOption key={i} value={i}>{i + 1}</LunarOption>)}
+                  </LunarSelect>
                 </label>}
                 {(layer.role === 'frontHair' || layer.role === 'backHair') && activeBox && <div className="motion-row">
                   <button type="button" disabled={layer.chains.length >= 8} onClick={() => {
@@ -1168,36 +1170,36 @@ export default function Motion2D() {
           {panel === 'video' && <fieldset disabled={busy} className="motion-fields">
             <h2>Pengaturan ekspor</h2>              <div className="motion-fields">
                 <label>Format
-                  <select value={format} onChange={(event) => {
-                    const value = event.target.value;
+                  <LunarSelect value={format} onValueChange={selectedValue => {
+                    const value = selectedValue;
                     if (value !== 'webm' && value !== 'mp4' && value !== 'png' && value !== 'compatible') return;
                     setFormat(value); setResult(undefined);
                     if ((value === 'mp4' || value === 'compatible') && exportBg === 'clear') setExportBg('solid');
                   }}>
-                    {Object.entries(media).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
-                  </select>
+                    {Object.entries(media).map(([value, title]) => <LunarOption key={value} value={value}>{title}</LunarOption>)}
+                  </LunarSelect>
                 </label>
                 <label>Latar ekspor
-                  <select value={exportBg} onChange={(event) => { setExportBg(event.target.value); setResult(undefined); }}>
-                    <option value="clear" disabled={format === 'mp4' || format === 'compatible'}>Transparan</option>
-                    <option value="solid">Warna pilihan</option><option value="chroma">Hijau · Chroma Key</option>
-                  </select>
+                  <LunarSelect value={exportBg} onValueChange={selectedValue => { setExportBg(selectedValue); setResult(undefined); }}>
+                    <LunarOption value="clear" disabled={format === 'mp4' || format === 'compatible'}>Transparan</LunarOption>
+                    <LunarOption value="solid">Warna pilihan</LunarOption><LunarOption value="chroma">Hijau · Chroma Key</LunarOption>
+                  </LunarSelect>
                 </label>
                 <label>Durasi
-                  <select value={options.duration ?? 5} onChange={(event) => changeOptions({ duration: Number(event.target.value) })}>
-                    {[4, 5, 6].map((seconds) => <option key={seconds} value={seconds}>{seconds} detik</option>)}
-                  </select>
+                  <LunarSelect value={options.duration ?? 5} onValueChange={selectedValue => changeOptions({ duration: Number(selectedValue) })}>
+                    {[4, 5, 6].map((seconds) => <LunarOption key={seconds} value={seconds}>{seconds} detik</LunarOption>)}
+                  </LunarSelect>
                 </label>
                 <label>FPS
-                  <select value={fps} onChange={(event) => { setFps(Number(event.target.value)); setResult(undefined); }}>
-                    <option value={30}>30 FPS</option><option value={60}>60 FPS</option>
-                  </select>
+                  <LunarSelect value={fps} onValueChange={selectedValue => { setFps(Number(selectedValue)); setResult(undefined); }}>
+                    <LunarOption value={30}>30 FPS</LunarOption><LunarOption value={60}>60 FPS</LunarOption>
+                  </LunarSelect>
                 </label>
                 <label>Resolusi ekspor
-                  <select value={limit} onChange={(event) => { setLimit(Number(event.target.value)); setResult(undefined); }}>
-                    <option value={4096}>Ukuran asli</option><option value={2048}>Maks. 2048 px</option>
-                    <option value={1080}>Maks. 1080 px</option>
-                  </select>
+                  <LunarSelect value={limit} onValueChange={selectedValue => { setLimit(Number(selectedValue)); setResult(undefined); }}>
+                    <LunarOption value={4096}>Ukuran asli</LunarOption><LunarOption value={2048}>Maks. 2048 px</LunarOption>
+                    <LunarOption value={1080}>Maks. 1080 px</LunarOption>
+                  </LunarSelect>
                 </label>
               </div>
             <details>

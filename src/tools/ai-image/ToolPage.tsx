@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { ChevronDown, Download, Expand, ImagePlus, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { checkTool } from '../../public/catalog';
@@ -52,7 +53,7 @@ function Select({ label, value, onChange, children, compact = false }: {
   label: string; value: string; onChange: (value: string) => void; children: React.ReactNode; compact?: boolean;
 }) {
   return <label className="lai-select"><span className={compact ? 'sr-only' : undefined}>{label}</span>
-    <span className="lai-select-field"><select aria-label={label} value={value} onChange={event => onChange(event.target.value)}>{children}</select><ChevronDown size={16} aria-hidden="true"/></span>
+    <LunarSelect aria-label={label} value={value} onValueChange={onChange}>{children}</LunarSelect>
   </label>;
 }
 
@@ -280,7 +281,7 @@ export default function ToolPage() {
               const next = modeList.find(key => key === value);
               if (next && next !== mode) changeMode(next);
             }}>
-              {modeList.map(key => <option key={key} value={key}>{modes[key]}</option>)}
+              {modeList.map(key => <LunarOption key={key} value={key}>{modes[key]}</LunarOption>)}
             </Select>
           </div>
           <textarea id="lai-prompt" ref={editor} value={prompt} maxLength={MAX_PROMPT} rows={5}
@@ -329,22 +330,22 @@ export default function ToolPage() {
             </summary>
             <div className="lai-settings">
               <Select label="Model" value={model?.id ?? ''} onChange={value => { setSelection(value); setQuality(''); }}>
-                {!choices.length && <option value="">Tidak ada model kompatibel</option>}
-                {choices.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+                {!choices.length && <LunarOption value="">Tidak ada model kompatibel</LunarOption>}
+                {choices.map(item => <LunarOption key={item.id} value={item.id}>{item.label}</LunarOption>)}
               </Select>
               {model && <>
                 <Select label="Rasio" value={selectedRatio} onChange={value => {
                   const valid = model.ratios.find(item => item === value);
                   if (valid) setRatio(valid);
-                }}>{model.ratios.map(item => <option key={item}>{item}</option>)}</Select>
+                }}>{model.ratios.map(item => <LunarOption key={item}>{item}</LunarOption>)}</Select>
                 {model.qualities.length > 1 && <Select label={model.qualityOption === 'output_megapixels' ? 'Megapiksel' : 'Kualitas'}
                   value={selectedQuality ?? ''} onChange={setQuality}>
-                  {model.qualities.map(item => <option key={item}>{item}</option>)}
+                  {model.qualities.map(item => <LunarOption key={item}>{item}</LunarOption>)}
                 </Select>}
               </>}
               <Select label="Gaya" value={style} onChange={setStyle}>
-                <option value="">Tanpa gaya</option>
-                {styles.map(([label, suffix]) => <option key={label} value={suffix}>{label}</option>)}
+                <LunarOption value="">Tanpa gaya</LunarOption>
+                {styles.map(([label, suffix]) => <LunarOption key={label} value={suffix}>{label}</LunarOption>)}
               </Select>
             </div>
           </details>

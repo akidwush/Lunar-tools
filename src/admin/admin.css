@@ -168,19 +168,8 @@
   position: relative;
   display: block;
 }
-.admin-core .admin-select-wrap select {
-  appearance: none;
-  padding-right: 37px;
-  cursor: pointer;
-}
-.admin-select-wrap svg {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--admin-muted);
-  pointer-events: none;
-}
+
+
 .admin-tool-list,
 .admin-user-list {
   display: grid;

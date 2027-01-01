@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { lazy, Suspense, useState, type ChangeEvent } from 'react';
 import { Copy, save, Studio } from '../shared/Local';
 import {
@@ -62,20 +63,20 @@ export default function PromptStudio() {
         }} />
       </Suspense>}
       <div className="pair">
-        <label>Profil<select value={profile} onChange={(event) => {
-          const value = event.target.value;
+        <label>Profil<LunarSelect value={profile} onValueChange={selectedValue => {
+          const value = selectedValue;
           const preset = (Object.keys(profiles) as Profile[]).find((key) => key === value);
           if (preset) { setProfile(preset); clearResult(); }
         }}>
-          {Object.entries(profiles).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
-        </select></label>
-        <label>Rasio aspek<select value={ratio} onChange={(event) => {
-          setRatio(aspectRatios.find((value) => value === event.target.value) ?? '');
+          {Object.entries(profiles).map(([key, value]) => <LunarOption key={key} value={key}>{value.label}</LunarOption>)}
+        </LunarSelect></label>
+        <label>Rasio aspek<LunarSelect value={ratio} onValueChange={selectedValue => {
+          setRatio(aspectRatios.find((value) => value === selectedValue) ?? '');
           clearResult();
         }}>
-          <option value="">Otomatis</option>
-          {aspectRatios.map((value) => <option key={value}>{value}</option>)}
-        </select></label>
+          <LunarOption value="">Otomatis</LunarOption>
+          {aspectRatios.map((value) => <LunarOption key={value}>{value}</LunarOption>)}
+        </LunarSelect></label>
       </div>
       <fieldset className="pair">
         <legend>Visual</legend>

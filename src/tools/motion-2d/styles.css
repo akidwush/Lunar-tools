@@ -243,7 +243,7 @@
 .motion-fields { margin: 0; }
 .motion-fields fieldset { margin-inline: 0; }
 .motion-fields label:not(.motion-check) { display: grid; gap: 3px; min-width: 0; font-size: .86rem; }
-.motion-fields :is(select, input[type='search']) { width: 100%; }
+.motion-fields :is([data-lunar-select], input[type='search']) { width: 100%; }
 .motion-heading { justify-content: space-between; }
 .route-workspace .motion-fields .motion-range {
   display: grid;
@@ -284,7 +284,7 @@
 .motion-layer-choices [aria-current='true'] small, .motion-layers [aria-pressed='true'] small { color: inherit; }
 .motion-layers li { grid-template-columns: 44px minmax(0, 1fr) 44px 44px; }
 .route-workspace .motion-layers li > button:not(.motion-layer-name) { padding: 0; }
-.motion-layers select { grid-column: 2 / -1; }
+.motion-layers [data-lunar-select] { grid-column: 2 / -1; }
 .motion-row { flex-wrap: wrap; }
 .motion-row button { flex: 1 1 auto; }
 .motion-parts { display: flex; gap: 5px; overflow-x: auto; }

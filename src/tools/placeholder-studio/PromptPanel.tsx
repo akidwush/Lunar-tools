@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { checkTool } from '../../public/catalog';
 import { extensions, validateOutput, type PreparedImage } from '../ai-image/core/image-files';
@@ -152,9 +153,9 @@ export default function PromptPanel({ input, update }: {
         <summary>Bagikan hasil</summary>
         <div className="pair">
           <label>Format salinan
-            <select value={share} onChange={event => setShare(event.target.value)}>
-              {[...(shareValues?.keys() ?? [])].map(format => <option key={format}>{format}</option>)}
-            </select>
+            <LunarSelect value={share} onValueChange={selectedValue => setShare(selectedValue)}>
+              {[...(shareValues?.keys() ?? [])].map(format => <LunarOption key={format}>{format}</LunarOption>)}
+            </LunarSelect>
           </label>
           <Copy value={shareValues?.get(share) ?? result.url} />
         </div>
@@ -177,13 +178,13 @@ export default function PromptPanel({ input, update }: {
         <p id="placeholder-prompt-count">{characters} / {PROMPT_CHARACTER_LIMIT} karakter</p>
         <p id="placeholder-prompt-provider">Placeholdr menyimpan prompt dan gambar lewat URL publik. Jangan masukkan data pribadi atau rahasia.</p>
         <label>Ukuran
-          <select value={preset} onChange={event => {
-            const next = presets.find(item => item.id === event.target.value);
+          <LunarSelect value={preset} onValueChange={selectedValue => {
+            const next = presets.find(item => item.id === selectedValue);
             if (next) update({ ...input, width: next.width, height: next.height });
           }}>
-            <option value="">Kustom</option>
-            {presets.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-          </select>
+            <LunarOption value="">Kustom</LunarOption>
+            {presets.map(item => <LunarOption key={item.id} value={item.id}>{item.label}</LunarOption>)}
+          </LunarSelect>
         </label>
         <div className="pair">
           <label>Lebar (px)
@@ -195,14 +196,14 @@ export default function PromptPanel({ input, update }: {
               onChange={event => update({ ...input, height: Number(event.target.value) })} />
           </label>
           <label>Gaya
-            <select value={input.style} onChange={event => update({ ...input, style: event.target.value })}>
-              {Object.entries(PROMPT_STYLES).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-            </select>
+            <LunarSelect value={input.style} onValueChange={selectedValue => update({ ...input, style: selectedValue })}>
+              {Object.entries(PROMPT_STYLES).map(([value, name]) => <LunarOption key={value} value={value}>{name}</LunarOption>)}
+            </LunarSelect>
           </label>
           <label>Seed
-            <select value={input.seed} onChange={event => update({ ...input, seed: Number(event.target.value) })}>
-              {PROMPT_SEEDS.map(seed => <option key={seed} value={seed}>{seed}</option>)}
-            </select>
+            <LunarSelect value={input.seed} onValueChange={selectedValue => update({ ...input, seed: Number(selectedValue) })}>
+              {PROMPT_SEEDS.map(seed => <LunarOption key={seed} value={seed}>{seed}</LunarOption>)}
+            </LunarSelect>
           </label>
         </div>
         <button type="button" onClick={() => {

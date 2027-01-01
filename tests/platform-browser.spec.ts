@@ -1,3 +1,4 @@
+import { chooseLunarOption } from './lunar-picker';
 import {expect,test,type BrowserContext,type Page} from '@playwright/test';
 
 const origin=process.env.LUNAR_PLATFORM_TEST_ORIGIN??'http://127.0.0.1:5173';
@@ -139,10 +140,11 @@ test('owner publishes site content and scheduled notices, reviews feedback and r
  await panel(page,'Pengumuman');
  for(const [title,start,status] of [[notice,'2020-01-01T00:00','active'],['Pengumuman masa depan','2099-01-01T00:00','active'],['Draf uji','2020-01-01T00:00','draft']]){
   await page.getByRole('button',{name:'Buat pengumuman'}).click();
+  await expect(page.locator('input[type=datetime-local]:visible,select:visible')).toHaveCount(0);
   await page.getByLabel('Judul').fill(title);
   await page.getByLabel('Isi pengumuman').fill('Isi '+title);
   await page.getByLabel('Mulai (waktu lokal)').fill(start);
-  await page.getByRole('combobox',{name:'Status',exact:true}).selectOption(status);
+  await chooseLunarOption(page.getByRole('combobox',{name:'Status',exact:true}), status);
   await page.getByRole('button',{name:'Simpan pengumuman'}).click();
   await expect(page.getByRole('status').filter({hasText:'Pengumuman disimpan.'})).toBeVisible();
  }
@@ -178,25 +180,25 @@ test('owner publishes site content and scheduled notices, reviews feedback and r
  await visitor.setViewportSize({width:390,height:844});
  await visitor.screenshot({path:'artifacts/platform/announcement-unread-390.png',fullPage:true});
  await page.getByRole('button',{name:notice+' · Aktif'}).click();
- await page.getByRole('combobox',{name:'Status',exact:true}).selectOption('archived');
+ await chooseLunarOption(page.getByRole('combobox',{name:'Status',exact:true}), 'archived');
  await page.getByRole('button',{name:'Simpan pengumuman'}).click();
  await expect(page.getByRole('status').filter({hasText:'Pengumuman disimpan.'})).toBeVisible();
  await visitor.reload();
  await expect(visitor.getByText('Belum ada pengumuman aktif.')).toBeVisible();
  await visitor.goto(origin+'/#/feedback');
- await visitor.getByRole('combobox',{name:'Jenis',exact:true}).selectOption('bug');
+ await chooseLunarOption(visitor.getByRole('combobox',{name:'Jenis',exact:true}), 'bug');
  await visitor.getByLabel('Pesan').fill(message);
  await visitor.getByRole('button',{name:'Kirim laporan'}).click();
  await expect(visitor.getByRole('status')).toHaveText('Laporan diterima.');
  await panel(page,'Laporan Pengguna');
  await expect(page.getByText(message)).toBeVisible();
- await page.getByRole('combobox',{name:'Status laporan',exact:true}).selectOption('resolved');
+ await chooseLunarOption(page.getByRole('combobox',{name:'Status laporan',exact:true}), 'resolved');
  await page.getByRole('button',{name:'Simpan status'}).click();
  await expect(page.getByRole('status').filter({hasText:'Status laporan disimpan.'})).toBeVisible();
- await page.getByRole('combobox',{name:'Filter status',exact:true}).selectOption('resolved');
+ await chooseLunarOption(page.getByRole('combobox',{name:'Filter status',exact:true}), 'resolved');
  await expect(page.getByText(message)).toBeVisible();
  await panel(page,'Log Audit');
- await page.getByRole('combobox',{name:'Filter aktivitas',exact:true}).selectOption('website.save');
+ await chooseLunarOption(page.getByRole('combobox',{name:'Filter aktivitas',exact:true}), 'website.save');
  await expect(page.getByText('website',{exact:true}).last()).toBeVisible();
  await expect(page.getByText('private_fixture_token')).toHaveCount(0);
  for(const width of [360,390,412,1440]){

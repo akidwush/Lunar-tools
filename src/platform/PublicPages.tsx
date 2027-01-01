@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../components/LunarSelect';
 import {useEffect,useState,type FormEvent} from 'react';
 import {api} from '../auth/client';
 import type {Catalog} from '../public/catalog';
@@ -51,7 +52,7 @@ export function PublicFeedback(){
   catch(error){setStatus(error instanceof Error&&error.message==='RATE_LIMITED'?'limited':'error')}
  }
  return <form className="route-card vision-glass platform-stack" onSubmit={send}>
-  <label>Jenis<select name="kind"><option value="feedback">Masukan</option><option value="bug">Laporan bug</option></select></label>
+  <label>Jenis<LunarSelect name="kind"><LunarOption value="feedback">Masukan</LunarOption><LunarOption value="bug">Laporan bug</LunarOption></LunarSelect></label>
   <label>Pesan<textarea required minLength={10} maxLength={2000} name="message" rows={6}/></label>
   <button className="route-item vision-glass" disabled={status==='sending'}>{status==='sending'?'Mengirim…':'Kirim laporan'}</button>
   {status==='sent'&&<p role="status">Laporan diterima.</p>}

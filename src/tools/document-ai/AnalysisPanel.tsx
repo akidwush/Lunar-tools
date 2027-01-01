@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { useEffect, useRef, useState } from 'react';
 import { checkTool } from '../../public/catalog';
 import { usePuterAccount } from '../ai-image/runtime/usePuterAccount';
@@ -99,14 +100,14 @@ export default function AnalysisPanel({ source, current }: { source: DocumentTex
       </div>
       {source.parts.length > 1 && <div className="pair">
         <label>{section} awal
-          <select value={first} onChange={event => { setFirst(Number(event.target.value)); reset(); }}>
-            {source.parts.map(part => <option value={part.id} key={part.id}>{part.id}</option>)}
-          </select>
+          <LunarSelect value={first} onValueChange={selectedValue => { setFirst(Number(selectedValue)); reset(); }}>
+            {source.parts.map(part => <LunarOption value={part.id} key={part.id}>{part.id}</LunarOption>)}
+          </LunarSelect>
         </label>
         <label>{section} akhir
-          <select value={last} onChange={event => { setLast(Number(event.target.value)); reset(); }}>
-            {source.parts.map(part => <option value={part.id} key={part.id}>{part.id}</option>)}
-          </select>
+          <LunarSelect value={last} onValueChange={selectedValue => { setLast(Number(selectedValue)); reset(); }}>
+            {source.parts.map(part => <LunarOption value={part.id} key={part.id}>{part.id}</LunarOption>)}
+          </LunarSelect>
         </label>
       </div>}
       {mode === 'question' && <label>Pertanyaan

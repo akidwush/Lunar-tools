@@ -1,3 +1,4 @@
+import { LunarSelect, LunarOption } from '../../components/LunarSelect';
 import { useEffect, useRef, useState } from 'react';
 import { Studio } from '../shared/Local';
 import { load, field } from './api';
@@ -72,21 +73,21 @@ export default function Bmkg() {
       >
         <label>
           Data
-          <select
+          <LunarSelect
             value={section}
-            onChange={(e) => {
+            onValueChange={selectedValue => {
               cancel();
               set(undefined);
               fail('');
-              choose(e.target.value);
+              choose(selectedValue);
             }}
           >
             {Object.entries(feeds).map(([id, name]) => (
-              <option key={id} value={id}>
+              <LunarOption key={id} value={id}>
                 {name}
-              </option>
+              </LunarOption>
             ))}
-          </select>
+          </LunarSelect>
         </label>
         {section === 'weather' && (
           <label>

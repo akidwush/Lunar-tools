@@ -1,3 +1,4 @@
+import { chooseLunarOption } from './lunar-picker';
 import { test, expect, type Page } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { degrees, PDFDocument, StandardFonts } from 'pdf-lib';
@@ -120,7 +121,7 @@ test('member scans ordinary and rotated PDF pages, previews results, and downloa
   const { outbound, assets } = await openOcr(page);
   const pdf = await fixture();
   await page.locator('input[type=file]').setInputFiles({ name: 'arsip.pdf', mimeType: 'application/pdf', buffer: pdf });
-  await page.getByLabel('Bahasa teks').selectOption('ind+eng');
+  await chooseLunarOption(page.getByLabel('Bahasa teks'), 'ind+eng');
   expect(assets).toEqual([]);
   const start = performance.now();
   await page.getByRole('button', { name: 'Kenali teks' }).click();
@@ -129,10 +130,10 @@ test('member scans ordinary and rotated PDF pages, previews results, and downloa
   console.log('OCR three-page PDF elapsed ms', Math.round(performance.now() - start));
   await expect(page.getByAltText('Pratinjau halaman 1')).toBeVisible();
 
-  await page.getByLabel('Halaman hasil').selectOption('1');
+  await chooseLunarOption(page.getByLabel('Halaman hasil'), '1');
   await expect(result).toHaveValue('RINGKASAN HALAMAN\nROTATED SOURCE');
   await expect(page.getByAltText('Pratinjau halaman 2')).toBeVisible();
-  await page.getByLabel('Halaman hasil').selectOption('2');
+  await chooseLunarOption(page.getByLabel('Halaman hasil'), '2');
   await expect(page.getByText('Teks asli PDF digunakan pada halaman ini.')).toBeVisible();
   await expect(result).toHaveValue('Original searchable text');
 
@@ -174,7 +175,7 @@ test('member scans ordinary and rotated PDF pages, previews results, and downloa
     expect(first.y).toBeLessThan(100);
   }
 
-  await page.getByLabel('Halaman hasil').selectOption('1');
+  await chooseLunarOption(page.getByLabel('Halaman hasil'), '1');
   for (const width of [360, 390, 412, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await expectToolSurface(page.locator('.route-workspace'), 'OCR Intel PDF');

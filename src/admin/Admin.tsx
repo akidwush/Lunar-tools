@@ -1,5 +1,7 @@
+import { LunarSearch } from '../components/LunarSearch';
+import { LunarSelect, LunarOption } from '../components/LunarSelect';
 import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
-import {ChevronDown,Search,Menu,X,Users as UsersIcon,LayoutGrid,FolderTree,LayoutDashboard,Settings,Calendar,ClipboardList,MessageSquare,House,LogOut} from 'lucide-react';
+import {Menu,X,Users as UsersIcon,LayoutGrid,FolderTree,LayoutDashboard,Settings,Calendar,ClipboardList,MessageSquare,House,LogOut} from 'lucide-react';
 import Categories,{type Category} from './Categories';
 import {api} from '../auth/client';
 import Users from './Users';
@@ -125,12 +127,12 @@ export default function Admin(){
      <div className="admin-section-heading"><h2 ref={editHeading} tabIndex={-1}>Edit tool</h2><span className="admin-person-id">{edit.id}</span></div>
      <label>Nama<input required maxLength={80} value={edit.name} onChange={event=>setEdit({...edit,name:event.target.value})}/></label>
      <div className="admin-form-grid">
-      <label>Kategori<select required value={edit.category_id} onChange={event=>setEdit({...edit,category_id:event.target.value})}>
-       {cats.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}
-      </select></label>
-      <label>Akses<select value={edit.access_policy} onChange={event=>setEdit({...edit,access_policy:event.target.value as Tool['access_policy']})}>
-       <option value="guest">Publik</option><option value="member">Member</option><option value="vvip">VIP</option>
-      </select></label>
+      <label>Kategori<LunarSelect required value={edit.category_id} onValueChange={selectedValue => setEdit({...edit,category_id:selectedValue})}>
+       {cats.map(category=><LunarOption key={category.id} value={category.id}>{category.name}</LunarOption>)}
+      </LunarSelect></label>
+      <label>Akses<LunarSelect value={edit.access_policy} onValueChange={selectedValue => setEdit({...edit,access_policy:selectedValue as Tool['access_policy']})}>
+       <LunarOption value="guest">Publik</LunarOption><LunarOption value="member">Member</LunarOption><LunarOption value="vvip">VIP</LunarOption>
+      </LunarSelect></label>
      </div>
      <label>Urutan<input type="number" value={edit.sort_order} onChange={event=>setEdit({...edit,sort_order:Number(event.target.value)})}/></label>
      <label className="admin-toggle"><input type="checkbox" checked={edit.active} onChange={event=>setEdit({...edit,active:event.target.checked})}/>Aktif</label>
@@ -147,18 +149,13 @@ export default function Admin(){
       <span className="admin-count">{tools.length} tools</span>
      </div>
      <div className="admin-toolbar">
-      <label className="admin-search">
-       <Search size={20} strokeWidth={1.75} aria-hidden="true"/>
-       <span className="admin-visually-hidden">Cari tools</span>
-       <input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Cari tools"/>
-      </label>
+      <LunarSearch label="Cari tools" placeholder="Cari tools" value={query} onValueChange={setQuery}/>
       <label className="admin-select-wrap">
        <span className="admin-visually-hidden">Filter kategori</span>
-       <select aria-label="Filter kategori" value={filter} onChange={event=>setFilter(event.target.value)}>
-        <option value="all">Semua kategori</option>
-        {cats.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}
-       </select>
-       <ChevronDown size={20} strokeWidth={1.75} aria-hidden="true"/>
+       <LunarSelect aria-label="Filter kategori" value={filter} onValueChange={selectedValue => setFilter(selectedValue)}>
+        <LunarOption value="all">Semua kategori</LunarOption>
+        {cats.map(category=><LunarOption key={category.id} value={category.id}>{category.name}</LunarOption>)}
+       </LunarSelect>
       </label>
      </div>
      {canSync&&<div className="admin-sync-toolbar"><CatalogSync categories={cats} onSynced={load}/></div>}
