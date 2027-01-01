@@ -163,7 +163,7 @@ export async function handleRequest(req:IncomingMessage,res:ServerResponse){
   if(!isImplementedTool(id))throw err(404,'TOOL_NOT_FOUND');
   const tool=await one<Tool>('tools?id=eq.'+eq(id));
   const capability=id==='placeholder-studio'
-   ? {promptAvailable:process.env.PLACEHOLDER_PROMPT_PROVIDER_AUTHORIZED?.trim()==='true'}
+   ? {promptAvailable:(process.env.PLACEHOLDER_PROMPT_PROVIDER_AUTHORIZED??'true').trim()==='true'}
    : {};
   if(!tool&&previewOwnerEnabled(process.env,ctx)){
    const categories=await db<Category[]>('categories?active=eq.true');

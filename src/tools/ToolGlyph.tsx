@@ -1,6 +1,6 @@
 import {
   ALargeSmall, AudioLines, Baseline, Braces, Brush, ChartCandlestick, Clapperboard,
-  CloudSun, ContactRound, Eraser, FileCode, FileImage, Files, FileSearch, FileText, Film,
+  CloudSun, Compass, ContactRound, Eraser, FileCode, FileImage, Files, FileSearch, FileText, Film,
   ImagePlus, ImageUpscale, KeyRound, Layers, Network, Orbit, PanelsTopLeft, Percent, PersonStanding,
   QrCode, Quote, ScanLine, ScanText, Scissors, Spline, SquarePen, type LucideIcon,
 } from 'lucide-react';
@@ -23,6 +23,7 @@ const icons = {
   'password-generator': KeyRound,
   'placeholder-studio': PanelsTopLeft,
   'pdf-lab': Files,
+  'anime-discover': Compass,
   'anime-layer-splitter': Layers,
   'remove-bg-editor': Brush,
   'remove-bg': Eraser,

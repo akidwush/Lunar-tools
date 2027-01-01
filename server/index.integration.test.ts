@@ -96,7 +96,7 @@ before(async()=>{
  upstreamPort=await listen(upstream);
  port=await freePort();
  const origin='http://127.0.0.1:'+port;
- child=spawn(process.execPath,[process.env.LUNAR_TEST_ENTRY||'server/index.ts'],{cwd:process.cwd(),env:{...process.env,PORT:String(port),NODE_EXTRA_CA_CERTS:cert,SUPABASE_URL:'https://127.0.0.1:'+upstreamPort,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_SECRET_KEY:'sb_secret_test',APP_ORIGIN:origin,AUTO_TRACE_COLOR_PROVIDER_ENABLED:'false',TRUST_PROXY:'false',PLACEHOLDER_PROMPT_PROVIDER_AUTHORIZED:'false'},stdio:['ignore','pipe','pipe']});
+ child=spawn(process.execPath,[process.env.LUNAR_TEST_ENTRY||'server/index.ts'],{cwd:process.cwd(),env:{...process.env,PORT:String(port),NODE_EXTRA_CA_CERTS:cert,SUPABASE_URL:'https://127.0.0.1:'+upstreamPort,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_SECRET_KEY:'sb_secret_test',APP_ORIGIN:origin,AUTO_TRACE_COLOR_PROVIDER_ENABLED:'false',TRUST_PROXY:'false',PLACEHOLDER_PROMPT_PROVIDER_AUTHORIZED:undefined},stdio:['ignore','pipe','pipe']});
  let errors='';child.stderr?.on('data',(d:Buffer)=>{errors+=String(d)});
  let ready=false;
  for(let i=0;i<70;i++){
@@ -439,6 +439,7 @@ for(const {id,name} of [
  {id:'crypto-market',name:'Crypto Market Scanner'},
  {id:'prompt-studio',name:'Prompt Studio'},
  {id:'ai-image',name:'Lunar AI Image'},
+ {id:'anime-discover',name:'Anime Discover'},
  {id:'ocr-intel',name:'OCR Intel'},
  {id:'ai-video',name:'Lunar AI Video'},
  {id:'document-ai',name:'Document AI'},
@@ -484,7 +485,7 @@ for(const {id,name} of [
  });
 }
 
-test('Placeholder Prompt capability is off by default and protected by tool access', async () => {
+test('Placeholder Prompt uses the public provider by default and is protected by tool access', async () => {
  const original=tool;
  const path='/api/tools/placeholder-studio';
  try {
@@ -494,7 +495,7 @@ test('Placeholder Prompt capability is off by default and protected by tool acce
   assert.equal(Object.hasOwn(await guest.json(),'promptAvailable'),false);
   const member=await call(path,{member:true});
   assert.equal(member.status,200);
-  assert.equal((await member.json()).promptAvailable,false);
+  assert.equal((await member.json()).promptAvailable,true);
   assert.equal((await call(path+'/execute',{member:true,post:true})).status,404);
   tool={...tool,maintenance:true};
   assert.equal((await call(path,{member:true})).status,503);

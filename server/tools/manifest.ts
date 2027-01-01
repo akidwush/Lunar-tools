@@ -21,6 +21,7 @@ export const implementedTools=[
  {id:'password-generator',name:'Password Generator',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'placeholder-studio',name:'Placeholder Studio',mode:'browser-online',contractVersion:1,registration:registration('tools')},
  {id:'pdf-lab',name:'PDF Lab',mode:'offline',contractVersion:1,registration:registration('tools')},
+ {id:'anime-discover',name:'Anime Discover',mode:'browser-online',contractVersion:1,registration:registration('tools')},
  {id:'anime-layer-splitter',name:'Anime Layer Splitter',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'remove-bg-editor',name:'Editor latar',mode:'offline',contractVersion:1,registration:registration('tools')},
  {id:'remove-bg',name:'Remove BG',mode:'hybrid',contractVersion:1,registration:registration('tools')},

@@ -60,6 +60,8 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/tools/image-upscale/config',route=>route.fulfill({json:{available:false,mode:'legacy'}}));
   await page.route('**/api/tools/remove-bg/config',route=>route.fulfill({json:{vectorAiAvailable:false}}));
   await page.route('https://js.puter.com/v2/', route=>route.abort());
+  await page.route('https://api.waifu.im/**', route=>route.abort());
+  await page.route('https://nekos.best/**', route=>route.abort());
 });
 test('Motion Control filters the local directory and opens only the selected external site',async({page,context})=>{
   await page.setViewportSize({width:390,height:844});
