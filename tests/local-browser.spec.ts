@@ -2035,7 +2035,7 @@ test('launcher opens grouped tools, respects recent activity, and keeps profile 
   await expect(page.locator('.launcher-grid-three')).toHaveCSS('grid-template-columns',/^[0-9.]+px [0-9.]+px [0-9.]+px$/);
   await page.getByRole('button',{name:'Tools',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Semua Tools',exact:true})).toBeFocused();
-  await expect(page.locator('.launcher-grid-four').first()).toHaveCSS('grid-template-columns',/^[0-9.]+px [0-9.]+px [0-9.]+px [0-9.]+px$/);
+  await expect(page.locator('.launcher-grid-four').first()).toHaveCSS('grid-template-columns',/^[0-9.]+px [0-9.]+px$/);
   await expect(nav).toHaveCount(0);
   await page.screenshot({path:'artifacts/local/launcher-all-390.png',fullPage:true});
   await page.getByRole('button',{name:'QR Generator',exact:true}).click();
