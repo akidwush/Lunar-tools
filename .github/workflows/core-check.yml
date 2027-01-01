@@ -24,6 +24,7 @@ jobs:
       - run: node --experimental-strip-types --test src/tools/ai-image/tests/*.test.ts
       - run: node --experimental-strip-types --test src/tools/ocr-intel/input.test.ts
       - run: node --experimental-strip-types --test src/tools/ai-video/contracts.test.ts
+      - run: node --experimental-strip-types --test src/tools/document-ai/contracts.test.ts
       - run: docker compose config --quiet
       - run: npx tsc -p tsconfig.tools-server.json
       - run: npx tsc -p tsconfig.server-build.json

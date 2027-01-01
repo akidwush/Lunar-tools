@@ -1,6 +1,6 @@
 import {
   ALargeSmall, AudioLines, Baseline, Braces, Brush, ChartCandlestick, Clapperboard,
-  CloudSun, ContactRound, Eraser, FileCode, FileImage, Files, FileText, Film,
+  CloudSun, ContactRound, Eraser, FileCode, FileImage, Files, FileSearch, FileText, Film,
   ImagePlus, ImageUpscale, KeyRound, Layers, Orbit, PanelsTopLeft, Percent, PersonStanding,
   QrCode, Quote, ScanLine, ScanText, Scissors, Spline, SquarePen, type LucideIcon,
 } from 'lucide-react';
@@ -17,6 +17,7 @@ const icons = {
   'ocr-intel': ScanText,
   'ai-image': ImagePlus,
   'ai-video': Clapperboard,
+  'document-ai': FileSearch,
   'ai-image-detector': FileImage,
   morse: AudioLines,
   'password-generator': KeyRound,

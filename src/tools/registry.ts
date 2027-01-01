@@ -11,6 +11,7 @@ export const toolPages = {
  'ocr-intel':lazy(()=>import('./ocr-intel/ToolPage')),
  'ai-image':lazy(()=>import('./ai-image/ToolPage')),
  'ai-video':lazy(()=>import('./ai-video/ToolPage')),
+ 'document-ai':lazy(()=>import('./document-ai/ToolPage')),
  'ai-image-detector':lazy(()=>import('./ai-image-detector/ToolPage')),
  'morse':lazy(()=>import('./morse/ToolPage')),
  'password-generator':lazy(()=>import('./password-generator/ToolPage')),

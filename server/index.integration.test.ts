@@ -368,6 +368,7 @@ for(const {id,name} of [
  {id:'ai-image',name:'Lunar AI Image'},
  {id:'ocr-intel',name:'OCR Intel'},
  {id:'ai-video',name:'Lunar AI Video'},
+ {id:'document-ai',name:'Document AI'},
 ]){
  test(id+' catalog entry follows registration and owner activation',async()=>{
   const originalCategory=category;
