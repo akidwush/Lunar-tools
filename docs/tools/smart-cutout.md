@@ -26,11 +26,14 @@ Perilaku seleksi mengikuti Smart Cutout di
 [referensi utama](https://github.com/akidwush/dika-nexora-ganteng/blob/db0caaa/assets/js/features/smart-cutout.js)
 dan [referensi kedua](https://github.com/akidwush/Asu-memek-work-bangsat/blob/b520c55/assets/js/features/smart-cutout.js).
 Aplikasi memakai SDK dan model asli tanpa menyalin halaman JavaScript Nexora.
-Kontrol zoom mendukung scroll pada kanvas yang diperbesar. Gesture pinch
-belum dibawa ke Lunar.
+Cubit dua jari untuk memperbesar 1–4× di sekitar titik tengah, lalu geser area yang diperbesar. Slider tetap bisa dikontrol dengan keyboard. Cubit dan geser tidak membuat titik segmentasi. Overlay mask monokrom menunjukkan seleksi tanpa mengubah byte gambar keluaran. [Gesture Asu](https://github.com/akidwush/Asu-memek-work-bangsat/blob/b4b14f40693d3d6e1a02d3061e033a40b8c98e2f/assets/js/features/smart-cutout.js#L218)
 
 Tes Chromium menyalakan bobot dan binary sungguhan, mengirim titik lewat
 UI, membaca dimensi serta alfa PNG, memeriksa mask dan undo, dan
 memastikan tidak ada request luar origin atau upload. Uji unit memeriksa
 penggabungan dan pemetaan crop. Performa serta peak memory pada perangkat
 fisik belum diukur.
+
+Branch `feat/smart-cutout-touch-zoom` berangkat dari `cf6edcc`. `usePinchZoom.ts` menangani gestur dan posisi scroll, `ToolPage.tsx` menyambungkan kontrol yang ada, dan `styles.css` menyesuaikan gestur serta overlay. Tidak ada perubahan engine, bobot, dependency, hak akses, registry, database atau SQL.
+
+TypeScript, build Vite, dua uji mask dan satu uji Chromium dengan MagicTouch nyata lulus lokal. Chromium memeriksa cubit sekitar 2,43×, posisi scroll, tap dan keyboard setelah gestur, serta PNG 288 × 216 dengan alpha objek dan latar yang berbeda. Pemeriksaan surface serta overflow memakai 360, 390, 412, dan 1440 px. Screenshot browser ada di artifact `local/smart-cutout-gesture-390.png` dan `local/smart-cutout-result-{390,1440}.png`. Uji HP fisik belum dilakukan.

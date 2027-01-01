@@ -1,9 +1,11 @@
-import { useState, type ChangeEvent } from 'react';
+import { lazy, Suspense, useState, type ChangeEvent } from 'react';
 import { Copy, save, Studio } from '../shared/Local';
 import {
   aspectRatios, compilePrompt, imageFields, MAX_DESCRIPTION, MAX_EXACT_TEXT, MAX_FIELD,
   motionFields, profiles, type AspectRatio, type Blueprint, type Profile,
 } from './engine';
+
+const BlueprintAssistant = lazy(() => import('./BlueprintAssistant'));
 
 export default function PromptStudio() {
   const [profile, setProfile] = useState<Profile>('universal');
@@ -13,6 +15,7 @@ export default function PromptStudio() {
   const [duration, setDuration] = useState('');
   const [result, setResult] = useState<ReturnType<typeof compilePrompt>>();
   const [error, setError] = useState('');
+  const [assist, setAssist] = useState(false);
   const video = profiles[profile].family === 'video';
 
   function clearResult() {
@@ -43,6 +46,21 @@ export default function PromptStudio() {
       }
     }}>
       {field('subject', 'Subjek', MAX_DESCRIPTION, 3)}
+      <button type="button" aria-expanded={assist} onClick={() => setAssist(open => !open)}>
+        {assist ? 'Tutup bantuan AI' : 'Bantuan AI'}
+      </button>
+      {assist && <Suspense fallback={<p role="status">Memuat bantuan AI…</p>}>
+        <BlueprintAssistant key={profile} blueprint={blueprint} profile={profile} onApply={draft => {
+          setBlueprint(previous => {
+            const next = { ...previous };
+            for (const key of Object.keys(draft) as (keyof Blueprint)[]) {
+              if (!next[key]?.trim()) next[key] = draft[key];
+            }
+            return next;
+          });
+          clearResult();
+        }} />
+      </Suspense>}
       <div className="pair">
         <label>Profil<select value={profile} onChange={(event) => {
           const value = event.target.value;

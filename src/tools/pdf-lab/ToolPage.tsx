@@ -4,6 +4,7 @@ import { Studio, save } from '../shared/Local';
 import type { Options, Output, Input } from './engine';
 import type { Info, Response } from './worker';
 import { ranges } from './ranges';
+import PageOrganizer from './PageOrganizer';
 const modes = {
   merge: 'Gabungkan PDF',
   split: 'Pisahkan PDF',
@@ -106,7 +107,9 @@ export default function Lab() {
       o.targets = groups.flat();
       o.targetAll = !o.targets.length;
       o.order = Array.from(new Set(o.targets));
-      o.rotations = Object.fromEntries(o.order.map((i) => [i, +get('rotation')]));
+      if (mode === 'organize') {
+        o.rotations = Object.fromEntries(o.order.map((i) => [i, (+get('rotation') + +get('page-rotation-' + i)) % 360]));
+      }
       if (mode === 'metadata')
         Object.assign(o, {
           title: get('title'),
@@ -216,31 +219,18 @@ export default function Lab() {
         >
           <fieldset disabled={!!status}>
             {info && <p>{info.count} halaman</p>}
-            {info && ['split', 'organize', 'text', 'watermark'].includes(mode) && (
+            {info && ['split', 'text', 'watermark'].includes(mode) && (
               <label>
-                {mode === 'split'
-                  ? 'Bagian (1-2;3-4)'
-                  : mode === 'organize'
-                    ? 'Urutan halaman (3,1,2)'
-                    : 'Halaman (kosong untuk semua)'}
+                {mode === 'split' ? 'Bagian (1-2;3-4)' : 'Halaman (kosong untuk semua)'}
                 <input
                   name="pages"
                   maxLength={500}
-                  defaultValue={['split', 'organize'].includes(mode) ? '1-' + info.count : ''}
+                  defaultValue={mode === 'split' ? '1-' + info.count : ''}
                 />
               </label>
             )}
-            {mode === 'organize' && (
-              <label>
-                Rotasi
-                <select name="rotation">
-                  {[0, 90, 180, 270].map((n) => (
-                    <option key={n} value={n}>
-                      {n}°
-                    </option>
-                  ))}
-                </select>
-              </label>
+            {mode === 'organize' && info && (
+              <PageOrganizer count={info.count} file={files[0]} invalidate={() => { show([]); fail(''); }} />
             )}
             {mode === 'images' && (
               <div className="pair">

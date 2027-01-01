@@ -8,7 +8,10 @@ export const toolPages = {
  'qr-generator':lazy(()=>import('./qr-generator/ToolPage')),
  'html-video':lazy(()=>import('./html-video/ToolPage')),
  'image-to-png':lazy(()=>import('./image-to-png/ToolPage')),
+ 'ocr-intel':lazy(()=>import('./ocr-intel/ToolPage')),
  'ai-image':lazy(()=>import('./ai-image/ToolPage')),
+ 'ai-video':lazy(()=>import('./ai-video/ToolPage')),
+ 'document-ai':lazy(()=>import('./document-ai/ToolPage')),
  'ai-image-detector':lazy(()=>import('./ai-image-detector/ToolPage')),
  'morse':lazy(()=>import('./morse/ToolPage')),
  'password-generator':lazy(()=>import('./password-generator/ToolPage')),
@@ -30,5 +33,6 @@ export const toolPages = {
  'virus-scan':lazy(()=>import('./virus-scan/ToolPage')),
  'web-encryption':lazy(()=>import('./web-encryption/ToolPage')),
  'space-explorer':lazy(()=>import('./space-explorer/ToolPage')),
+ 'ip-asn-intelligence':lazy(()=>import('./ip-asn-intelligence/ToolPage')),
  'bmkg':lazy(()=>import('./bmkg/ToolPage')),
 } satisfies Record<ToolId,React.LazyExoticComponent<React.ComponentType>>;

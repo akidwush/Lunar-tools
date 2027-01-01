@@ -8,6 +8,7 @@ import { processPixels } from './image-to-png/engine.ts';
 import { convert } from './morse/engine.ts';
 import { generate } from './password-generator/engine.ts';
 import { localSvg } from './placeholder-studio/engine.ts';
+import { buildPromptUrl, countPromptCharacters, PlaceholdrRetryError, requestPromptImage } from './placeholder-studio/prompt-api.ts';
 import { create as editor } from './remove-bg-editor/engine.ts';
 import { ranges } from './pdf-lab/ranges.ts';
 import { run, inspect, type Options } from './pdf-lab/engine.ts';
@@ -291,4 +292,143 @@ test('seeded text-timing starts are stable and word nulls start with their earli
   assert.notDeepEqual(planText('Lunar', { ...settings, seed: 3 }).units.map(({ start }) => start), starts);
   const xml = textXml(plan, settings);
   assert.match(xml, new RegExp(`<nullobj id="9" label="Null 1" parent="8" startTime="${Math.min(...starts)}"`));
+});
+
+const placeholderPrompt = {
+  width: 1024, height: 768, prompt: 'cyberpunk city at night', style: 'anime', seed: 1,
+};
+const pendingPlaceholder = (retryAfter: string) =>
+  new Response('<svg xmlns="http://www.w3.org/2000/svg"><text>Generating…</text></svg>', {
+    status: 202,
+    headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'retry-after': retryAfter },
+  });
+
+test('Placeholder uses current styles, dimensions and Unicode prompt length', () => {
+  assert.equal(
+    buildPromptUrl(placeholderPrompt),
+    'https://placeholdr.dev/1024x768/cyberpunk%20city%20at%20night?style=anime&seed=1',
+  );
+  const url = new URL(buildPromptUrl({
+    ...placeholderPrompt, width: 64, prompt: 'Bentang / laut? #🌊', seed: 3, style: 'digital-art',
+  }));
+  assert.equal(url.origin, 'https://placeholdr.dev');
+  assert.equal(decodeURIComponent(url.pathname), '/64x768/bentang / laut? #🌊');
+  assert.equal(url.searchParams.get('seed'), '3');
+  assert.equal(countPromptCharacters('  e\u0301  🌳 '), 3);
+  assert.equal(countPromptCharacters('a' + '🌊'.repeat(119)), 120);
+  assert.doesNotThrow(() => buildPromptUrl({ ...placeholderPrompt, prompt: 'a' + '🌊'.repeat(119) }));
+  for (const invalid of [
+    { prompt: '' }, { prompt: '..' }, { prompt: '🌊' }, { prompt: 'a' + '🌊'.repeat(120) },
+    { seed: 4 }, { seed: 1.5 }, { style: 'toString' }, { style: 'cartoon' }, { width: 63 }, { height: 2049 },
+  ]) assert.throws(() => buildPromptUrl({ ...placeholderPrompt, ...invalid }));
+});
+
+test('Placeholder honors Retry-After on 202 and repeats the same URL with origin-only referrer', async () => {
+  const waits: number[] = [];
+  const pending: number[] = [];
+  const urls: string[] = [];
+  const data = new Uint8Array([137, 80, 78, 71]);
+  const epoch = Date.parse('2026-12-31T12:00:00Z');
+  let now = epoch;
+  const result = await requestPromptImage(placeholderPrompt, {
+    signal: new AbortController().signal,
+    onPending: retryAt => { pending.push(retryAt); },
+    now: () => now,
+    pause: async ms => { waits.push(ms); now += ms; },
+    request: async (resource, init) => {
+      urls.push(String(resource));
+      assert.equal(init?.method, 'GET');
+      assert.equal(init?.credentials, 'omit');
+      assert.equal(init?.referrerPolicy, 'origin');
+      assert.equal(init?.redirect, 'error');
+      if (urls.length === 1) return pendingPlaceholder('1');
+      if (urls.length === 2) {
+        // Status, not MIME, determines whether the body is a finished result.
+        return new Response(data, {
+          status: 202,
+          headers: { 'content-type': 'image/png', 'retry-after': '12' },
+        });
+      }
+      return new Response(data, { headers: { 'content-type': 'image/png' } });
+    },
+  });
+  assert.equal(result.url, buildPromptUrl(placeholderPrompt));
+  assert.equal(urls.length, 3);
+  assert.ok(urls.every(url => url === result.url));
+  assert.deepEqual(waits, [5000, 12000]);
+  assert.deepEqual(pending, [epoch + 5000, epoch + 17000]);
+  assert.equal(result.blob.type, 'image/png');
+  assert.deepEqual(new Uint8Array(await result.blob.arrayBuffer()), data);
+});
+
+test('Placeholder does not retry daily limits or outages and returns the earliest retry time', async () => {
+  const now = Date.parse('2026-12-31T23:00:00Z');
+  const unavailableUntil = new Date(now + 45_000).toUTCString();
+  for (const [response, expected, message] of [
+    [new Response(null, { status: 429, headers: { 'x-placeholder-limit': 'day', 'retry-after': '10' } }), now + 3_600_000, /Kuota harian/],
+    [new Response(null, { status: 429, headers: { 'x-placeholder-limit': 'minute', 'retry-after': '15' } }), now + 15_000, /Batas permintaan/],
+    [new Response(null, { status: 503, headers: { 'retry-after': unavailableUntil } }), now + 45_000, /tidak tersedia/],
+    [pendingPlaceholder('90'), now + 90_000, /masih memproses/],
+  ] as const) {
+    let calls = 0;
+    await assert.rejects(requestPromptImage(placeholderPrompt, {
+      now: () => now,
+      signal: new AbortController().signal,
+      onPending: () => assert.fail('There must be no automatic poll.'),
+      request: async () => { calls += 1; return response; },
+    }), error => error instanceof PlaceholdrRetryError && error.retryAt === expected && message.test(error.message));
+    assert.equal(calls, 1);
+  }
+});
+
+test('Placeholder rejects oversized or active content and aborts polling', async () => {
+  for (const [response, error] of [
+    [new Response('<svg><script>unsafe</script></svg>', { headers: { 'content-type': 'image/svg+xml' } }), /Format gambar/],
+    [new Response('oversized', { headers: { 'content-type': 'image/png', 'content-length': String(17 * 1024 * 1024) } }), /batas ukuran/],
+  ] as const) {
+    let calls = 0;
+    await assert.rejects(requestPromptImage(placeholderPrompt, {
+      signal: new AbortController().signal,
+      onPending: () => assert.fail('A failed response cannot be polled.'),
+      request: async () => { calls += 1; return response; },
+    }), error);
+    assert.equal(calls, 1);
+  }
+  const controller = new AbortController();
+  let calls = 0;
+  await assert.rejects(requestPromptImage(placeholderPrompt, {
+    signal: controller.signal,
+    onPending: () => controller.abort(),
+    request: async () => { calls += 1; return pendingPlaceholder('5'); },
+  }), { name: 'AbortError' });
+  assert.equal(calls, 1);
+
+});
+
+test('PSD preview snapshots the original bytes and can export after the source is revoked', async () => {
+  const original = Uint8Array.from(psdFixture(undefined, 22));
+  const file = new File([original], 'mobile.psd');
+  let snapshot: ArrayBuffer | undefined;
+  let thumbs = 0;
+  await runJob(file, { preview: true, snapshot: true, indices: [], full: false }, (event) => {
+    if (event.type === 'thumbnail') thumbs++;
+    if (event.type === 'snapshot') {
+      assert.equal(thumbs, 22);
+      snapshot = event.bytes;
+    }
+  });
+  assert.ok(snapshot);
+  assert.deepEqual(new Uint8Array(snapshot), original);
+
+  Object.defineProperty(file, 'arrayBuffer', {
+    value: async () => { throw new DOMException('Document provider unavailable', 'NotReadableError'); },
+  });
+  const options = { preview: false, indices: [0, 21], full: true };
+  await assert.rejects(runJob(file, options, () => {}), /Pilih ulang file dari penyimpanan perangkat/);
+  const archive = await runJob(new File([snapshot], file.name), options, () => {});
+  assert.ok(archive);
+  const entries = await (await import('./motion-2d/core.ts')).unzip(archive);
+  const manifest = JSON.parse(new TextDecoder().decode(entries.get('manifest.json')));
+  assert.deepEqual(manifest.layers.map((layer: { index: number }) => layer.index), [0, 21]);
+  assert.deepEqual(manifest.layers.map((layer: { exportWidth: number }) => layer.exportWidth), [32, 32]);
 });

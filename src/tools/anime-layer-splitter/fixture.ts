@@ -14,14 +14,16 @@ const raw = (v: number[]) => cat(u16(0), Buffer.from(v)),
 const zip = (v: number[]) => cat(u16(2), zlib.deflateSync(Buffer.from(v))),
   pred = (v: number[]) => cat(u16(3), zlib.deflateSync(Buffer.from([v[0], (v[1] - v[0]) & 255])));
 const tag = (key: string, body: Buffer) => cat(str('8BIM' + key), u32(body.length), body);
-export function psdFixture(damage?: 'codec' | 'offset' | 'metadata' | 'truncated') {
+export function psdFixture(damage?: 'codec' | 'offset' | 'metadata' | 'truncated', layerCount?: number) {
   const data = [raw([255, 20]), rle([0, 40]), zip([10, 60]), pred([0, 128])];
   const name = '目/../😀',
     unicode = cat(
       u32(name.length),
       ...Array.from({ length: name.length }, (_, i) => u16(name.charCodeAt(i))),
     );
-  const records = [
+  const side = layerCount === undefined ? 4 : 32;
+  const records: { group?: number; data?: Buffer[]; left?: number; top?: number; opacity: number; hidden?: boolean }[] =
+    layerCount === undefined ? [
     { group: 3, opacity: 255 },
     { group: 3, opacity: 255 },
     { data: damage === 'codec' ? [cat(u16(9), data[0].subarray(2)), ...data.slice(1)] : data, opacity: 127, left: -1, top: 1 },
@@ -29,7 +31,7 @@ export function psdFixture(damage?: 'codec' | 'offset' | 'metadata' | 'truncated
     { group: 2, opacity: 255 },
     { group: 1, opacity: 255, hidden: true },
     { opacity: 255 },
-  ];
+  ] : Array.from({ length: layerCount }, (_, index) => ({ data, opacity: 255, left: index, top: index }));
   const blocks = records.map(({ group, data: channels = [], left = 0, top = 0, opacity, hidden }, index) => {
     const extra = cat(
       u32(damage === 'metadata' && index === 2 ? 99999 : 0),
@@ -58,8 +60,8 @@ export function psdFixture(damage?: 'codec' | 'offset' | 'metadata' | 'truncated
     u16(1),
     Buffer.alloc(6),
     u16(4),
-    u32(4),
-    u32(4),
+    u32(side),
+    u32(side),
     u16(8),
     u16(3),
     u32(0),

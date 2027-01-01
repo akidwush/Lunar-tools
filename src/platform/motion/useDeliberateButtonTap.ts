@@ -4,7 +4,7 @@ type Touch = {id:number;button:HTMLButtonElement;x:number;y:number;moved:boolean
 
 /** Activate a deliberate touch release even when a browser suppresses its compatibility click
  * after a swipe. Keep keyboard, mouse and assistive clicks native. No drag activation. */
-export function useBottomNavigationTap(){
+export function useDeliberateButtonTap(){
   const active=useRef<Touch|null>(null);
   const consumed=useRef<{button:HTMLButtonElement;until:number}|null>(null);
   return (activate:()=>void)=>({

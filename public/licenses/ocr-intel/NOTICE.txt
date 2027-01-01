@@ -1,0 +1,17 @@
+OCR Intel bundles Tesseract.js 7.0.0 and tesseract.js-core 7.0.0.
+Project: https://github.com/naptha/tesseract.js/tree/v7.0.0
+Browser core: https://github.com/naptha/tesseract.js-core
+Both packages are distributed under Apache License 2.0. Their original license
+files are included in this directory. The application ships the upstream
+browser worker and scalar LSTM WebAssembly loader as supplied by those packages.
+
+The English and Indonesian recognition data come from the Tesseract OCR
+tessdata_fast 4.1.0 repository at commit 65727574dfcd264acbb0c3e07860e4e9e9b22185.
+Project: https://github.com/tesseract-ocr/tessdata_fast/tree/65727574dfcd264acbb0c3e07860e4e9e9b22185
+Data license: Apache License 2.0. The original license is included here.
+The copies distributed by Lunar were compressed with gzip -n -9.
+The original traineddata bytes are unchanged after decompression.
+
+SHA-256 of the compressed language assets:
+eng.traineddata.gz  2a66ec904bc0e7657b27e200a874c01e1bc8a58b756cbbaa9afbae736fa50edc
+ind.traineddata.gz  4db3b77cbe739d873721f7ec9af4d7b9b9596e5231e12f70886b891c92f46232

@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { expectToolSurface } from './tool-ui-assertions';
+import { fixtureDimensions, largeRasterCases, paddedRaster } from '../src/tools/ai-image/tests/large-raster-fixture';
 
 const sdkUrl = 'https://js.puter.com/v2/';
 const resultUrl = 'https://images.example.com/lunar-ai-fixture.png';
@@ -8,7 +10,7 @@ const tool = { id: 'ai-image', name: 'Lunar AI Image', category_id: 'tools', acc
 const modelIds = ['gpt-image-2.5-flare', 'gpt-image-2', 'qwen-image', 'leonardo/lucid-origin'];
 const catalog = { categories: [{ id: 'tools', name: 'Tools' }], tools: [tool] };
 type Call = { model: string; prompt: string; count: number; quality?: string; path?: string; ratio: { w: number; h: number } };
-type Fixture = { image: string; models: string[]; signInError?: string; failFirst?: string; unknownUsage?: boolean; failCleanup?: boolean; slow?: boolean };
+type Fixture = { image: string; models: string[]; signInError?: string; failFirst?: string; unknownUsage?: boolean; failCleanup?: boolean; slow?: boolean; readFromRoute?: boolean };
 type FixtureState = { calls: Call[]; deletes: string[]; login: number; discovery: number };
 
 const fixtureImage = sharp(Buffer.from([
@@ -55,6 +57,7 @@ function installFixture(config: Fixture) {
     },
     fs: {
       read: async () => {
+        if (config.readFromRoute) return (await fetch('https://images.example.com/lunar-ai-fixture.png')).blob();
         const bytes = Uint8Array.from(atob(config.image), char => char.charCodeAt(0));
         // Intentionally wrong Content-Type. Lunar must use PNG magic bytes.
         return new Blob([bytes], { type: 'application/octet-stream' });
@@ -67,7 +70,7 @@ function installFixture(config: Fixture) {
   } });
 }
 
-async function setup(page: Page, config: Partial<Fixture> = {}, access?: () => boolean) {
+async function setup(page: Page, { output, ...config }: Partial<Fixture> & { output?: Buffer } = {}, access?: () => boolean) {
   let sdkRequests = 0;
   let accessChecks = 0;
   const png = await fixtureImage;
@@ -83,10 +86,14 @@ async function setup(page: Page, config: Partial<Fixture> = {}, access?: () => b
   });
   await page.route(sdkUrl, route => {
     sdkRequests++;
-    const args: Fixture = { image: png.toString('base64'), models: modelIds, ...config };
+    const args: Fixture = { image: output ? '' : png.toString('base64'), models: modelIds, readFromRoute: !!output, ...config };
     return route.fulfill({ contentType: 'application/javascript', body: `(${installFixture.toString()})(${JSON.stringify(args)})` });
   });
-  await page.route(resultUrl, route => route.fulfill({ contentType: 'image/png', body: png }));
+  await page.route(resultUrl, route => route.fulfill({
+    contentType: output ? 'application/octet-stream' : 'image/png',
+    headers: { 'Access-Control-Allow-Origin': '*' },
+    body: output ?? png,
+  }));
   return { sdkRequests: () => sdkRequests, accessChecks: () => accessChecks };
 }
 
@@ -213,4 +220,55 @@ test('explicit Puter popup errors are safe and do not trigger inference', async 
   await page.getByRole('button', { name: 'Hubungkan Puter' }).click();
   await expect(page.getByRole('alert')).toHaveText(/Jendela Puter diblokir/);
   expect((await state(page)).calls).toHaveLength(0);
+});
+
+async function generateFromCatalog(page: Page, output: Buffer) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setup(page, { output });
+  await page.goto('http://127.0.0.1:5173/');
+  await page.getByRole('button', { name: /^Lunar AI Image/ }).click();
+  await expect(page).toHaveURL(/#\/tools\/ai-image$/);
+  await page.getByRole('button', { name: 'Hubungkan Puter' }).click();
+  await page.getByLabel('Prompt', { exact: true }).fill('Lingkaran di atas kertas biru');
+  await page.getByRole('button', { name: 'Buat gambar', exact: true }).click();
+}
+
+for (const { format, size } of largeRasterCases) {
+  test('AI Image previews and downloads valid large ' + format + ' from Puter', async ({ page }) => {
+    const bytes = await paddedRaster(format, size);
+    await generateFromCatalog(page, bytes);
+
+    const preview = page.getByRole('img', { name: 'Hasil Lunar AI Image', exact: true });
+    await expect(preview).toHaveJSProperty('naturalWidth', fixtureDimensions.width);
+    await expect(preview).toHaveJSProperty('naturalHeight', fixtureDimensions.height);
+    const extension = format === 'jpeg' ? 'jpg' : format;
+    const download = page.getByRole('link', { name: 'Unduh' });
+    const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
+    expect(await file.failure()).toBeNull();
+    expect(file.suggestedFilename()).toBe('lunar-ai-image.' + extension);
+    const path = await file.path();
+    if (!path) throw new Error('File fixture tidak diunduh.');
+    expect((await readFile(path)).equals(bytes)).toBe(true);
+    const observed = await state(page);
+    expect(observed.calls).toHaveLength(1);
+    expect(observed.calls[0].path).toEqual(expect.any(String));
+    expect(observed.deletes).toEqual([observed.calls[0].path]);
+    if (format === 'webp') {
+      await page.screenshot({ path: 'artifacts/ai-image/32-mib-webp-390.png', fullPage: true });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.screenshot({ path: 'artifacts/ai-image/32-mib-webp-1440.png', fullPage: true });
+    }
+  });
+}
+
+test('AI Image still cleans Puter output when dimensions exceed the image budget', async ({ page }) => {
+  const wide = await sharp({ create: { width: 8193, height: 1, channels: 3, background: 'white' } })
+    .png().toBuffer();
+  await generateFromCatalog(page, wide);
+  await expect(page.getByRole('alert')).toHaveText('Dimensi gambar melampaui batas memori perangkat.');
+  await expect(page.getByRole('link', { name: 'Unduh' })).toHaveCount(0);
+  const observed = await state(page);
+  expect(observed.calls).toHaveLength(1);
+  expect(observed.calls[0].path).toEqual(expect.any(String));
+  expect(observed.deletes).toEqual([observed.calls[0].path]);
 });

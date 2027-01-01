@@ -1,0 +1,31 @@
+.ip-asn-form p,
+.ip-asn-report p {
+  margin: 0;
+}
+
+.ip-asn-report {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ip-asn-report :is(h3, dl, dd) { margin: 0; }
+.ip-asn-report dl { display: grid; gap: 8px; }
+.ip-asn-report dl > div {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  background: var(--launch-panel);
+  border-radius: var(--launch-control-radius);
+  padding: 12px;
+}
+.ip-asn-report dt, .ip-asn-form p { color: var(--muted); }
+.ip-asn-report .ip-asn-source {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+}

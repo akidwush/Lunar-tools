@@ -96,7 +96,7 @@ before(async()=>{
  upstreamPort=await listen(upstream);
  port=await freePort();
  const origin='http://127.0.0.1:'+port;
- child=spawn(process.execPath,[process.env.LUNAR_TEST_ENTRY||'server/index.ts'],{cwd:process.cwd(),env:{...process.env,PORT:String(port),NODE_EXTRA_CA_CERTS:cert,SUPABASE_URL:'https://127.0.0.1:'+upstreamPort,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_SECRET_KEY:'sb_secret_test',APP_ORIGIN:origin,AUTO_TRACE_COLOR_PROVIDER_ENABLED:'false',TRUST_PROXY:'false'},stdio:['ignore','pipe','pipe']});
+ child=spawn(process.execPath,[process.env.LUNAR_TEST_ENTRY||'server/index.ts'],{cwd:process.cwd(),env:{...process.env,PORT:String(port),NODE_EXTRA_CA_CERTS:cert,SUPABASE_URL:'https://127.0.0.1:'+upstreamPort,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SUPABASE_SECRET_KEY:'sb_secret_test',APP_ORIGIN:origin,AUTO_TRACE_COLOR_PROVIDER_ENABLED:'false',TRUST_PROXY:'false',PLACEHOLDER_PROMPT_PROVIDER_AUTHORIZED:'false'},stdio:['ignore','pipe','pipe']});
  let errors='';child.stderr?.on('data',(d:Buffer)=>{errors+=String(d)});
  let ready=false;
  for(let i=0;i<70;i++){
@@ -158,6 +158,31 @@ test('Space Explorer uses the same HTTP entitlement and validates before NASA re
   const config=await call('/api/tools/space-explorer/config',{member:true});
   assert.equal(config.status,200);
   assert.equal((await config.json()).provider,'NASA Image and Video Library');
+ }finally{tool=original;}
+});
+
+test('IP and ASN Intelligence uses Member policy and rejects nonpublic input before upstream',async()=>{
+ const original=tool;
+ const path='/api/tools/ip-asn-intelligence';
+ const send=(query:string,member=true)=>fetch('http://127.0.0.1:'+port+path+'/execute',{
+  method:'POST',headers:{origin:'http://127.0.0.1:'+port,'content-type':'application/json',
+   ...(member?{cookie:'__Host-lunar=session-member'}:{})},body:JSON.stringify({query})
+ });
+ try{
+  tool={...tool,id:'ip-asn-intelligence',active:true,access_policy:'member',maintenance:false};
+  assert.equal((await send('AS1205',false)).status,403);
+  assert.equal((await call(path+'/config',{member:true})).status,200);
+  tool.active=false;
+  assert.equal((await send('AS1205')).status,403);
+  tool.active=true;tool.maintenance=true;
+  assert.equal((await send('AS1205')).status,503);
+  tool.maintenance=false;
+  for(let attempt=0;attempt<3;attempt++){
+   const rejected=await send('169.254.169.254');
+   assert.equal(rejected.status,400);
+   assert.equal((await rejected.json()).error,'INVALID_PUBLIC_NETWORK_RESOURCE');
+  }
+  assert.equal((await send('169.254.169.254')).status,429);
  }finally{tool=original;}
 });
 
@@ -366,6 +391,9 @@ for(const {id,name} of [
  {id:'crypto-market',name:'Crypto Market Scanner'},
  {id:'prompt-studio',name:'Prompt Studio'},
  {id:'ai-image',name:'Lunar AI Image'},
+ {id:'ocr-intel',name:'OCR Intel'},
+ {id:'ai-video',name:'Lunar AI Video'},
+ {id:'document-ai',name:'Document AI'},
 ]){
  test(id+' catalog entry follows registration and owner activation',async()=>{
   const originalCategory=category;
@@ -407,3 +435,22 @@ for(const {id,name} of [
   }
  });
 }
+
+test('Placeholder Prompt capability is off by default and protected by tool access', async () => {
+ const original=tool;
+ const path='/api/tools/placeholder-studio';
+ try {
+  tool={...tool,id:'placeholder-studio',name:'Placeholder Studio',access_policy:'member',active:true,maintenance:false};
+  const guest=await call(path);
+  assert.equal(guest.status,403);
+  assert.equal(Object.hasOwn(await guest.json(),'promptAvailable'),false);
+  const member=await call(path,{member:true});
+  assert.equal(member.status,200);
+  assert.equal((await member.json()).promptAvailable,false);
+  assert.equal((await call(path+'/execute',{member:true,post:true})).status,404);
+  tool={...tool,maintenance:true};
+  assert.equal((await call(path,{member:true})).status,503);
+ } finally {
+  tool=original;
+ }
+});
