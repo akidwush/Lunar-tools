@@ -54,6 +54,7 @@ export function LunarColor({ name, value, defaultValue = '#000000', disabled, on
     </button>
     {name && <input type="hidden" name={name} value={selected} disabled={disabled}/>}
     {open && createPortal(<dialog ref={dialog} className="lunar-picker lunar-color-picker" aria-label="Pilih warna"
+      onChange={event => event.stopPropagation()}
       onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
       <div className="lunar-picker-body">
         <div className="lunar-picker-heading"><h2>Pilih warna</h2>
