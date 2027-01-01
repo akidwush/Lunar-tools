@@ -1301,6 +1301,9 @@ test('Motion 2D keeps its Asu workspace docked on portrait, landscape and deskto
   const editor = page.getByRole('navigation', { name: 'Editor' });
   const work = page.locator('.motion-viewport');
   const drawer = page.getByRole('complementary', { name: 'Panel editor' });
+  await editor.getByRole('button', { name: 'Rig', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Per bagian' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Otomatis' }).click();
   const fullBox = async (element: Locator) => {
     const box = await element.boundingBox();
     if (!box) throw new Error('Workspace tidak terlihat.');

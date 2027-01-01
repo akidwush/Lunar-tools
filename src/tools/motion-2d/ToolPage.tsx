@@ -161,6 +161,7 @@ export default function Motion2D() {
   const [mode, setMode] = useState<Mode>('auto');
   const manual = mode === 'manual';
   const [panel, setPanel] = useState<Panel>('motion');
+  const editing = manual && panel === 'rig';
   const [reveal, setReveal] = useState(0);
   const [layerHits, setLayerHits] = useState<number[]>([]);
   const [activePart, setActivePart] = useState<keyof Moves>();
@@ -219,11 +220,11 @@ export default function Motion2D() {
   const liveRig = useMemo(() => rig && project && draftPoint
     ? moveRigPoint(rig, pointTrack, selected, boneIndex, eyeIndex, chainIndex, jointIndex, draftPoint, project)
     : rig, [rig, project, draftPoint, pointTrack, selected, boneIndex, eyeIndex, chainIndex, jointIndex]);
-  const rest = manual && (!!placement || !!options.rest);
-  const playback = useRef({ options, playing, rig: liveRig, editing: manual, rest });
+  const rest = editing && (!!placement || !!options.rest);
+  const playback = useRef({ options, playing, rig: liveRig, editing, rest });
   useLayoutEffect(() => {
-    playback.current = { options, playing, rig: liveRig, editing: manual, rest };
-  }, [options, playing, liveRig, manual, rest]);
+    playback.current = { options, playing, rig: liveRig, editing, rest };
+  }, [options, playing, liveRig, editing, rest]);
   useLayoutEffect(() => {
     setHeader(studio.current?.closest('.route-workspace')?.querySelector<HTMLElement>('.route-header') ?? null);
   }, []);
@@ -241,9 +242,24 @@ export default function Motion2D() {
     else revealPanel('rig');
   }
 
-  function showLayer(id: number) {
+  function openPanel(next: Panel) {
+    if (next === 'rig' && mode === 'auto') {
+      chooseMode('part');
+      return;
+    }
+    if (next !== 'rig') {
+      setPlacement(undefined);
+      setDraftPoint(undefined);
+    }
+    setPanel(next);
+  }
+
+  function showLayer(id: number, fromLayers = false) {
     chooseLayer(id);
-    if (manual && rig && project && rig.layers.find((item) => item.id === id)?.role === 'eye') {
+    const item = rig?.layers.find((binding) => binding.id === id);
+    const chosen = item && rig && partFor(item, rig);
+    const toManual = fromLayers && (mode !== 'part' || !chosen);
+    if ((manual || toManual) && rig && project && item?.role === 'eye') {
       const eye = rig.eyes[0];
       if (eye) {
         setEyeId(0);
@@ -251,12 +267,9 @@ export default function Motion2D() {
         setView(focusView(eye, project, Math.max(2, view.scale)));
       }
     }
-    if (mode === 'part') {
-      const item = rig?.layers.find((binding) => binding.id === id);
-      const chosen = item && rig && partFor(item, rig);
-      if (chosen) setActivePart(chosen);
-    }
-    if (manual || mode === 'part') revealPanel('rig');
+    if (mode === 'part' && chosen) setActivePart(chosen);
+    if (toManual) chooseMode('manual');
+    else if (manual || mode === 'part') revealPanel('rig');
   }
 
   function stopMeasurement() {
@@ -738,9 +751,9 @@ export default function Motion2D() {
           {project && rig ? <>
             <MotionStage key={rig.source} project={project} stage={stage} canvas={canvas}
               view={view} setView={setView}
-              guideData={manual && layer ? { rig: liveRig ?? rig, binding: liveRig?.layers.find(item => item.id === selected) ?? layer,
+              guideData={editing && layer ? { rig: liveRig ?? rig, binding: liveRig?.layers.find(item => item.id === selected) ?? layer,
                 box: activeBox, guides } : undefined}
-              handle={manual && !placement ? posePoint : undefined}
+              handle={editing && !placement ? posePoint : undefined}
               markers={placement?.points} disabled={busy} onSelectPoint={selectStagePoint} onPreview={setDraftPoint} onCommit={putPoint} onPick={pickStage} />
             <div className="motion-zoom" role="group" aria-label="Zoom pratinjau">
               <button type="button" disabled={busy} onClick={() => setView(zoomView(view, 1.25))}
@@ -801,7 +814,7 @@ export default function Motion2D() {
           <form method="dialog"><button type="submit" className="primary">Tutup</button></form>
         </dialog>
       </div>
-      <WorkspacePanel workspace={workspace} active={panel} onSelect={setPanel} reveal={reveal}>
+      <WorkspacePanel workspace={workspace} active={panel} onSelect={openPanel} reveal={reveal}>
         <section className="motion-panel-content" key={panel} aria-label={panel === 'motion' ? 'Pola gerak' : panel === 'layers' ? 'Susunan layer' : panel === 'rig' ? 'Kontrol rig' : 'Pengaturan ekspor'}>
           {panel === 'motion' && <fieldset disabled={busy} className="motion-fields">
             <div className="motion-heading"><h2>Pola gerak</h2>{preset === 'custom' && <span>Kustom</span>}</div>
@@ -847,10 +860,7 @@ export default function Motion2D() {
                     </button>
                     <button type="button" className="motion-layer-name" disabled={busy}
                       aria-current={selected === item.id ? 'true' : undefined}
-                      onClick={() => {
-                        showLayer(item.id);
-                        if (mode !== 'part') chooseMode('manual');
-                      }}><Thumbnail layer={asset} /><span>{asset.name}</span></button>
+                      onClick={() => showLayer(item.id, true)}><Thumbnail layer={asset} /><span>{asset.name}</span></button>
                     <button type="button" disabled={busy || index === 0} aria-label={'Ke belakang ' + asset.name}
                       onClick={() => moveLayer(item.id, -1)}><ArrowUp size={16} aria-hidden="true" /></button>
                     <button type="button" disabled={busy || index === rig.layers.length - 1} aria-label={'Ke depan ' + asset.name}
